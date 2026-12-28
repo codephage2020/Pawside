@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "爪爪市场插件",
+  "description": "用于编辑已发布的 plugin.pawplugin。请同时运行 pawkit check 检查字节上限、事件名和语言唯一性。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "name", "version", "summary", "rules"],
+  "properties": {
+    "schema": { "type": "integer", "enum": [1, 2] },
+    "id": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^(?!paw\\.)(?!.*\\.\\.)(?=.*\\.)[a-z0-9][a-z0-9._-]*[a-z0-9_-]$"
+    },
+    "name": { "$ref": "#/$defs/line", "maxLength": 28, "not": { "const": "应用搭档" } },
+    "version": { "type": "string", "pattern": "^(?:0|[1-9][0-9]{0,5})(?:\\.(?:0|[1-9][0-9]{0,5})){2}$" },
+    "summary": { "$ref": "#/$defs/line", "maxLength": 96 },
+    "bundleID": { "type": "string", "maxLength": 180, "pattern": "^(?!.*\\.\\.)[a-zA-Z0-9][a-zA-Z0-9._-]*$" },
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/rule" },
+      "allOf": [
+        {
+          "contains": { "required": ["trigger"], "properties": { "trigger": { "const": "activate" } } },
+          "minContains": 0, "maxContains": 1
+        },
+        {
+          "contains": { "required": ["trigger"], "properties": { "trigger": { "const": "typing" } } },
+          "minContains": 0, "maxContains": 1
+        }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "rules": { "contains": { "required": ["trigger"], "properties": { "trigger": { "enum": ["activate", "typing"] } } } }
+        }
+      },
+      "then": { "required": ["bundleID"] },
+      "else": { "not": { "required": ["bundleID"] } }
+    },
+    {
+      "if": {
+        "properties": {
+          "rules": { "contains": { "required": ["trigger"], "properties": { "trigger": { "const": "inputSource" } } } }
+        }
+      },
+      "then": { "properties": { "schema": { "const": 2 } }, "not": { "required": ["bundleID"] } }
+    }
+  ],
+  "$defs": {
+    "metadata": {
+      "title": "metadata.json",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["author", "category"],
+      "properties": {
+        "author": { "$ref": "#/$defs/line", "maxLength": 40 },
+        "category": { "enum": ["输入法", "效率", "开发", "创作", "生活", "其他"] }
+      }
+    },
+    "line": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!\\s)(?!.*\\s$)[^\\x00-\\x1f\\x7f-\\x9f\\u061c\\u200b-\\u200f\\u2028-\\u202e\\u2066-\\u2069]+$"
+    },
+    "motion": { "enum": ["type", "greet", "jump", "stretch", "lick", "belly", "snack", "petting", "nap", "chase", "think"] },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["event", "action"],
+      "properties": {
+        "event": { "type": "string", "maxLength": 48, "pattern": "^(?!.*\\.\\.)[a-z0-9][a-z0-9._-]*$" },
+        "trigger": { "enum": ["activate", "typing", "inputSource"] },
+        "language": { "type": "string", "pattern": "^(?:[a-z]{2,3}|\\*)$" },
+        "action": {
+          "oneOf": [
+            { "$ref": "#/$defs/motion" },
+            { "enum": ["say", "thinking", "working", "waiting", "success", "error", "clear", "ask"] }
+          ]
+        },
+        "label": { "$ref": "#/$defs/line", "maxLength": 18 },
+        "text": { "$ref": "#/$defs/line", "maxLength": 100 },
+        "choices": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/line", "maxLength": 32 }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "required": ["trigger"] },
+          "then": { "properties": { "action": { "$ref": "#/$defs/motion" } }, "not": { "required": ["label"] } }
+        },
+        {
+          "if": { "required": ["trigger"], "properties": { "trigger": { "const": "inputSource" } } },
+          "then": { "required": ["language"] },
+          "else": { "not": { "required": ["language"] } }
+        },
+        {
+          "if": { "properties": { "action": { "enum": ["say", "thinking", "working", "waiting", "success", "error", "ask"] } } },
+          "then": { "required": ["text"] },
+          "else": { "not": { "required": ["text"] } }
+        },
+        {
+          "if": { "properties": { "action": { "const": "ask" } } },
+          "then": { "required": ["choices"] },
+          "else": { "not": { "required": ["choices"] } }
+        }
+      ]
+    }
+  }
+}

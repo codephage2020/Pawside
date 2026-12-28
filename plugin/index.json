@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "plugins": [
+    {
+      "id": "studio.input",
+      "name": "输入法搭子",
+      "version": "1.0.0",
+      "summary": "切到中文时挥爪，切到英文时歪头。可以为不同语言挑动作，选择显示标识或输入法名称。",
+      "author": "PawTrio Lab",
+      "category": "输入法",
+      "sha256": "be458a59c07a464842f9a07118321cefaa264d71079078a265e889244f7e5684"
+    }
+  ]
+}
