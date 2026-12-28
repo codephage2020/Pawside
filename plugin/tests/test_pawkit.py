@@ -183,6 +183,29 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(json.loads(original)["plugins"][0]["sha256"], hashlib.sha256(self.manifest.read_bytes()).hexdigest())
         self.assertEqual(set(self.root.iterdir()), {self.parent, self.index, self.root / "packages"})
 
+    def test_finder_metadata_and_multiple_packages(self):
+        dist = self.tmp / "dist"
+        self.init("demo.progress", "进度")
+        for folder in [self.parent, self.src]:
+            (folder / ".DS_Store").write_bytes(b"finder")
+        self.invoke("pack", self.src, "--output", dist)
+        (dist / ".DS_Store").write_bytes(b"finder")
+        self.invoke("pack", self.parent / "demo.progress", "--output", dist)
+        self.set_version("1.1.0")
+        self.invoke("pack", self.src, "--output", dist)
+        self.assertEqual(len(list(dist.glob("*.pawplugin"))), 3)
+        self.assertIn("已存在", self.invoke("pack", self.src, "--output", dist, ok=False))
+        self.publish()
+        self.invoke("publish", self.parent / "demo.progress", "--registry", self.root)
+        for folder in [self.root / "packages", self.package.parent]:
+            (folder / ".DS_Store").write_bytes(b"finder")
+        self.invoke("verify", "--registry", self.root, "--sources")
+        self.assertNotIn(b"finder", self.index.read_bytes())
+        self.assertEqual((self.package.parent / "1.1.0.pawplugin").read_bytes(), self.manifest.read_bytes())
+        (self.src / ".DS_Store").unlink()
+        (self.src / ".DS_Store").symlink_to(self.meta)
+        self.invoke("check", self.src, ok=False)
+
     def test_private_source_fields_and_files(self):
         original = self.meta.read_bytes()
         self.meta.write_bytes(original.replace(b'"author":', b'"private":true,"author":'))

@@ -212,9 +212,18 @@ def write(path, data, replace=False):
         stage.unlink(missing_ok=True)
 
 
+def contents(folder):
+    # Finder adds this file when a developer browses a project. It is never
+    # included in a package, an index, or the development server's routes.
+    for item in folder.iterdir():
+        if item.name == ".DS_Store" and not item.is_symlink() and item.is_file():
+            continue
+        yield item
+
+
 def source(folder):
     folder = directory(folder)
-    require({p.name for p in folder.iterdir()} == {"plugin.pawplugin", "metadata.json"},
+    require({p.name for p in contents(folder)} == {"plugin.pawplugin", "metadata.json"},
             "插件源目录只放 plugin.pawplugin、metadata.json 两个公开文件。")
     data = read(folder / "plugin.pawplugin")
     plugin = manifest(data)
@@ -254,8 +263,10 @@ def initialize(args):
 def pack(folder, output):
     item, data = source(folder)
     output = directory(output, create=True)
-    require(not any(output.iterdir()), "请选择空的打包目录。")
+    require(all(p.suffix == ".pawplugin" and not p.is_symlink() and p.is_file() for p in contents(output)),
+            "请选择空目录或只含 .pawplugin 文件的打包目录。")
     dest = output / f"{item['id']}-{item['version']}.pawplugin"
+    require(not dest.exists(), f"{dest.name} 已存在。请提高版本号或选择其他打包目录。")
     write(dest, data)
     print(f"已打包 {dest}\nSHA256  {item['sha256']}")
 
@@ -335,15 +346,15 @@ def verify(root, sources=False, against=None):
         verified(root, row)
     if sources:
         folder = directory(root / "source")
-        require({p.name for p in folder.iterdir()} == set(rows), "源目录列表与市场索引不一致。")
+        require({p.name for p in contents(folder)} == set(rows), "源目录列表与市场索引不一致。")
         for key, row in rows.items():
             require(source(folder / key)[0] == row, f"{key} 的源文件或资料与发布版本不一致。")
     inventory = {}
     if rows or (root / "packages").exists() or (root / "packages").is_symlink():
-        for folder in directory(root / "packages").iterdir():
+        for folder in contents(directory(root / "packages")):
             require(folder.name in rows, "packages 中含有未列入市场的插件。")
             current = rows[folder.name]
-            for file in directory(folder).iterdir():
+            for file in contents(directory(folder)):
                 require(file.suffix == ".pawplugin" and version(file.stem) <= version(current["version"]),
                         "包目录含有无效文件或超前版本。")
                 path = file.relative_to(root)
