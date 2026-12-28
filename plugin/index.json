@@ -2,6 +2,15 @@
   "schema": 1,
   "plugins": [
     {
+      "id": "studio.codex",
+      "name": "Codex 搭子",
+      "version": "1.0.0",
+      "summary": "让桌宠跟进 Codex 任务，提醒你做决定。你也可以直接回复或补充指令。",
+      "author": "PawTrio Lab",
+      "category": "开发",
+      "sha256": "21430032ead3d821283f9363af3d24f94443c92cbf097c82b31a72277ed2e903"
+    },
+    {
       "id": "studio.input",
       "name": "输入法搭子",
       "version": "1.0.0",

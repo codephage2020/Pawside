@@ -132,6 +132,87 @@ class FormatTests(unittest.TestCase):
             pawkit.catalog(encoded([]) + b" " * 262144)
 
 
+class CodexTests(unittest.TestCase):
+    source = ROOT / "source" / "studio.codex"
+
+    def setUp(self):
+        self.raw = (self.source / "plugin.pawplugin").read_bytes()
+        self.doc = json.loads(self.raw)
+
+    def test_reviewed_release_and_event_contract(self):
+        rows, versions = pawkit.verify(ROOT, sources=True)
+        row = rows["studio.codex"]
+        self.assertEqual(row, pawkit.CODEX)
+        self.assertEqual((ROOT / pawkit.package(row)).read_bytes(), self.raw)
+        self.assertEqual(hashlib.sha256(self.raw).hexdigest(),
+                         "21430032ead3d821283f9363af3d24f94443c92cbf097c82b31a72277ed2e903")
+        self.assertEqual(versions[Path("packages/studio.input/1.0.0.pawplugin")],
+                         "be458a59c07a464842f9a07118321cefaa264d71079078a265e889244f7e5684")
+        schema = json.loads((ROOT / "schema.json").read_bytes())
+        self.assertEqual(schema["$defs"]["codex"]["const"], self.doc)
+        self.assertEqual(pawkit.manifest(self.raw, public=False), self.doc)
+        self.assertEqual(self.doc["schema"], 3)
+        rules = self.doc["rules"]
+        self.assertEqual([(r["event"], r["action"]) for r in rules], [
+            ("sessionStart", "working"), ("userPromptSubmit", "working"),
+            ("preToolUse", "working"), ("postToolUse", "working"),
+            ("preModelRequest", "thinking"), ("postModelRequest", "working"),
+            ("preCompact", "working"), ("postCompact", "working"),
+            ("subagentStart", "working"), ("subagentStop", "working"),
+            ("permissionRequest", "waiting"), ("stop", "success"),
+            ("interrupt", "clear"), ("sessionEnd", "clear"),
+        ])
+        for rule in rules:
+            self.assertEqual(set(rule), {"event", "trigger", "action", "label"})
+            self.assertEqual(rule["trigger"], "codex")
+            self.assertRegex(rule["label"], "[一-龥]")
+
+    def test_schema_three_requires_original_bytes(self):
+        rules = self.doc["rules"]
+        mutations = [
+            dict(self.doc, id="demo.copy"), dict(self.doc, version="1.0.1"),
+            dict(self.doc, rules=rules[:-1]), dict(self.doc, rules=rules[::-1]),
+            dict(self.doc, bundleID="demo.app"), dict(ime(), schema=3),
+        ]
+        for change in [
+            {"event": "stop"}, {"trigger": "typing"}, {"action": "ask"},
+            {"label": "已确认"}, {"text": "选项"}, {"script": "extra"},
+        ]:
+            mutations.append(dict(self.doc, rules=[dict(rules[0], **change)] + rules[1:]))
+        for raw in [self.raw + b"\n", *map(pawkit.encode, mutations)]:
+            for public in [True, False]:
+                with self.subTest(raw=raw[:100], public=public), self.assertRaises(pawkit.Invalid):
+                    pawkit.manifest(raw, public=public)
+
+    def test_legacy_rules_cannot_claim_codex(self):
+        for schema in (1, 2):
+            ordinary = dict(ime(), schema=schema, rules=[{"event": "status", "action": "think"}])
+            self.assertEqual(pawkit.manifest(pawkit.encode(ordinary)), ordinary)
+            for doc in [
+                dict(ordinary, id="studio.codex"),
+                dict(ordinary, name="Codex 搭子"), dict(ordinary, name="cOdEX 搭子"),
+                dict(ordinary, rules=[{"event": "stop", "trigger": "codex", "action": "think"}]),
+            ]:
+                with self.subTest(doc=doc), self.assertRaises(pawkit.Invalid):
+                    pawkit.manifest(pawkit.encode(doc))
+
+    def test_official_metadata_cannot_be_reassigned(self):
+        for change in [
+            {"author": "示例作者"}, {"category": "效率"}, {"name": "另一个名字"},
+            {"summary": "另一份介绍"}, {"version": "1.0.1"}, {"sha256": "0" * 64},
+        ]:
+            index = {"schema": 1, "plugins": [dict(pawkit.CODEX, **change)]}
+            with self.subTest(change=change), self.assertRaises(pawkit.Invalid):
+                pawkit.catalog(pawkit.encode(index))
+        with tempfile.TemporaryDirectory() as temp:
+            folder = shutil.copytree(self.source, Path(temp) / "studio.codex")
+            for change in [{"author": "示例作者"}, {"category": "效率"}]:
+                meta = dict(author="PawTrio Lab", category="开发")
+                (folder / "metadata.json").write_bytes(pawkit.encode(dict(meta, **change)))
+                with self.subTest(change=change), self.assertRaises(pawkit.Invalid):
+                    pawkit.source(folder)
+
+
 class WorkflowTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory(prefix="pawkit-test-")

@@ -22,6 +22,16 @@ MOTIONS = {"type", "greet", "jump", "stretch", "lick", "belly", "snack", "pettin
 MESSAGES = {"say", "thinking", "working", "waiting", "success", "error", "ask"}
 FIELDS = {"id", "version", "summary", "name"}
 META = {"author", "category"}
+# Pin the reviewed manifest bytes independently of the submitted package and index.
+CODEX = {
+    "id": "studio.codex",
+    "name": "Codex 搭子",
+    "version": "1.0.0",
+    "summary": "让桌宠跟进 Codex 任务，提醒你做决定。你也可以直接回复或补充指令。",
+    "author": "PawTrio Lab",
+    "category": "开发",
+    "sha256": "21430032ead3d821283f9363af3d24f94443c92cbf097c82b31a72277ed2e903",
+}
 
 
 class Invalid(ValueError):
@@ -96,6 +106,8 @@ def details(item, public):
     identifier(item["id"])
     line(item["name"], 28, "name")
     require(item["name"] != "应用搭档", "请为插件起一个与内置「应用搭档」不同的名称。")
+    require(item["id"] == CODEX["id"] or item["name"].lower() != CODEX["name"].lower(),
+            "「Codex 搭子」是保留名称，请为插件另取名称。")
     if public:
         require("summary" in item, "请添加市场简介 summary。")
         version(item["version"])
@@ -108,6 +120,8 @@ def details(item, public):
 def metadata(item):
     line(item["author"], 40, "author")
     require(item["category"] in CATEGORIES, "请选择有效分类 " + "、".join(CATEGORIES))
+    if item.get("id") == CODEX["id"]:
+        require(item == CODEX, "Codex 搭子的市场信息和摘要须与客户端审核的版本一致。")
 
 
 def check_rule(rule, schema, events, bindings):
@@ -119,6 +133,7 @@ def check_rule(rule, schema, events, bindings):
     require(isinstance(action, str) and action in MOTIONS | MESSAGES | {"clear"}, "不支持这个 action。")
     if "trigger" in rule:
         trigger = rule["trigger"]
+        require(trigger != "codex", "codex 仅供官方插件使用。外部应用上报事件时请省略 trigger。")
         require(trigger in ("inputSource", "activate", "typing"), "请检查 trigger。")
         require(action in MOTIONS and "label" not in rule, "自动规则仅支持动作，名称由系统提供。")
         if trigger == "inputSource":
@@ -149,8 +164,12 @@ def manifest(data, public=True):
     plugin = decode(data)
     fields(plugin, {"schema", "id", "name", "version", "rules"}, {"summary", "bundleID"})
     schema = plugin["schema"]
-    require(type(schema) is int and schema in (1, 2), "schema 必须为 1 或 2。")
+    require(type(schema) is int and schema in (1, 2, 3), "第三方插件的 schema 请用 1 或 2。")
     details(plugin, public)
+    if schema == 3 or plugin["id"] == CODEX["id"]:
+        require(schema == 3 and plugin["id"] == CODEX["id"] and sha(data) == CODEX["sha256"],
+                "schema 3 和 studio.codex 仅供已审核的 Codex 搭子原包使用，请核对 SHA-256。")
+        return plugin
     rules = plugin["rules"]
     require(isinstance(rules, list) and 1 <= len(rules) <= 16, "需要 1 至 16 条规则。")
     events, bindings = set(), set()
@@ -230,9 +249,10 @@ def source(folder):
     require(folder.name == plugin["id"], "源目录名称需要与插件 id 一致。")
     meta = decode(read(folder / "metadata.json"))
     fields(meta, META)
-    metadata(meta)
     item = {field: plugin[field] for field in ("id", "name", "version", "summary")}
-    return dict(item, author=meta["author"], category=meta["category"], sha256=sha(data)), data
+    row = dict(item, author=meta["author"], category=meta["category"], sha256=sha(data))
+    metadata(row)
+    return row, data
 
 
 def initialize(args):
