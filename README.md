@@ -3,8 +3,8 @@
 <p align="center">小白、66 和饭团住在你的桌面上。让它们一起出场，或者轮流值班。</p>
 
 <p align="center">
-  <strong><a href="https://github.com/codephage2020/Pawside/releases/download/v1.0.0-preview.1/Pawside-macOS-arm64.dmg">下载 Mac 预览版</a></strong>
-  · <strong><a href="https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.1/Pawside-Windows-x64-Setup.exe">下载 Windows 预览版</a></strong>
+  <strong><a href="https://github.com/codephage2020/Pawside/releases/download/v1.0.0-preview.2/Pawside-macOS-arm64.dmg">下载 Mac 预览版 2</a></strong>
+  · <strong><a href="https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.2/Pawside-Windows-x64-Setup.exe">下载 Windows 预览版 2</a></strong>
   · <a href="https://github.com/codephage2020/Pawside/releases">版本记录</a>
   · <a href="https://github.com/codephage2020/Pawside/issues/new/choose">反馈问题或建议</a>
 </p>
@@ -17,11 +17,11 @@
 
 ## 开始使用
 
-**Mac**　[预览版 1](https://github.com/codephage2020/Pawside/releases/tag/v1.0.0-preview.1) 适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。打开 DMG，把「爪爪」拖进「应用程序」。启动后点菜单栏的爪印，点小屋图标进入草坪。
+**Mac**　[预览版 2](https://github.com/codephage2020/Pawside/releases/tag/v1.0.0-preview.2) 适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。打开 DMG，把「爪爪」拖进「应用程序」。启动后点菜单栏的爪印，点小屋图标进入草坪。
 
 预览版采用临时签名，尚未经过 Apple 公证，系统可能会阻止启动。[查看安装包校验方法](macOS/README.md#校验安装包)
 
-**Windows**　[预览版 1](https://github.com/codephage2020/Pawside/releases/tag/windows-v1.0.0-preview.1) 适用于 Windows 10 / 11 x64。运行安装程序后，点任务栏通知区域的爪印打开控制台。也可以[下载便携版](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.1/Pawside-Windows-x64-Portable.zip)。
+**Windows**　[预览版 2](https://github.com/codephage2020/Pawside/releases/tag/windows-v1.0.0-preview.2) 适用于 Windows 10 / 11 x64。运行安装程序后，点任务栏通知区域的爪印打开控制台。也可以[下载便携版](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.2/Pawside-Windows-x64-Portable.zip)。
 
 控制台需要 Microsoft Edge WebView2 运行时。预览版尚未签名，系统可能提示发布者未知。[查看安装与校验方法](windows/README.md#安装与校验)
 
@@ -31,9 +31,9 @@
 
 想安静工作时，可以让伙伴待在屏幕角落，开一轮专注计时。休息时，给它们换身衣服，再做一张表情包。三只伙伴的日常互动都在本机完成。
 
-## Mac 免费功能预览
+## Mac 预览版 2 新功能
 
-[从主分支构建](macOS/README.md)后，在「设置 → 桌面偏好」打开高帧率跟随或动作扩帧。三只伙伴都能从 48 张原画扩展到 60 张。
+在「设置 → 桌面偏好」分别调整[高帧率跟随和动作扩帧](macOS/README.md#高帧率与原画)。支持高刷新率的屏幕上，跟随位置更新最高可达 120 Hz。三只伙伴都能从 48 张原画扩展到 60 张。
 
 在小屋按 **⇧⌘A**，点「到草坪体验」试一次本机问答。打开「设置 → 插件」可以安装 Codex 搭子或输入法搭子。接入 Codex、Claude Code 或其他 MCP 助手后，点宠物旁的气泡看进度、回答提问或补充要求。
 
@@ -49,6 +49,6 @@
 | 开发插件 | [插件市场](plugin/README.md) · [开发指南](plugin/CONTRIBUTING.md) · [PawKit](plugin/pawkit.py) |
 | 查看测试与发布流程 | [测试](tests/) · [构建脚本](scripts/) · [Mac mini CI](https://github.com/codephage2020/Pawside/actions/workflows/mac-mini.yml) · [Windows x64 CI](https://github.com/codephage2020/Pawside/actions/workflows/windows.yml) |
 
-插件市场独立维护。安装插件需要带有「设置 → 插件」入口的客户端，Mac 预览版 1 仅包含三只内置伙伴的离线功能。
+插件市场独立维护。Mac 预览版 2 支持在「设置 → 插件」中安装和管理插件。Windows 预览版 2 提供离线桌宠功能。
 
 欢迎在 [Issues](https://github.com/codephage2020/Pawside/issues) 反馈问题或提出建议。创建 Pull Request 的权限仅向仓库协作者开放。
