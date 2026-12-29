@@ -100,9 +100,8 @@ h1 svg { color: var(--sunset); position: absolute; width: 105%; left: -2%; botto
   font-size: 17px;
 }
 [data-night] .actions .download { background: linear-gradient(180deg, #ffefc1, #ffd28c); color: #203044; }
-.download svg { margin-top: -3px; }
+.mac svg { margin-top: -3px; }
 .windows svg { width: 1.1em; }
-.windows .external { width: .9em; stroke-width: 2.3; }
 .actions a:hover { transform: translateY(-2px); filter: brightness(1.08); }
 .actions a:active, .dock button:active { transform: translateY(1px); }
 .intro .meta { margin-top: 13px; color: var(--soft); font-size: 13px; font-weight: 600; letter-spacing: .02em; }
@@ -337,11 +336,11 @@ html:not(.ready) .enhance, html:not(.ready) .nav-glass a::before { display: none
   .intro > p { font-size: clamp(13px, 3.65vw, 17px); }
   .actions { display: contents; }
   .actions .download { margin-top: clamp(18px, 3.4svh, 40px); padding: 0 25px; font-size: 16px; min-height: 51px; }
-  .actions .windows {
+  .actions .glass {
     order: 1; font-size: 13px; color: var(--soft); min-height: 42px; border: 0;
     background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
   }
-  [data-night] .actions .windows { text-shadow: 0 1px 5px #112c46cc; }
+  [data-night] .actions .glass { text-shadow: 0 1px 5px #112c46cc; }
   .meta i { padding: 0 1px; }
   .stage { margin: 0; min-height: 182px; }
   .field { width: 104%; align-items: center; padding: 10% 0 0; }

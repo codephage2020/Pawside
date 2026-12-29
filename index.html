@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>爪爪 Pawside · 给桌面添点毛茸茸</title>
-  <meta name="description" content="萨摩耶小白、孟加拉豹猫 66 和暹罗猫饭团，住在桌面上的三只小伙伴。陪你专注、敲键盘、玩接球。下载 Mac 预览版，或查看 Windows 构建指南。">
+  <meta name="description" content="萨摩耶小白、孟加拉豹猫 66 和暹罗猫饭团，住在桌面上的三只小伙伴。陪你专注、敲键盘、玩接球。下载 Mac 或 Windows 预览版。">
   <meta name="theme-color" content="#f7efdb">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta property="og:locale" content="zh_CN">
@@ -24,7 +24,6 @@
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6.5 5H19v12.5"/></symbol>
     <symbol id="moon" viewBox="0 0 24 24"><path d="M20.9 13.6A9.2 9.2 0 0 1 10.4 3.1a9.1 9.1 0 1 0 10.5 10.5Z"/></symbol>
     <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.4"/><path d="M12 1.5v2M12 20.5v2M1.5 12h2M20.5 12h2M4.6 4.6 6 6m12 12 1.4 1.4M4.6 19.4 6 18M18 6l1.4-1.4"/></symbol>
     <symbol id="github" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M12 .7a11.5 11.5 0 0 0-3.64 22.4c.58.1.79-.25.79-.56l-.02-2.14c-3.2.7-3.88-1.36-3.88-1.36-.52-1.32-1.28-1.67-1.28-1.67-1.04-.72.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.03 1.76 2.7 1.25 3.35.96.11-.74.41-1.25.74-1.54-2.55-.29-5.23-1.27-5.23-5.68 0-1.26.45-2.29 1.19-3.1-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11.02 11.02 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.59.24 2.76.12 3.05.74.81 1.18 1.84 1.18 3.1 0 4.42-2.69 5.39-5.25 5.67.42.36.78 1.06.78 2.14l-.01 3.12c0 .31.21.67.79.55A11.5 11.5 0 0 0 12 .7Z"/></symbol>
@@ -60,12 +59,15 @@
         <h1 id="title">给桌面添点<span>毛茸茸<svg viewBox="0 0 214 18" preserveAspectRatio="none" aria-hidden="true"><path fill="currentColor" stroke="none" d="M2 12C48 1 132-5 207 6c7 1 5 6 0 6C151 6 95 5 38 12Q6 18 2 16c-2 0-2-3 0-4Z"/></svg></span></h1>
         <p>三只桌宠，陪你敲键盘、玩接球，也陪你发呆。</p>
         <div class="actions">
-          <a class="download" href="https://github.com/codephage2020/Pawside/releases/download/v1.0.0-preview.1/Pawside-macOS-arm64.dmg">
+          <a class="mac download" href="https://github.com/codephage2020/Pawside/releases/download/v1.0.0-preview.1/Pawside-macOS-arm64.dmg">
             <svg aria-hidden="true"><use href="#apple"/></svg>下载 Mac 预览版
           </a>
-          <a class="windows glass" href="https://github.com/codephage2020/Pawside/blob/main/windows/README.md"><svg aria-hidden="true"><use href="#windows-icon"/></svg>Windows 构建指南<svg class="external" aria-hidden="true"><use href="#external"/></svg></a>
+          <a class="windows glass" href="https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.1/Pawside-Windows-x64-Setup.exe">
+            <svg aria-hidden="true"><use href="#windows-icon"/></svg>下载 Windows 预览版
+          </a>
         </div>
-        <p class="meta">Apple 芯片 <i>·</i> macOS 14+ <i>·</i> 20.6 MB <i>·</i> <a href="#install">尚未公证</a></p>
+        <p class="meta" data-os="mac">Apple 芯片 <i>·</i> macOS 14+ <i>·</i> 20.6 MB <i>·</i> <a href="#install">尚未公证</a></p>
+        <p class="meta" data-os="windows" hidden>Windows 10 / 11 x64 <i>·</i> 33.3 MB <i>·</i> <a href="#windows">尚未签名</a></p>
       </div>
       <div class="stage" role="group" aria-label="认识三只伙伴，点它们打招呼">
         <div class="field">
@@ -110,9 +112,17 @@
             <li>启动「爪爪」。点菜单栏的爪印，再点小屋图标，就能见到它们。</li>
           </ol>
         </details>
+        <details id="windows">
+          <summary>怎样在 Windows 上安装爪爪？</summary>
+          <p>Windows 预览版 1 适用于 Windows 10 / 11 x64，控制台需要 <a href="https://developer.microsoft.com/microsoft-edge/webview2/">Microsoft Edge WebView2 运行时</a>。预览版尚未签名，系统可能提示发布者未知。<a href="https://github.com/codephage2020/Pawside/blob/main/windows/README.md#安装与校验">查看校验方法</a></p>
+          <ol>
+            <li><a href="https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.1/Pawside-Windows-x64-Setup.exe">下载安装版</a>，双击运行，跟随提示完成安装。也可<a href="https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.1/Pawside-Windows-x64-Portable.zip">下载便携版</a>，完整解压后运行 PawTrio-Glass.exe。</li>
+            <li>启动「爪爪」，点任务栏通知区域的爪印打开控制台。两个版本分别保存设置和陪伴记录。</li>
+          </ol>
+        </details>
         <details>
           <summary>怎么陪它们玩？</summary>
-          <p>在 Mac 上按 <kbd>Option</kbd> + <kbd>P</kbd>，在鼠标旁选泡泡、羽毛或网球。甩动鼠标把球抛出去，按 <kbd>Esc</kbd> 收起玩具。回到小屋，还能给伙伴换装、做表情包。</p>
+          <p>Mac 上按 <kbd>Option</kbd> + <kbd>P</kbd>，Windows 上按 <kbd>Alt</kbd> + <kbd>P</kbd>。在鼠标旁选泡泡、羽毛或网球。甩动鼠标把球抛出去，按 <kbd>Esc</kbd> 收起玩具。回到小屋，还能给伙伴换装、做表情包。</p>
         </details>
         <details>
           <summary>工作时，能让伙伴安静一点吗？</summary>
@@ -121,10 +131,6 @@
         <details>
           <summary>打字互动会读取我输入的内容吗？</summary>
           <p>不会。Mac 预览版的打字互动默认关闭。开启后，爪爪会用按键次数和最近一次点击的位置来判断何时拍爪、在哪儿避让。授权辅助功能后，还会读取输入区域和光标位置。这些数据只在本机内存中使用。</p>
-        </details>
-        <details id="windows">
-          <summary>Windows 也能用吗？</summary>
-          <p>Windows 10 / 11 x64 版目前提供源码和打包脚本。可在 Mac 上构建安装程序和便携版。<a href="https://github.com/codephage2020/Pawside/blob/main/windows/README.md">查看 Windows 构建指南</a></p>
         </details>
       </div>
     </section>

@@ -2,6 +2,20 @@
   'use strict';
 
   const root = document.documentElement;
+  const isWindows = /^Win/i.test(navigator.userAgentData?.platform || navigator.platform);
+  const installGuide = document.getElementById(isWindows ? 'windows' : 'install');
+  if (isWindows) {
+    const actions = document.querySelector('.actions');
+    const windows = actions.querySelector('.windows');
+    actions.querySelector('.mac').classList.replace('download', 'glass');
+    windows.classList.replace('glass', 'download');
+    actions.prepend(windows);
+    document.querySelector('[data-os="mac"]').hidden = true;
+    document.querySelector('[data-os="windows"]').hidden = false;
+    document.getElementById('install').open = false;
+    installGuide.parentElement.prepend(installGuide);
+    installGuide.open = true;
+  }
   const field = document.querySelector('.field');
   const effects = field.querySelector('.effects');
   const pets = [...field.querySelectorAll('.pet')];
@@ -155,16 +169,16 @@
       animate();
     }).observe(field);
   }
-  function revealAnchor() {
-    const target = document.getElementById(location.hash.slice(1));
+  function revealAnchor(hash) {
+    const target = document.getElementById(hash.slice(1));
     if (target?.matches('details')) target.open = true;
-    if (target?.id === 'guide') document.getElementById('install').open = true;
+    if (target?.id === 'guide') installGuide.open = true;
   }
-  window.addEventListener('hashchange', revealAnchor);
-  document.querySelectorAll('a[href="#install"], a[href="#guide"]').forEach(link => {
-    link.addEventListener('click', () => { document.getElementById('install').open = true; });
+  window.addEventListener('hashchange', () => revealAnchor(location.hash));
+  document.querySelectorAll('a[href^="#"]').forEach(link => {
+    link.addEventListener('click', () => revealAnchor(link.hash));
   });
-  revealAnchor();
+  revealAnchor(location.hash);
   root.classList.add('ready');
   animate();
 })();
