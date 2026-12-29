@@ -2,15 +2,15 @@
 
 # 爪爪 Windows 版
 
-**[下载安装版 · 33.3 MB](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.2/Pawside-Windows-x64-Setup.exe)**　·　[下载便携版 · 33.1 MB](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.2/Pawside-Windows-x64-Portable.zip)　·　[预览版 2 发布说明](https://github.com/codephage2020/Pawside/releases/tag/windows-v1.0.0-preview.2)
+**[下载安装版 · 41.9 MB](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.3/Pawside-Windows-x64-Setup.exe)**　·　[下载便携版 · 42.5 MB](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.3/Pawside-Windows-x64-Portable.zip)　·　[预览版 3 发布说明](https://github.com/codephage2020/Pawside/releases/tag/windows-v1.0.0-preview.3)
 
 适用于 Windows 10 / 11 x64。桌面伙伴由 Win32 绘制，控制台需要 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。
 
-预览版 2 的安装版与便携版均在 Windows x64 上构建和验证。打开「设置」可查看预览序号和安装类型。
+预览版 3 的安装版与便携版均在 Windows x64 上构建和验证。打开「设置」可查看预览序号和安装类型。
 
 ## 安装与校验
 
-预览版尚未签名，Windows 可能提示发布者未知。在下载目录打开 PowerShell，运行对应文件的命令，将结果与 [SHA256SUMS](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.2/SHA256SUMS) 中同名文件的值核对。仅在校验值一致时运行。
+预览版尚未签名，Windows 可能提示发布者未知。在下载目录打开 PowerShell，运行对应文件的命令，将结果与 [SHA256SUMS](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.3/SHA256SUMS) 中同名文件的值核对。仅在校验值一致时运行。
 
 ```powershell
 Get-FileHash .\Pawside-Windows-x64-Setup.exe -Algorithm SHA256
@@ -18,13 +18,13 @@ Get-FileHash .\Pawside-Windows-x64-Portable.zip -Algorithm SHA256
 ```
 
 - **安装版**　双击安装程序，为当前用户安装。更新时沿用原安装目录和设置。
-- **便携版**　完整解压 ZIP，双击 `PawTrio-Glass.exe`。请保留同目录的 `WebView2Loader.dll`。便携版独立保存设置与陪伴记录。
+- **便携版**　完整解压 ZIP，双击 `PawTrio-Glass.exe`。请保留同目录的 `paw.exe` 和 `WebView2Loader.dll`。便携版独立保存设置与陪伴记录。
 
 切换版本前，在任务栏通知区域右键点击爪印，选择「退出爪爪」，避免两套伙伴同时出场。
 
 ## Windows 预览版 3 新功能
 
-本节适用于 Windows 预览版 3 的安装版和便携版。
+本机连接默认关闭。开启后，本机助手可查看公开进度与气泡。你发给助手的内容可能由其云端服务处理。
 
 - **高帧率跟随**　在「设置 → 桌面」或托盘中开关，默认开启。快速跟随时按屏幕刷新率更新位置，最高 120 Hz，原画绘制最高 60 帧。空闲降至 30 Hz，休眠降至 12 Hz。系统节能、关闭动画或持续负载较高时上限为 60 Hz。
 - **动作扩帧**　在「设置 → 桌面」开启。三只伙伴各从 48 张扩到 60 张原画，包含步行、跑步、刹车与转身。到「伙伴 → 姿势图鉴 → 动作扩帧」逐张查看。
@@ -45,7 +45,7 @@ Windows 的 Codex 补充通过监听、工具调用和阶段检查领取。跨�
 
 ## 在 Windows 上构建
 
-使用 Windows 10 / 11 x64 和 Git for Windows 自带的 Git Bash。把 Zig、NSIS、Python x64、Go 1.22+ 和 Node.js 加入构建进程的 `PATH`。已验证的组合为 Zig 0.17.1、NSIS 3.13、Python 3.14.11 和 Node.js 26。Windows 构建脚本在缺少 Go 时下载并校验 Go 1.27.5。首次构建会从 NuGet 下载固定版本的 WebView2 SDK，并核对 SHA-256。
+使用 Windows 10 / 11 x64 和 Git for Windows 自带的 Git Bash。把 Zig、NSIS、Python x64、Go 1.22+ 和 Node.js 加入构建进程的 `PATH`。已验证的组合为 Zig 0.17.1、NSIS 3.13、Python 3.14.11 和 Node.js 26。本地构建缺少 Go 时，脚本会下载并校验 Go 1.27.5。GitHub 工作流先在托管环境中下载并校验官方工具链，再交给 Windows x64 真机复核和构建。首次构建会从 NuGet 下载固定版本的 WebView2 SDK，并核对 SHA-256。
 
 在仓库根目录执行完整验证和打包。
 
@@ -89,11 +89,11 @@ bash windows/build/package-glass.sh
 | 文件 | 用法 |
 | --- | --- |
 | `爪爪-Windows-Setup.exe` | 在 Windows 上运行，为当前用户安装 |
-| `PawTrio-Glass.zip` | 完整解压，保持 `PawTrio-Glass.exe` 与 `WebView2Loader.dll` 同目录，运行 EXE |
+| `PawTrio-Glass.zip` | 完整解压，保持 `PawTrio-Glass.exe`、`paw.exe` 与 `WebView2Loader.dll` 同目录，运行 EXE |
 
 ## 开始使用
 
-在任务栏通知区域点击爪印打开控制台，右键点击可打开快捷菜单。按 **Alt + P** 叫出玩耍盘，按 **Esc** 收起玩具。控制台中按 **Ctrl + 1** 到 **Ctrl + 6** 切换页面，按 **Ctrl + W** 收起窗口，伙伴会留在桌面上。
+在任务栏通知区域点击爪印打开控制台，右键点击可打开快捷菜单。按 **Alt + P** 叫出玩耍盘，按 **Esc** 收起玩具。控制台中按 **Ctrl + 1** 到 **Ctrl + 7** 切换页面，按 **Ctrl + W** 收起窗口，伙伴会留在桌面上。
 
 ## 源码入口
 
@@ -101,6 +101,7 @@ bash windows/build/package-glass.sh
 | --- | --- |
 | 桌面窗口、鼠标和快捷键 | [main.cpp](src/main.cpp) · [quickplay.hpp](src/quickplay.hpp) |
 | 控制台和草地互动 | [console.hpp](src/console.hpp) · [ui.html](src/ui.html) · [house.js](src/house.js) · [stage.js](src/stage.js) |
+| AI 互联 | [本机服务与 MCP](bridge/) · [桌面连接](src/bridge.hpp) · [任务卡片](src/bridge.js) |
 | 换装和表情包 | [wardrobe.js](src/wardrobe.js) · [stickers.js](src/stickers.js) |
 | 共用的接球模拟与声音处理 | [Fetch.cpp](../work/Fetch.cpp) · [Voice.cpp](../voice/Voice.cpp) |
 | 素材与安装包 | [resources.py](build/resources.py) · [installer.nsi](build/installer.nsi) |
