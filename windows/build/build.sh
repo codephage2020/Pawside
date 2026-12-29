@@ -9,9 +9,10 @@ fi
 ZIG="${ZIG:-zig}"
 bash windows/build/prepare.sh
 D=windows/build
-if [[ ${OS:-} == Windows_NT ]] && ! command -v go >/dev/null; then
+if [[ ${OS:-} == Windows_NT ]] && { [[ ${GITHUB_ACTIONS:-} == true ]] || ! command -v go >/dev/null; }; then
     archive=.desktop-build/go1.27.5.windows-amd64.zip
     if [[ ! -f "$archive" ]]; then
+        [[ ${GITHUB_ACTIONS:-} != true ]] || { echo "Missing verified Go SDK artifact" >&2; exit 1; }
         curl -fLsS --proto '=https' --retry 3 --max-time 240 \
             "https://go.dev/dl/go1.27.5.windows-amd64.zip" -o "$archive"
     fi

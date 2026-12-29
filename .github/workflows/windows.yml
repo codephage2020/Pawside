@@ -24,7 +24,37 @@ defaults:
     shell: bash
 
 jobs:
+  toolchain:
+    name: Verify the official Go SDK for Windows
+    if: >-
+      github.repository == 'codephage2020/Pawside' &&
+      github.repository_id == '1514975554' && github.repository_owner_id == '39155160' &&
+      github.actor_id == '39155160' && github.triggering_actor == 'codephage2020' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions: {}
+    outputs:
+      artifact: ${{ steps.sdk.outputs.name }}
+    steps:
+      - name: Download and verify Go 1.27.5
+        id: sdk
+        run: |
+          archive=go1.27.5.windows-amd64.zip
+          curl -fsSL --proto '=https' --retry 3 --max-time 180 "https://go.dev/dl/$archive" -o "$archive"
+          printf '%s  %s\n' d32fac0b088b92c35df5c230fd5e8a71f3b68c5196c5c53dd349cbcb989e1847 "$archive" | sha256sum -c -
+          echo "name=Go-Windows-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.sdk.outputs.name }}
+          path: go1.27.5.windows-amd64.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
   verify:
+    needs: toolchain
     name: Verify on Windows x64
     if: >-
       github.repository == 'codephage2020/Pawside' &&
@@ -54,6 +84,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.toolchain.outputs.artifact }}
+          path: .desktop-build
       - name: Test, build and verify both Windows packages
         env:
           PREVIEW: ${{ inputs.preview }}
