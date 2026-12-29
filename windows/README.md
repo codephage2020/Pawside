@@ -2,15 +2,15 @@
 
 # 爪爪 Windows 版
 
-**[下载安装版 · 41.9 MB](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.3/Pawside-Windows-x64-Setup.exe)**　·　[下载便携版 · 42.5 MB](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.3/Pawside-Windows-x64-Portable.zip)　·　[预览版 3 发布说明](https://github.com/codephage2020/Pawside/releases/tag/windows-v1.0.0-preview.3)
+**[下载安装版 · 42.2 MB](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.4/Pawside-Windows-x64-Setup.exe)**　·　[下载便携版 · 42.8 MB](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.4/Pawside-Windows-x64-Portable.zip)　·　[预览版 4 发布说明](https://github.com/codephage2020/Pawside/releases/tag/windows-v1.0.0-preview.4)
 
 适用于 Windows 10 / 11 x64。桌面伙伴由 Win32 绘制，控制台需要 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。
 
-预览版 3 的安装版与便携版均在 Windows x64 上构建和验证。打开「设置」可查看预览序号和安装类型。
+预览版 4 的安装版与便携版均在 Windows x64 上构建和验证。打开「设置」可查看预览序号和安装类型。
 
 ## 安装与校验
 
-预览版尚未签名，Windows 可能提示发布者未知。在下载目录打开 PowerShell，运行对应文件的命令，将结果与 [SHA256SUMS](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.3/SHA256SUMS) 中同名文件的值核对。仅在校验值一致时运行。
+预览版尚未签名，Windows 可能提示发布者未知。在下载目录打开 PowerShell，运行对应文件的命令，将结果与 [SHA256SUMS](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.4/SHA256SUMS) 中同名文件的值核对。仅在校验值一致时运行。
 
 ```powershell
 Get-FileHash .\Pawside-Windows-x64-Setup.exe -Algorithm SHA256

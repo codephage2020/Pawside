@@ -4,7 +4,7 @@
 
 <p align="center">
   <strong><a href="https://github.com/codephage2020/Pawside/releases/download/v1.0.0-preview.2/Pawside-macOS-arm64.dmg">下载 Mac 预览版 2</a></strong>
-  · <strong><a href="https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.3/Pawside-Windows-x64-Setup.exe">下载 Windows 预览版 3</a></strong>
+  · <strong><a href="https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.4/Pawside-Windows-x64-Setup.exe">下载 Windows 预览版 4</a></strong>
   · <a href="https://github.com/codephage2020/Pawside/releases">版本记录</a>
   · <a href="https://github.com/codephage2020/Pawside/issues/new/choose">反馈问题或建议</a>
 </p>
@@ -21,7 +21,7 @@
 
 预览版采用临时签名，尚未经过 Apple 公证，系统可能会阻止启动。[查看安装包校验方法](macOS/README.md#校验安装包)
 
-**Windows**　[预览版 3](https://github.com/codephage2020/Pawside/releases/tag/windows-v1.0.0-preview.3) 适用于 Windows 10 / 11 x64。运行安装程序后，点任务栏通知区域的爪印打开控制台。也可以[下载便携版](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.3/Pawside-Windows-x64-Portable.zip)。
+**Windows**　[预览版 4](https://github.com/codephage2020/Pawside/releases/tag/windows-v1.0.0-preview.4) 适用于 Windows 10 / 11 x64。运行安装程序后，点任务栏通知区域的爪印打开控制台。也可以[下载便携版](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.4/Pawside-Windows-x64-Portable.zip)。
 
 控制台需要 Microsoft Edge WebView2 运行时。预览版尚未签名，系统可能提示发布者未知。[查看安装与校验方法](windows/README.md#安装与校验)
 
@@ -31,11 +31,11 @@
 
 想安静工作时，可以让伙伴待在屏幕角落，开一轮专注计时。休息时，给它们换身衣服，再做一张表情包。三只伙伴的日常互动都在本机完成。
 
-## Windows 预览版 3 新功能
+## Windows 预览版 4 新功能
 
-在「设置 → 桌面」开启高帧率跟随和动作扩帧。跟随位置更新最高可达 120 Hz，小白、66 和饭团各增加 12 张步行、跑步和转身原画。
+按 **Ctrl + 7** 打开「AI 互联」，进入「插件市场」搜索、安装和更新插件。点「管理规则」可为不同键盘布局或前台应用选择桌宠动作。本地规则在关闭 AI 连接后仍可使用。
 
-按 **Ctrl + 7** 打开「AI 互联」，可连接 Codex、Claude Code 或其他 MCP 助手。开启本机连接后，点桌面提示查看进度、回答问题或补充要求。[查看 Windows 配置与隐私说明](windows/README.md#windows-预览版-3-新功能)
+开启「本机连接」「允许提问和留言」「Codex 搭子」，合并新版桌面钩子配置。任务卡片显示「活跃会话直投」时，可以直接补充本轮要求。回执异常时，草稿保留 5 分钟。[查看 Windows 配置与隐私说明](windows/README.md#windows-预览版-4-新功能)
 
 ## Mac 预览版 2 新功能
 
@@ -55,6 +55,6 @@
 | 开发插件 | [插件市场](plugin/README.md) · [开发指南](plugin/CONTRIBUTING.md) · [PawKit](plugin/pawkit.py) |
 | 查看测试与发布流程 | [测试](tests/) · [构建脚本](scripts/) · [Mac mini CI](https://github.com/codephage2020/Pawside/actions/workflows/mac-mini.yml) · [Windows x64 CI](https://github.com/codephage2020/Pawside/actions/workflows/windows.yml) |
 
-插件市场独立维护。Mac 预览版 2 支持在「设置 → 插件」中安装和管理插件。Windows 预览版 3 内置 Codex 搭子和输入法搭子。
+插件市场独立维护。Mac 预览版 2 支持在「设置 → 插件」中安装和管理插件。Windows 预览版 4 的入口在「AI 互联 → 插件市场」。
 
 欢迎在 [Issues](https://github.com/codephage2020/Pawside/issues) 反馈问题或提出建议。创建 Pull Request 的权限仅向仓库协作者开放。
