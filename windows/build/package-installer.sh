@@ -63,7 +63,7 @@ for i in range(nsec):
     if name == ".rsrc":
         rsrc_vaddr, rsrc_rptr, rsrc_rsize = vaddr, rptr, rsize
 
-# Verify NO network / payment / AI / extra-pet markers in code/data sections
+# Network transport lives in paw.exe. The GUI stays offline and excludes payment and custom pets.
 assert {".text", ".rdata", ".rsrc"} <= sections.keys(), "Missing PE sections"
 code_and_data = b"".join(sections[k] for k in (".text", ".rdata", ".data") if k in sections)
 for is_portable, mutex, key in (
@@ -84,7 +84,7 @@ for token in forbidden_ascii:
 
 forbidden_zh = [
     "微信支付", "扫码支付", "我的订单", "用照片创建", "创建宠物",
-    "添加宠物", "宠物档案", "试画", "结账", "付款", "AI 互联", "用照片接回家",
+    "添加宠物", "宠物档案", "试画", "结账", "付款", "用照片接回家",
 ]
 for word in forbidden_zh:
     assert word.encode("utf-16le") not in code_and_data, f"Forbidden Chinese string in code/data: {word}"
@@ -123,7 +123,7 @@ for tkey, tis_dir, tval in read_dir(0):
 looks = {600 + 32 * pet + item for pet in range(3) for item in range(1, 25)}
 expected = {
     1: {501, 502, 503}, 3: set(range(1, 6)), 14: {101}, 24: {1}, "WAVE": {102, 103, 104},
-    10: set(range(201, 215)) | {301, 302} | set(range(401, 411)) | looks,
+    10: set(range(201, 218)) | {301, 302} | set(range(401, 413)) | looks,
 }
 assert {kind: set(items) for kind, items in res_map.items()} == expected, "Unexpected PE resource IDs"
 for kind, ident, raw in resources():
@@ -137,7 +137,7 @@ for ident, name in enumerate(ui_files, 401):
     stripped = ui_text.lower().replace("http://www.w3.org/2000/svg", "").replace("https://paw.local/", "")
     for token in [*forbidden_ascii, b"https://"]:
         assert token.decode().lower() not in stripped, f"Forbidden token in {name}: {token!r}"
-print("校验通过：x64 GUI + WebView2，14 张动作图、3 枚爪印、日夜草坪、3 段叫声、10 个界面文件、72 张换装图及图标和清单。")
+print("校验通过：x64 GUI + WebView2，17 张动作图、3 枚爪印、日夜草坪、3 段叫声、12 个界面文件、72 张换装图及图标和清单。")
 PY
 }
 
@@ -176,7 +176,9 @@ filters = [dict(id=lzma.FILTER_LZMA1, dict_size=dictionary, lc=props%9, lp=props
 payload = lzma.decompress(data[start+33:-4], format=lzma.FORMAT_RAW, filters=filters)
 assert struct.unpack_from("<I", payload)[0] == header_size
 offset = header_size + 4
-pending = {exe.stat().st_size: exe, dll.stat().st_size: dll}
+helper = exe.with_name("paw.exe")
+pending = {p.stat().st_size: p for p in (exe, dll, helper)}
+assert len(pending) == 3
 while offset < len(payload):
     size = struct.unpack_from("<I", payload, offset)[0]
     offset += 4
@@ -186,7 +188,7 @@ while offset < len(payload):
         assert payload[offset:offset + size] == path.read_bytes(), f"Installer payload mismatch: {path.name}"
     offset += size
 assert not pending, f"Missing installer payloads: {list(pending.values())}"
-print("安装包校验通过，主程序与 WebView2Loader.dll 内容一致。")
+print("安装包校验通过，主程序、paw.exe 与 WebView2Loader.dll 内容一致。")
 PY
 file "$OUTPUT"
 ls -lh "$OUTPUT"

@@ -18,7 +18,8 @@ static bool verify(HMODULE app) {
                 return false;
         }
         if (!portraits.setWardrobe(app, pet, {1, 9, 14, 18})) return false;
-        for (int frame = 0; frame < 48; ++frame) {
+        for (int frame = 0; frame < 62; ++frame) {
+            if (frame == 48 || frame == 49) continue;
             pixels.assign(256 * 256, 0);
             portraits.draw(pet, {frame}, pixels.data(), 256, 1);
             if (std::none_of(pixels.begin(), pixels.end(), [](unsigned p) { return (p >> 24) != 0; }))
@@ -41,6 +42,6 @@ int wmain(int argc, wchar_t** argv) {
         }
     }
     CoUninitialize();
-    std::puts("Windows WIC: decoded 14 portrait sheets, 72 wardrobe atlases and rendered 144 poses per app.");
+    std::puts("Windows WIC: decoded 17 portrait sheets, 72 wardrobe atlases and rendered 180 poses per app.");
     return 0;
 }

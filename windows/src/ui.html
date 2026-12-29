@@ -13,6 +13,8 @@
   <script defer src="/wardrobe.js"></script>
   <script defer src="/gif.js"></script>
   <script defer src="/stickers.js"></script>
+  <link rel="stylesheet" href="/bridge.css">
+  <script defer src="/bridge.js"></script>
   <script defer src="/house.js"></script>
 </head>
 <body data-page="home">
@@ -86,6 +88,20 @@
           <div id="chart"></div>
         </section>
       </aside>
+    </section>
+    <section class="page" id="page-bridge" aria-label="AI 互联">
+      <div class="panel" id="bridge-settings">
+        <h2>AI 互联</h2>
+        <div id="bridge-options"></div>
+        <h3>连接助手</h3>
+        <small>复制配置，合并到对应客户端的设置。请在原应用确认授权和敏感操作。</small>
+        <div id="bridge-config" class="line"></div>
+        <textarea id="bridge-preview" rows="4" readonly aria-label="连接配置" hidden></textarea>
+      </div>
+      <div class="panel" id="bridge-feed">
+        <div class="line"><h2>当前任务</h2><div class="spacer"></div><span id="bridge-status"></span></div>
+        <div id="bridge-cards" aria-live="polite"></div>
+      </div>
     </section>
     <section class="page" id="page-settings" aria-label="设置">
       <div class="bar">

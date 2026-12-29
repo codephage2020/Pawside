@@ -36,11 +36,11 @@ def publish(folder):
     version, tag = version_tag(env["PREVIEW"])
     files = verified_files(folder)
     notes = (
-        "本次更新在 Windows x64 上原生构建安装版和便携版，并逐帧校验三只伙伴的动作和换装素材。可在「设置」查看预览序号和安装类型。\n\nWindows 版保留离线陪伴、接球、换装、表情包和专注计时。高帧率跟随、动作扩帧及 AI 互联本次仅在 Mac 版提供。\n\n"
+        "本次更新在 Windows x64 上原生构建安装版和便携版，并逐帧校验三只伙伴的动作和换装素材。可在「设置」查看安装类型。\n\n「设置 → 桌面」支持最高 120 Hz 跟随和动作扩帧，每只伙伴增加 12 张原画。「AI 互联」可连接 Codex、Claude Code 和 MCP 客户端，本机连接默认关闭。\n\n"
         "**系统**　Windows 10 / 11 x64。控制台需要 [Microsoft Edge WebView2 运行时]"
         "(https://developer.microsoft.com/microsoft-edge/webview2/)。\n\n"
         f"**安装版**　下载 `{SETUP}`，运行安装程序。更新时会沿用原来的安装目录和设置。\n\n"
-        f"**便携版**　完整解压 `{PORTABLE}`，运行其中的 `PawTrio-Glass.exe`。便携版独立保存设置。\n\n"
+        f"**便携版**　完整解压 `{PORTABLE}`，运行其中的 `PawTrio-Glass.exe`。请保留同目录的 paw.exe 和 WebView2Loader.dll。便携版独立保存设置。\n\n"
         "**签名**　预览版尚未签名，Windows 可能提示发布者未知。\n\n"
         f"**校验**　在 PowerShell 里运行 `Get-FileHash .\\文件名 -Algorithm SHA256`，与 `{SUMS}` 逐项核对。\n\n"
         f"安装版 SHA-256 `{env['SETUP_SHA256']}`\n\n便携版 SHA-256 `{env['PORTABLE_SHA256']}`\n\n"

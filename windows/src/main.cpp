@@ -25,6 +25,7 @@
 #include "quickplay.hpp"
 #include "pawcursor.hpp"
 #include "sticker_output.hpp"
+#include "bridge.hpp"
 
 namespace paws {
 constexpr UINT TRAY = WM_APP + 11;
@@ -52,6 +53,14 @@ QuickPlayHud quickPlay;
 
 bool paused = false;
 bool quiet = true;
+LocalLink link;
+bool bridgeInteractive=true;
+bool bridgeControls=false;
+bool bridgeCodex=false;
+bool inputBuddy=false;
+bool shareInput=false;
+bool bridgeQuiet=false;
+bool highFrameRate=true, expandedMotion=false, bridgeEnabled=false;
 bool outlined = false;
 bool optionTouch = true;
 bool pawCursorEnabled = false;
@@ -191,6 +200,15 @@ void preference(bool save) {
         value(L"Keyboard", DWORD(anim.keyboard ? 1 : 0), 1);
         value(L"Quiet", DWORD(quiet ? 1 : 0), 1);
         value(L"AllowSpin", DWORD(anim.allowSpin ? 1 : 0), 1);
+        value(L"bridgeInteractive", bridgeInteractive, 1);
+        value(L"bridgeControls", bridgeControls, 1);
+        value(L"bridgeCodex", bridgeCodex, 1);
+        value(L"inputBuddy", inputBuddy, 1);
+        value(L"shareInput", shareInput, 1);
+        value(L"bridgeQuiet", bridgeQuiet, 1);
+        value(L"HighFrameRate", highFrameRate, 1);
+        value(L"ExpandedMotion", expandedMotion, 1);
+        value(L"BridgeEnabled", bridgeEnabled, 1);
         value(L"Outlined", DWORD(outlined ? 1 : 0), 1);
         value(L"OptionTouch", DWORD(optionTouch ? 1 : 0), 1);
         value(L"PawCursorEnabled", DWORD(pawCursorEnabled), 1);
@@ -210,6 +228,15 @@ void preference(bool save) {
         anim.keyboard = value(L"Keyboard", 0, 1) != 0;
         quiet = value(L"Quiet", 1, 1) != 0;
         anim.allowSpin = value(L"AllowSpin", 1, 1) != 0;
+        bridgeInteractive = value(L"bridgeInteractive", 1, 1)!=0;
+        bridgeControls = value(L"bridgeControls", 0, 1)!=0;
+        bridgeCodex = value(L"bridgeCodex", 0, 1)!=0;
+        inputBuddy = value(L"inputBuddy", 0, 1)!=0;
+        shareInput = value(L"shareInput", 0, 1)!=0;
+        bridgeQuiet = value(L"bridgeQuiet", 0, 1)!=0;
+        highFrameRate = value(L"HighFrameRate", 1, 1)!=0;
+        expandedMotion = value(L"ExpandedMotion", 0, 1)!=0;
+        bridgeEnabled = value(L"BridgeEnabled", 0, 1)!=0;
         outlined = value(L"Outlined", 0, 1) != 0;
         optionTouch = value(L"OptionTouch", 1, 1) != 0;
         pawCursorEnabled = value(L"PawCursorEnabled", 0, 1) != 0;
@@ -255,6 +282,19 @@ std::string buildStateJson(const std::string& toast = "") {
     else if (anim.scene == Fetch) toy = "fetch";
 
     std::string j = "{";
+    j += std::string("\"highFrameRate\":")+(highFrameRate?"true":"false")
+        +",\"expandedMotion\":"+(expandedMotion?"true":"false")
+        +",\"bridgeEnabled\":"+(bridgeEnabled?"true":"false")+",";
+    j += std::string("\"bridgeInteractive\":")+(bridgeInteractive?"true,":"false,");
+    j += std::string("\"bridgeControls\":")+(bridgeControls?"true,":"false,");
+    j += std::string("\"bridgeCodex\":")+(bridgeCodex?"true,":"false,");
+    j += std::string("\"inputBuddy\":")+(inputBuddy?"true,":"false,");
+    j += std::string("\"shareInput\":")+(shareInput?"true,":"false,");
+    j += std::string("\"bridgeQuiet\":")+(bridgeQuiet?"true,":"false,");
+    std::string cli=ConsoleWindow::toUtf8(LocalLink::executable().c_str());
+    j+="\"cliPath\":\"";
+    for(char c:cli){if(c=='\\'||c=='"')j+='\\';j+=c;}
+    j+="\",";
     char buf[768];
     std::snprintf(buf, sizeof(buf),
         "\"rosterMask\":%d,\"corner\":%d,\"size\":%d,\"tempo\":%d,"
@@ -566,7 +606,26 @@ struct FocusTracker {
     }
 } focus;
 
-double lastFrame = -100, lastDraw = -100;
+double lastFrame = -100;
+struct FrameClock : AnimationRate {
+    HMONITOR display=nullptr;
+    void update(HMONITOR m,double t,bool fast,bool resting,bool asleep){
+        if(m!=display || t>=nextCheck){
+            display=m; nextCheck=t+3;
+            MONITORINFOEXW mi{}; mi.cbSize=sizeof(mi);
+            DEVMODEW mode{}; mode.dmSize=sizeof(mode);
+            BOOL animations=TRUE;
+            SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION,0,&animations,0);
+            SYSTEM_POWER_STATUS battery{};
+            GetSystemPowerStatus(&battery);
+            ceiling=60;
+            if(animations && !battery.SystemStatusFlag && GetMonitorInfoW(m,&mi)
+               && EnumDisplaySettingsW(mi.szDevice,ENUM_CURRENT_SETTINGS,&mode) && mode.dmDisplayFrequency>1)
+                ceiling=min(120.,double(mode.dmDisplayFrequency));
+        }
+        tick(t,fast,resting,asleep,highFrameRate);
+    }
+} cadence;
 HMONITOR screen = nullptr;
 
 void reset() {
@@ -592,6 +651,7 @@ void frame(double t) {
     }
     // Native file and voice pickers run nested message loops with a disabled owner.
     if (paused || menuOpen || (console.hwnd && !IsWindowEnabled(console.hwnd))) {
+        cadence.rate=12;
         for (auto& l : layers) l.hide();
         playDock.hide();
         key = wheel = false;
@@ -601,6 +661,7 @@ void frame(double t) {
 
     // Active ShiftChange handover sequence takes priority on desktop layers!
     if (shift.active) {
+        cadence.rate=60;
         playDock.hide();
         layers[3].hide();
         auto due = shift.consumeVoiceCues(t);
@@ -613,13 +674,13 @@ void frame(double t) {
             if (i != sf.outgoing.pet && i != sf.incoming.pet) layers[i].hide();
         }
         if (sf.outgoing.alpha > 0.01 && layers[sf.outgoing.pet].begin(sf.outgoing.factor, minCanvas)) {
-            layers[sf.outgoing.pet].renderShift(sf.outgoing, t, anim.dpi, outlined);
+            layers[sf.outgoing.pet].renderShift(sf.outgoing, t, anim.dpi, outlined, expandedMotion);
             layers[sf.outgoing.pet].show(sf.outgoing.pos, sf.outgoing.alpha);
         } else {
             layers[sf.outgoing.pet].hide();
         }
         if (sf.incoming.alpha > 0.01 && layers[sf.incoming.pet].begin(sf.incoming.factor, minCanvas)) {
-            layers[sf.incoming.pet].renderShift(sf.incoming, t, anim.dpi, outlined);
+            layers[sf.incoming.pet].renderShift(sf.incoming, t, anim.dpi, outlined, expandedMotion);
             layers[sf.incoming.pet].show(sf.incoming.pos, sf.incoming.alpha);
             layers[sf.incoming.pet].stackAfter(HWND_TOPMOST);
         } else {
@@ -731,11 +792,12 @@ void frame(double t) {
     for (int i = 0; i < 3; ++i) if (anim.active(i) && anim.a[i].activity) hasActivity = true;
     bool sleep = !hasActivity && ((anim.scene == Sleep && t - anim.start > 5.9) ||
                  ((anim.single() || anim.corner != 0 || anim.focusCalm) && anim.scene == Follow && t - anim.lastMove > 7.7));
-    if (sleep && t - lastDraw < .14) return;
-    if (anim.scene == Writing && t - anim.lastKey > 2.05 && t - lastDraw < .055) return;
-    lastDraw = t;
+    bool resting=!hasActivity && ((anim.scene==Writing && t-anim.lastKey>2.05) ||
+        (anim.scene==Follow && t-anim.lastMove>2.5 && t-anim.greet>2.5));
+    cadence.update(m,t,moved && anim.scene==Follow && !anim.corner,resting,sleep);
+    bool paint=cadence.paint(t);
 
-    if (anim.scene == Fetch) fetch.step(anim, t, dt);
+    if (anim.scene == Fetch) fetch.step(anim, t, dt, expandedMotion);
     else {
         fetch.clear();
         anim.advance(t, dt, down, panel);
@@ -748,8 +810,9 @@ void frame(double t) {
     for (int i : {0, 2, 1}) {
         Layer& l = layers[i];
         if (!anim.active(i) || anim.alpha < .002) { l.hide(); continue; }
+        if (!paint && l.visible) { l.move(anim.a[i].pos); continue; }
         if (l.begin(anim.zoom * ratio[i])) {
-            l.render(anim.a[i], i, t, anim.scene == Fetch && fetch.holder == i, outlined);
+            l.render(anim.a[i], i, t, anim.scene == Fetch && fetch.holder == i, outlined, expandedMotion, fetch.carry.angle);
             l.show(anim.a[i].pos, anim.alpha);
         }
     }
@@ -783,6 +846,67 @@ int jsonInt(const std::string& json, const char* key, int fallback = 0) {
     return std::atoi(json.c_str() + p);
 }
 
+void bridgeTick(){
+    if(!bridgeEnabled&&!inputBuddy)return;
+    bool silent=bridgeQuiet||paused||anim.focusCalm||anim.scene==Writing||shift.active||menuOpen;
+    static WORD lastLang=0;
+    WORD lang=0;
+    if(inputBuddy||shareInput){
+        DWORD thread=GetWindowThreadProcessId(GetForegroundWindow(),nullptr);
+        lang=PRIMARYLANGID(LOWORD(GetKeyboardLayout(thread)));
+        if(inputBuddy&&lastLang&&lang!=lastLang&&!silent){
+            if(lang==LANG_CHINESE)greet(now());
+            else anim.triggerActivity(lang==LANG_ENGLISH?1:2,now(),-1);
+        }
+    }
+    lastLang=lang;
+    if(!bridgeEnabled)return;
+    auto flag=[](bool v){return v?"true":"false";};
+    std::string roster="[";
+    for(int i=0;i<3;i++)if(anim.active(i)){
+        if(roster.size()>1)roster+=",";
+        roster+=i==0?"\"bai\"":i==1?"\"liu\"":"\"fan\"";
+    }
+    roster+="]";
+    char state[768];
+    std::snprintf(state,sizeof(state),
+        "{\"type\":\"settings\",\"quiet\":%s,\"controls\":%s,\"interactive\":%s,"
+        "\"focusing\":%s,\"hidden\":%s,\"codex\":%s,\"input\":%s,\"roster\":%s,\"corner\":%d,\"size\":%d%s}",
+        flag(silent),flag(bridgeControls),flag(bridgeInteractive),flag(anim.focusCalm),flag(paused),flag(bridgeCodex),
+        flag(inputBuddy),roster.c_str(),anim.corner,anim.size,
+        !shareInput?"":lang==LANG_CHINESE?",\"imeLanguage\":\"zh\"":lang==LANG_ENGLISH?",\"imeLanguage\":\"en\"":",\"imeLanguage\":\"other\"");
+    std::string line;
+    if(!link.poll(state,line)){
+        link.stop();bridgeEnabled=false;console.postState("{\"bridgeCards\":[]}");
+        pushState("本机连接已中断，请重新开启");return;
+    }
+    if(!line.empty()){
+        auto a=line.find('\t'),b=line.find('\t',a+1);
+        if(a==line.npos||b==line.npos)return;
+        auto snapshot=line.substr(b+1);
+        if(console.ready && snapshot!=link.lastCards){link.lastCards=snapshot;console.postState(snapshot);}
+        link.caption=ConsoleWindow::toWide(line.substr(a+1,b-a-1));
+        int action=0,pet=-1,value=0;
+        if(std::sscanf(line.c_str(),"%d %d %d",&action,&pet,&value)!=3||pet < -1||pet>2)return;
+        if(action>0&&action<10&&!silent){
+            if(action<=6)anim.triggerActivity(action,now(),pet);
+            else if(action==7)greet(now());
+            else anim.setScene(action==8?Sleep:Chase,now());
+        }
+        if(action>=10&&action<=19&&bridgeControls){
+            if(action<=13)toggleToyByCode(action==13?0:action-9);
+            if(action==14||action==15){paused=action==15;reset();}
+            if(action==16&&value>=0&&value<=2){anim.corner=value;screen=nullptr;}
+            if(action==17&&value>=1&&value<=180)journal.startFocus(value);
+            if(action==18)journal.endFocus();
+            if(action==19&&pet>=0){anim.setRosterMask(1<<pet);reset();}
+            anim.focusCalm=journal.isFocusing();preference(true);updateTrayTip();pushState();
+        }
+    }
+    int i=anim.first();
+    link.place(control,anim.a[i].pos,anim.desk,anim.dpi,silent||!layers[i].visible);
+}
+
 void handleUiCommand(const std::string& msg) {
     std::string cmd = jsonStr(msg, "cmd");
     double t = now();
@@ -790,7 +914,13 @@ void handleUiCommand(const std::string& msg) {
         int pet = jsonInt(msg, "pet", -1);
         if (pet < 0 || pet > 2) return;
     }
+    if (cmd=="bridgeReply"){
+        if(bridgeEnabled && msg.size()<8192 && link.replies.size()<16)link.replies.push_back(msg);
+        else pushState("连接忙，请稍后重试");
+        return;
+    }
     if (cmd == "ready" || cmd == "sync") {
+        link.lastCards.clear();
         if (cmd == "ready") console.ready = true;
         pushState();
         console.flushPage();
@@ -880,6 +1010,18 @@ void handleUiCommand(const std::string& msg) {
         if (opt == "keyboard") anim.keyboard = !anim.keyboard;
         else if (opt == "quiet") { quiet = !quiet; if (quiet) PlaySoundW(nullptr, nullptr, 0); }
         else if (opt == "allowSpin") anim.allowSpin = !anim.allowSpin;
+        else if (opt == "bridgeInteractive") bridgeInteractive = !bridgeInteractive;
+        else if (opt == "bridgeControls") bridgeControls = !bridgeControls;
+        else if (opt == "bridgeCodex") bridgeCodex = !bridgeCodex;
+        else if (opt == "inputBuddy") inputBuddy = !inputBuddy;
+        else if (opt == "shareInput") shareInput = !shareInput;
+        else if (opt == "bridgeQuiet") bridgeQuiet = !bridgeQuiet;
+        else if (opt=="bridgeEnabled"){
+            if(bridgeEnabled){link.stop();bridgeEnabled=false;console.postState("{\"bridgeCards\":[]}");}
+            else if(!(bridgeEnabled=link.start())){pushState("无法启动本机连接，请检查 paw.exe");return;}
+        }
+        else if (opt == "highFrameRate") highFrameRate = !highFrameRate;
+        else if (opt == "expandedMotion") expandedMotion = !expandedMotion;
         else if (opt == "outlined") outlined = !outlined;
         else if (opt == "optionTouch") optionTouch = !optionTouch;
         else if (opt == "pawCursorEnabled") pawCursorEnabled = !pawCursorEnabled;
@@ -970,6 +1112,9 @@ void menu() {
     sounds.menu(root);
     add(15, L"打字时拍键盘", anim.keyboard);
     add(16, L"调音量时叫一声", !quiet);
+    add(80, L"高帧率跟随", highFrameRate);
+    add(81, L"动作扩帧", expandedMotion);
+    add(82, L"AI 互联");
     add(17, L"白色贴纸描边", outlined);
     add(18, L"爪爪指针", pawCursorEnabled);
     sep();
@@ -1033,6 +1178,9 @@ void menu() {
     else if (id >= 60 && id <= 62) { anim.corner = id - 60; screen = nullptr; }
     else if (id == 15) anim.keyboard = !anim.keyboard;
     else if (id == 16) { quiet = !quiet; if (quiet) PlaySoundW(nullptr, nullptr, 0); }
+    else if (id == 80) highFrameRate = !highFrameRate;
+    else if (id == 81) expandedMotion = !expandedMotion;
+    else if (id == 82) { console.show("bridge"); return; }
     else if (id == 17) outlined = !outlined;
     else if (id == 18) pawCursorEnabled = !pawCursorEnabled;
     else if (id == 27) { paused = !paused; reset(); }
@@ -1050,7 +1198,7 @@ void menu() {
         else if (id == 20) toggleToyByCode(2);
         else anim.setScene(Scene(Tease + id - 20), now());
     }
-    if ((id >= 1 && id <= 18) || (id >= 60 && id <= 62) || id == 27) preference(true);
+    if ((id >= 1 && id <= 18) || (id >= 60 && id <= 62) || id == 27 || id == 80 || id == 81) preference(true);
     pushState();
 }
 
@@ -1093,7 +1241,11 @@ LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 quickPlay.toggle(cur, area(m), scale(m), activeToyCode());
             }
             return 0;
+        case WM_COMMAND:
+            if(link.bubble && HWND(lp)==link.bubble){console.show("bridge");return 0;}
+            break;
         case WM_TIMER:
+            if(wp==4){bridgeTick();return 0;}
             if (wp == 1 && !menuOpen) frame(now());
             else if (wp == 2 && !menuOpen) volume.sample(now());
             else if (wp == 3) {
@@ -1125,7 +1277,9 @@ LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_SETTINGCHANGE:
             if (wp == SPI_SETCURSORS) pawCursor.forget();
             [[fallthrough]];
+        case WM_POWERBROADCAST: cadence.nextCheck=0; break;
         case WM_DISPLAYCHANGE:
+            cadence.nextCheck=0;
             screen = nullptr;
             break;
         case TRAY:
@@ -1138,6 +1292,7 @@ LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (wp) pawCursor.restore();
             return 0;
         case WM_DESTROY:
+            link.stop();
             pawCursor.restore();
             UnregisterHotKey(control, HOTKEY_QUICKPLAY);
             Shell_NotifyIconW(NIM_DELETE, &icon);
@@ -1223,14 +1378,38 @@ int run(bool startMinimized) {
     console.onRequestState = []() { return buildStateJson(); };
     console.create(instance, !startMinimized);
 
-    SetTimer(control, 1, 18, nullptr);
+    HANDLE timer=CreateWaitableTimerExW(nullptr,nullptr,0x2,TIMER_ALL_ACCESS);
+    if(!timer)timer=CreateWaitableTimerW(nullptr,FALSE,nullptr);
+    if(!timer)SetTimer(control,1,16,nullptr);
+    if(bridgeEnabled && !link.start()){bridgeEnabled=false;pushState("本机连接启动失败");}
+    SetTimer(control,4,100,nullptr);
     SetTimer(control, 2, 225, nullptr);
     SetTimer(control, 3, 1000, nullptr);
     MSG message{};
-    while (GetMessageW(&message, nullptr, 0, 0) > 0) {
-        TranslateMessage(&message);
-        DispatchMessageW(&message);
+    double next=now();
+    while(message.message!=WM_QUIT){
+        for(int i=0;i<64 && PeekMessageW(&message,nullptr,0,0,PM_REMOVE);++i){
+            if(message.message==WM_QUIT)break;
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
+        }
+        if(message.message==WM_QUIT)break;
+        if(!timer){MsgWaitForMultipleObjectsEx(0,nullptr,INFINITE,QS_ALLINPUT,MWMO_INPUTAVAILABLE);continue;}
+        double t=now();
+        if(t>=next){
+            if(!menuOpen)frame(t);
+            double interval=1./cadence.rate;
+            next+=interval;
+            if(next<=t)next=t+interval;
+        }
+        LARGE_INTEGER due{};
+        due.QuadPart=-LONGLONG(max(1.,(next-now())*1e7));
+        if(!SetWaitableTimer(timer,&due,0,nullptr,nullptr,FALSE)){
+            CloseHandle(timer); timer=nullptr; SetTimer(control,1,16,nullptr);continue;
+        }
+        MsgWaitForMultipleObjectsEx(1,&timer,INFINITE,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
     }
+    if(timer)CloseHandle(timer);
     PlaySoundW(nullptr, nullptr, 0);
     volume.close();
     for (auto& l : layers) DestroyWindow(l.hwnd);

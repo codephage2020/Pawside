@@ -10,12 +10,12 @@
 
 namespace paws {
 
-// A resource is one transparent 8 x 6 atlas, matching the 48 unmirrored
+// A resource is one transparent 8 x 8 atlas, matching the 60 unmirrored
 // 320-point portrait poses. The desktop and WebView share the same item IDs.
 using WardrobeItems = std::array<int, 4>; // outfit, neckwear, eyewear, hat
 constexpr int wardrobeEdge = 192;
 constexpr int wardrobeWidth = 8 * wardrobeEdge;
-constexpr int wardrobeHeight = 6 * wardrobeEdge;
+constexpr int wardrobeHeight = 8 * wardrobeEdge;
 
 #ifdef _WIN32
 // A factory lives only for a change of clothes. There is no WIC or resource
@@ -67,7 +67,7 @@ class Wardrobe {
         std::uint64_t lastUse = 0;
         Sheet sheet;
     };
-    std::array<PoseTile, 12> tiles{};
+    std::array<PoseTile, 26> tiles{};
     std::uint64_t clock = 0;
     WardrobeItems worn{};
     std::vector<unsigned> atlas;
@@ -96,7 +96,7 @@ class Wardrobe {
 
     void compose(Sheet& tile, const Sheet& original, int frame) const {
         static const auto taps = sampling();
-        const int cell = frame % 12;
+        const int cell = frame >= 50 ? frame - 50 : frame % 12;
         const auto* base = original.level[0].data() + ((cell / 4) * original.width0 + cell % 4) * 320;
         const auto* layer = atlas.data() + ((frame / 8) * wardrobeWidth + frame % 8) * wardrobeEdge;
         // A tall hat can reach the edge of the 320-pixel pose. Leave the rim
@@ -155,7 +155,7 @@ public:
     Sheet& pose(Sheet& original, int frame) {
         // Back and side sleep (48–49) are separate dog pictures. As on Mac,
         // the two unadorned poses in the regular sheets keep their own rim.
-        if (atlas.empty() || frame < 0 || frame >= 48 || frame == 11 || frame == 23) return original;
+        if (atlas.empty() || frame < 0 || frame == 48 || frame == 49 || frame >= 62 || frame == 11 || frame == 23) return original;
         PoseTile* oldest = &tiles.front();
         ++clock;
         for (auto& tile : tiles) {

@@ -22,9 +22,30 @@ Get-FileHash .\Pawside-Windows-x64-Portable.zip -Algorithm SHA256
 
 切换版本前，在任务栏通知区域右键点击爪印，选择「退出爪爪」，避免两套伙伴同时出场。
 
+## Windows 预览版 3 新功能
+
+本节适用于 Windows 预览版 3 的安装版和便携版。
+
+- **高帧率跟随**　在「设置 → 桌面」或托盘中开关，默认开启。快速跟随时按屏幕刷新率更新位置，最高 120 Hz，原画绘制最高 60 帧。空闲降至 30 Hz，休眠降至 12 Hz。系统节能、关闭动画或持续负载较高时上限为 60 Hz。
+- **动作扩帧**　在「设置 → 桌面」开启。三只伙伴各从 48 张扩到 60 张原画，包含步行、跑步、刹车与转身。到「伙伴 → 姿势图鉴 → 动作扩帧」逐张查看。
+- **AI 互联**　用 `Ctrl + 7` 打开，默认关闭。开启「本机连接」，复制 Codex 或通用 MCP 配置，合并到客户端设置后重启客户端。Codex 桌面任务还要开启「允许提问和留言」「Codex 搭子」，并把「桌面钩子」配置合并进 Codex 的 hooks 配置。Claude Code 使用「Claude Code」按钮生成的钩子配置。点击桌面提示可回到任务卡。
+- **输入法搭子**　按前台窗口的键盘布局语言触发动作。共享键盘语言和允许控制桌宠分别授权。专注、打字或静默接收期间，可从 AI 互联页查看任务。
+
+保留主程序旁的 `paw.exe`。进入相应程序目录，在 PowerShell 中测试本机连接。
+
+```powershell
+.\paw.exe ping
+.\paw.exe say "构建完成"
+.\paw.exe ask "继续检查哪一项？" --actions "动作,换装" --input
+```
+
+本机服务仅监听 `127.0.0.1` 的动态端口。安装版的连接文件在 `%LOCALAPPDATA%\PawTrio\Bridge`，便携版使用 `%LOCALAPPDATA%\PawTrioGlass\Bridge`。请妥善保管连接文件、问题票据和任务票据。已连接程序可以读取公开状态和进度，提问正文与回复仅在对应任务或问题中传递。请在原应用中确认权限、付款和外发操作。关闭连接时会结束当前会话并清空内存中的任务和回复。
+
+Windows 的 Codex 补充通过监听、工具调用和阶段检查领取。跨进程接口使用本机 HTTP 和标准输入输出。当前内置 Codex 与输入法联动，插件市场和直接向活跃会话投递的通道由 Mac 客户端提供。
+
 ## 在 Windows 上构建
 
-使用 Windows 10 / 11 x64 和 Git for Windows 自带的 Git Bash。把 Zig、NSIS、Python x64 和 Node.js 加入构建进程的 `PATH`。已验证的组合为 Zig 0.17.1、NSIS 3.13、Python 3.14.11 和 Node.js 26。首次构建会从 NuGet 下载固定版本的 WebView2 SDK，并核对 SHA-256。
+使用 Windows 10 / 11 x64 和 Git for Windows 自带的 Git Bash。把 Zig、NSIS、Python x64、Go 1.22+ 和 Node.js 加入构建进程的 `PATH`。已验证的组合为 Zig 0.17.1、NSIS 3.13、Python 3.14.11 和 Node.js 26。Windows 构建脚本在缺少 Go 时下载并校验 Go 1.27.5。首次构建会从 NuGet 下载固定版本的 WebView2 SDK，并核对 SHA-256。
 
 在仓库根目录执行完整验证和打包。
 
@@ -55,7 +76,7 @@ Windows 直接使用 [预渲染 PNG](assets/)。[素材清单](assets/SHA256SUMS
 
 ## 在 Mac 上构建
 
-在 macOS 上准备 Xcode 命令行工具、Swift、Zig、NSIS、Python 3、curl 和 unzip。已测试 Zig 0.17.1 和 NSIS 3.13。构建期间会用 Swift 渲染服饰素材，首次运行还会从 NuGet 下载固定版本的 WebView2 SDK 并核对 SHA-256。
+在 macOS 上准备 Xcode 命令行工具、Swift、Zig、NSIS、Go 1.22+、Python 3、curl 和 unzip。已测试 Zig 0.17.1 和 NSIS 3.13。构建期间会校验预渲染服饰素材，首次运行还会从 NuGet 下载固定版本的 WebView2 SDK 并核对 SHA-256。
 
 在仓库根目录运行以下命令。
 

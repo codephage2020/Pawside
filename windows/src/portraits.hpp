@@ -8,7 +8,7 @@ namespace paws {
 struct Photo {
     int frame;
     double size=107, facing=1, x=0, lift=0;
-    bool asleep() const {return frame==11||frame>=48;}
+    bool asleep() const {return frame==11||frame==48||frame==49;}
 
     static Photo sampleActivity(int act,int pet,double u,double dir) {
         switch(act){
@@ -55,13 +55,25 @@ struct Photo {
         }
     }
 
-    static Photo sample(const Pose& p,int pet,bool carrying,int activity=0,double activityPhase=0,int huntCell=-1,double huntSide=1) {
+    static Photo gait(const Step& step,int pet,double run){
+        const int i=min(7,int(step.phase*8));
+        const bool running=run>.55;
+        const auto& key=running?runs[pet][i]:walks[pet][i];
+        const int frame=((i&1)?(running?54:50):(running?16:4))+i/2;
+        constexpr double height[]={6,6.45,5};
+        const double arc=height[pet]*(1-cos((step.phase-.035)*2*PI));
+        return {frame,key.size,step.side,step.side*key.lead,
+                mix(step.lift,arc,ease((run-.36)/.39))+key.rise};
+    }
+    static Photo sample(const Pose& p,int pet,bool carrying,int activity=0,double activityPhase=0,int huntCell=-1,double huntSide=1,bool expanded=false) {
         const Step step(pet,p);
         const double dir=step.side;
+        const int walk=4+step.index;
         if(huntCell>=0&&huntCell<12)return {24+huntCell,huntCell==9?111.:(huntCell==6?115.:109.),huntSide>=0?1.:-1.};
         if(activity>0&&activityPhase>0&&activityPhase<1&&!carrying)
             return sampleActivity(activity,pet,activityPhase,dir);
-        if(carrying)return {4+step.index,126,dir,0,step.lift};
+        if(carrying&&expanded)return gait(step,pet,0);
+        if(carrying)return {walk,126,dir,0,step.lift};
         if(p[Flip]>0&&p[Flip]<1){
             double u=min(p[Flip],1-p[Flip]);
             if(u<.012)return {12,106,dir};
@@ -92,7 +104,8 @@ struct Photo {
         if(p[Walk]>.10){
             if(p[Walk]<.30)return {12,105,dir};
             if(p[Walk]<.56)return {13,pet?106.:100.,dir,0,step.lift};
-            if(p[Run]<=.55)return {4+step.index,126,dir,0,step.lift};
+            if(expanded)return gait(step,pet,p[Run]);
+            if(p[Run]<=.55)return {walk,126,dir,0,step.lift};
             constexpr double sizes[][4]={{123,128,139,129},{124,128,139,126},{127,131,142,132}};
             constexpr double heights[]={12,13,10};
             const double u=step.phase;
@@ -106,6 +119,38 @@ struct Photo {
         constexpr double period[]={4.31,3.83,5.23}, speed[]={2.18,2.51,1.87};
         const double breath=.375*(1-cos(p[Time]*speed[pet]));
         return {fmod(p[Time],period[pet])<(pet==2?.17:.11)?1:0,107+breath,pet==1?-dir:dir};
+    }
+};
+
+struct Turn {
+    Heading heading;
+    static void place(Photo& shot,int pet,double angle,bool holding){
+        const int i=int(round(fabs(angle)));
+        if(i>=7){
+            const double facing=angle<0?-1.:1.;
+            if(facing!=shot.facing){shot.facing=facing;shot.x=-shot.x;}
+            return;
+        }
+        constexpr int frames[][7]={{36,61,37,38,60,59,58},{36,61,37,60,38,59,58}};
+        const auto& fit=turns[pet][i];
+        const double dir=angle<0?-1.:1.;
+        double lead=fit.lead*dir;
+        if(holding){
+            const double forward=pet?5.:1.5,reach=138*126./320+forward;
+            const double keyX=dir*reach*sin(i*PI/14);
+            const double lip=dir*((fit.lip-160)*fit.size/320+forward*i/7);
+            lead+=.24*(keyX-lip-lead)+.2*(reach*sin(angle*PI/14)-keyX);
+        }
+        shot={frames[pet!=0][i],fit.size,dir,lead,fit.rise};
+    }
+    void apply(Photo& shot,int pet,double t,bool enabled){
+        const int f=shot.frame;
+        if(!enabled||!((f>=4&&f<=7)||(f>=12&&f<=13)||(f>=16&&f<=19)||f>=50)){
+            heading={};return;
+        }
+        const double angle=heading.follow(shot.facing,t);
+        if(fabs(angle)==7 && heading.target!=angle)place(shot,pet,angle<0?-6.:6.,false);
+        else place(shot,pet,angle,false);
     }
 };
 
@@ -194,7 +239,7 @@ struct Sheet {
         // Dressed poses and the two extra sleep pictures are single cells.
         // Centre the optional rim padding without moving the pet's paw line.
         const int cols=width0==1280?4:1, pixelsPerCell=width0/cols;
-        const int edge=pixelsPerCell>>k, cell=cols==1?0:shot.frame%12;
+        const int edge=pixelsPerCell>>k, cell=cols==1?0:shot.frame>=50?shot.frame-50:shot.frame%12;
         const int row=width0>>k;
         const unsigned* pixels=mip[k].data()+edge*((cell/cols)*row+cell%cols);
         const double cx=n*.5+shot.x*scale, foot=n*.5+(40-shot.lift)*scale;
@@ -226,10 +271,10 @@ struct Sheet {
 };
 
 struct Portraits {
-    Sheet sheets[14];
+    Sheet sheets[17];
     Wardrobe<Sheet> wardrobe[3];
     void draw(int pet,const Photo& shot,unsigned* dst,int n,double scale,bool outlined=false) {
-        const int id=shot.frame<48?pet*4+shot.frame/12:12+shot.frame-48;
+        const int id=shot.frame>=50?14+pet:shot.frame<48?pet*4+shot.frame/12:12+shot.frame-48;
         wardrobe[pet].pose(sheets[id],shot.frame).draw(shot,dst,n,scale,outlined);
     }
 #ifdef _WIN32

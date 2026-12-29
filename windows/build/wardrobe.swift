@@ -49,7 +49,7 @@ private enum ExportWardrobe {
 
     static func masks(_ pet: Pet) throws -> [CGImage] {
         var frames = [CGImage]()
-        for suffix in ["", "-motion", "-hunt", "-flow"] {
+        for suffix in ["", "-motion", "-hunt", "-flow", "-between"] {
             let name = "\(pet)\(suffix).png"
             let path = URL(fileURLWithPath: "work/Portraits").appendingPathComponent(name)
             guard let source = CGImageSourceCreateWithURL(path as CFURL, nil),
@@ -98,10 +98,11 @@ private enum ExportWardrobe {
     }
 
     static func render(_ pet: Pet, masks: [CGImage], item: PetWardrobe, destination: URL) throws {
-        let atlas = try bitmap(edge * 8, edge * 6)
+        let atlas = try bitmap(edge * 8, edge * 8)
         let source = try bitmap(side, side)
         let member = RosterMember.builtin(pet)
-        for (frame, mask) in masks.enumerated() {
+        for (index, mask) in masks.enumerated() {
+            let frame = index < 48 ? index : index + 2
             // Match PhotoMotion's unadorned sleep and belly poses.
             if frame == 11 || frame == 23 { continue }
             try autoreleasepool {
@@ -111,7 +112,7 @@ private enum ExportWardrobe {
                 guard let image = source.makeImage() else { throw Failure("Cannot render \(destination.lastPathComponent)") }
                 let fit = PawWardrobeRenderer.anatomy(for: member, cell: frame, mask: mask, isDog: pet == .bai)
                 let anchor = item.hat != .none ? fit.crown : item.eyewear != .none ? fit.eyeCenter : fit.neckCenter
-                let target = CGRect(x: (frame % 8) * edge, y: (5 - frame / 8) * edge, width: edge, height: edge)
+                let target = CGRect(x: (frame % 8) * edge, y: (7 - frame / 8) * edge, width: edge, height: edge)
                 atlas.saveGState()
                 atlas.clip(to: target)
                 atlas.translateBy(x: target.minX, y: target.minY)
@@ -146,7 +147,7 @@ private enum ExportWardrobe {
                 let file = target.appendingPathComponent("\(pet.rawValue)-\(index + 1).png")
                 try autoreleasepool { try render(pet, masks: frames, item: item, destination: file) }
             }
-            print("\(pet): \(items.count) transparent wardrobe atlases, \(edge * 8) × \(edge * 6)")
+            print("\(pet): \(items.count) transparent wardrobe atlases, \(edge * 8) × \(edge * 8)")
         }
     }
 }

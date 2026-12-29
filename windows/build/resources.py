@@ -9,7 +9,7 @@ meadow = root / 'work/Meadow'
 looks = root / '.desktop-build/win-looks'
 # Keep this order in sync with resourceIdForPath() in windows/src/console.hpp.
 ui_files = ('ui.html', 'house.css', 'icons.js', 'stage.js', 'house.js',
-            'wardrobe.css', 'wardrobe.js', 'stickers.css', 'gif.js', 'stickers.js')
+            'wardrobe.css', 'wardrobe.js', 'stickers.css', 'gif.js', 'stickers.js', 'bridge.js', 'bridge.css')
 
 def order(id):
     if type(id) == int:
@@ -25,7 +25,7 @@ def entry(t, n, data, flags=0x1030):
 
 # IDs 201–212: four sheets per pet (ONLY bai, liu, fan). 213–214: sleeping dog stills.
 sheets = [pet + suffix for pet in ('bai', 'liu', 'fan') for suffix in ('', '-motion', '-hunt', '-flow')]
-sheets += ['bai-back-sleep', 'bai-side-sleep']
+sheets += ['bai-back-sleep', 'bai-side-sleep', 'bai-between', 'liu-between', 'fan-between']
 
 def resources():
     group = struct.pack('<HHH', 0, 1, 5)
@@ -42,7 +42,7 @@ def resources():
 
     for index, name in enumerate(sheets, 201):
         image = (portraits / (name + '.png')).read_bytes()
-        expected = (1280, 960) if index < 213 else (320, 320)
+        expected = (1280, 960) if index not in (213, 214) else (320, 320)
         assert image[:8] == b'\x89PNG\r\n\x1a\n' and struct.unpack('>II', image[16:24]) == expected, name
         yield 10, index, image
 
@@ -72,7 +72,7 @@ def resources():
             path = looks / f'{pet}-{item}.png'
             data = path.read_bytes()
             assert data[:8] == b'\x89PNG\r\n\x1a\n' and data[12:16] == b'IHDR', path
-            assert struct.unpack_from('>IIBB', data, 16) == (8 * 192, 6 * 192, 8, 6), path
+            assert struct.unpack_from('>IIBB', data, 16) == (8 * 192, 8 * 192, 8, 6), path
             yield 10, 600 + 32 * pet + item, data
 
     yield 24, 1, b'''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>

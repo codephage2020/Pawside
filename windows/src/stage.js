@@ -19,11 +19,17 @@ const ACTIVITIES = [
   { id: 5, title: '喂零食', dur: 2.3 },
   { id: 6, title: '摸摸头', dur: 2.3 },
 ];
+function gaitFrame(phase,running) {
+  const i=Math.floor(phase*8)%8;
+  const between=appState.expandedMotion && (i&1);
+  return (between ? (running?54:50) : (running?16:4)) + (i>>1);
+}
 const FRAME_GROUPS = [
   { key: '', title: '第1组 · 基础姿态', names: ['坐姿','眨眼','半抬爪','挥爪','步行1','步行2','步行3','步行4','左拍键','右拍键','趴下','熟睡'] },
   { key: '-motion', title: '第2组 · 动态奔跑', names: ['转身','站立','叫声','舔鼻','奔跑1','奔跑2','奔跑3','奔跑4','伸懒腰','伏低','跃起','露肚皮'] },
   { key: '-hunt', title: '第3组 · 追扑狩猎', names: ['俯视','潜行','轻拍','扑打','蓄力','飞扑','按住','轻嗅','抬头','挥拍','伸手','腾空'] },
   { key: '-flow', title: '第4组 · 流畅衔接', names: ['正视','微侧','三七侧','全侧','弯腰','轻推','落地','起身','横扫','收爪','小憩','端坐'] },
+  { key: '-between', title: '第5组 · 动作扩帧', names: ['步行1','步行2','步行3','步行4','跑步1','跑步2','跑步3','跑步4','刹车','转向','斜侧','近正面'] },
 ];
 
 let appState = {
@@ -55,7 +61,7 @@ let detailFrameGroup = 0;
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const IMG = Object.create(null);
-const sheets = ['', '-motion', '-hunt', '-flow'];
+const sheets = ['', '-motion', '-hunt', '-flow', '-back-sleep', '-side-sleep', '-between'];
 const loading = new Map();
 const previews = new Map();
 const cache = new Set();
@@ -108,7 +114,7 @@ function loadImg(key, path) {
   return promise;
 }
 function loadBase(pet,group) {
-  const key = PETS[pet].key + (group===4 ? '-back-sleep' : group===5 ? '-side-sleep' : sheets[group]);
+  const key = PETS[pet].key + sheets[group];
   return loadImg(key, '/portraits/'+key+'.png');
 }
 function loadLayer(pet,item) {
@@ -117,8 +123,7 @@ function loadLayer(pet,item) {
 }
 function ensurePetArt(pet,look=getLook(pet)) {
   return Promise.all([
-    ...sheets.map((_,i) => loadBase(pet,i)),
-    ...(pet===0 ? [loadBase(0,4),loadBase(0,5)] : []),
+    ...(pet===0?[0,1,2,3,4,5,6]:[0,1,2,3,6]).map(i => loadBase(pet,i)),
     ...look.filter(Boolean).map(item => loadLayer(pet,item)),
     loadImg('day','/meadow/Day.png'),loadImg('night','/meadow/Night.png')
   ]);
@@ -136,20 +141,20 @@ function setLook(pet,look) {
   drawAllAvatars();
 }
 function drawDressed(ctx,pet,frame,cx,footY,size,facing=1,look=getLook(pet)) {
-  if (pet!==0 && frame>=48) frame=11;
-  const group = frame>=48 ? frame-44 : Math.floor(frame/12);
-  const id = PETS[pet].key+(group===4?'-back-sleep':group===5?'-side-sleep':sheets[group]);
+  if (pet!==0 && frame>=48 && frame<50) frame=11;
+  const group = frame>=50 ? 6 : frame>=48 ? frame-44 : Math.floor(frame/12);
+  const id = PETS[pet].key+sheets[group];
   if (!IMG[id]) {
     loadBase(pet,group);
     if (frame===0) return;
     return drawDressed(ctx,pet,0,cx,footY,size,facing,look);
   }
-  const cell = frame<48 ? frame%12 : 0;
+  const cell = frame>=50 ? frame-50 : frame<48 ? frame%12 : 0;
   ctx.save();
   ctx.translate(cx,footY-302*size/320);
   ctx.scale(facing,1);
   ctx.drawImage(IMG[id],cell%4*320,Math.floor(cell/4)*320,320,320,-size/2,0,size,size);
-  if (frame<48) for (const item of look) {
+  if (frame<48 || frame>=50) for (const item of look) {
     if (!item) continue;
     const key = pet+'-'+item;
     const image = (frame===0 && previews.get(key)) || IMG[key];
@@ -408,7 +413,11 @@ function renderMeadow(nowMs) {
       const speed = reduceMotion.matches ? 1 : (chasing ? 0.19 : 0.11);
       if (dist > 1.5) {
         st.x += dx * speed; st.y += dy * speed;
-        if (Math.abs(dx) > 2) st.facing = dx > 0 ? 1 : -1;
+        if (Math.abs(dx)>2) {
+          const facing=dx>0?1:-1;
+          if (st.facing!==facing) st.turnAt=t;
+          st.facing=facing;
+        }
         st.stride += 0.24 * (chasing ? 1.35 : 0.9);
       }
       if (chasing && idx === 0 && dist < 24 && !meadow.firefly.caughtAt) meadow.firefly.caughtAt = t;
@@ -424,9 +433,13 @@ function renderMeadow(nowMs) {
         shot = { frame: 33, size: 112, facing: st.facing, x: 0, lift: 22 * Math.sin(lu * Math.PI) };
       } else if (dist > 7) {
         const phase = (st.stride / (Math.PI * 2)) % 1;
-        const stepIdx = Math.min(3, Math.floor(phase * 4));
         const running = dist > 55;
-        shot = { frame: (running ? 16 : 4) + stepIdx, size: running ? 130 : 124, facing: st.facing, x: 0, lift: Math.pow(Math.sin(st.stride), 2) * (running ? 9 : 2.5) };
+        shot = { frame: gaitFrame(phase,running), size: running ? 130 : 124, facing: st.facing, x: 0, lift: Math.pow(Math.sin(st.stride), 2) * (running ? 9 : 2.5) };
+        if (appState.expandedMotion && !reduceMotion.matches && t-st.turnAt<.198) {
+          const angle=Math.floor((t-st.turnAt)*14/.198)-7, index=Math.min(6,Math.abs(angle));
+          shot.frame=(id?[36,61,37,60,38,59,58]:[36,61,37,38,60,59,58])[index];
+          shot.facing*=angle<0?-1:1; shot.size=107+index*2; shot.lift=0;
+        }
       } else if (appState.focus.active && !appState.focus.paused) {
         shot = { frame: appState.autoGlasses ? 47 : (id === 0 ? 49 : 11), size: 115, facing: id === 2 ? 1 : -1, x: 0, lift: 0 };
       } else {
@@ -469,7 +482,7 @@ function renderMeadow(nowMs) {
     else {
       if (actDef && actU >= 1) { detailActivity = 0; updateDetailActionButtons(); }
       if (detailAction === 0) shot = { frame: (t % 4.1) < 0.14 ? 1 : 0, size: 107 + 0.5 * (1 - Math.cos(t * 2.2)), facing: 1, x: 0, lift: 0 };
-      else if (detailAction === 1) shot = { frame: 16 + Math.floor((t * 8) % 4), size: 128, facing: 1, x: 0, lift: 7 * Math.abs(Math.sin(t * Math.PI * 2)) };
+      else if (detailAction === 1) shot = { frame: gaitFrame(t*2,true), size: 128, facing: 1, x: 0, lift: 7 * Math.abs(Math.sin(t * Math.PI * 2)) };
       else if (detailAction === 2) shot = { frame: (t % 1.1) < 0.45 ? 3 : 2, size: 108, facing: 1, x: 0, lift: 0 };
       else if (detailAction === 3) { const u = (t % 1.6) / 1.6; shot = { frame: u < 0.25 ? 21 : (u < 0.75 ? 23 : 10), size: 116, facing: u < 0.5 ? 1 : -1, x: 6 * Math.sin(u * Math.PI * 2), lift: 0 }; }
       else if (detailAction === 4) shot = { frame: (t * 6) % 2 < 1 ? 8 : 9, size: 103, facing: 1, x: 0, lift: 0 };

@@ -134,7 +134,7 @@ struct ConsoleWindow {
         }
         static const wchar_t* const files[] = {
             L"/house.css", L"/icons.js", L"/stage.js", L"/house.js",
-            L"/wardrobe.css", L"/wardrobe.js", L"/stickers.css", L"/gif.js", L"/stickers.js"
+            L"/wardrobe.css", L"/wardrobe.js", L"/stickers.css", L"/gif.js", L"/stickers.js", L"/bridge.js", L"/bridge.css"
         };
         for (int i = 0; i < int(sizeof(files)/sizeof(files[0])); ++i) {
             if (path == files[i]) {
@@ -158,13 +158,14 @@ struct ConsoleWindow {
         if (path == L"/portraits/bai-paw.png") return 501;
         if (path == L"/portraits/liu-paw.png") return 502;
         if (path == L"/portraits/fan-paw.png") return 503;
-        static const wchar_t* const sheetPaths[14] = {
+        static const wchar_t* const sheetPaths[17] = {
             L"/portraits/bai.png", L"/portraits/bai-motion.png", L"/portraits/bai-hunt.png", L"/portraits/bai-flow.png",
             L"/portraits/liu.png", L"/portraits/liu-motion.png", L"/portraits/liu-hunt.png", L"/portraits/liu-flow.png",
             L"/portraits/fan.png", L"/portraits/fan-motion.png", L"/portraits/fan-hunt.png", L"/portraits/fan-flow.png",
             L"/portraits/bai-back-sleep.png", L"/portraits/bai-side-sleep.png",
+            L"/portraits/bai-between.png", L"/portraits/liu-between.png", L"/portraits/fan-between.png",
         };
-        for (int i = 0; i < 14; ++i) {
+        for (int i = 0; i < 17; ++i) {
             if (path == sheetPaths[i]) return 201 + i;
         }
         return 0;

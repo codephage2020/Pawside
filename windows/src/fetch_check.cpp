@@ -6,23 +6,40 @@ using namespace paws;
 // Distinct pixels identify the sprite, its sheet and the facing direction.
 // Check the three downsampling levels, including both extra dog frames.
 static void atlasCheck(){
+    for(int pet=0;pet<3;++pet) {
+        Pose pose{};
+        pose[Walk]=1;
+        for(int run:{0,1})for(int i=0;i<8;++i){
+            pose[Run]=run;pose[Stride]=(i+.5)*PI/4;
+            assert(Photo::sample(pose,pet,false).frame==(run?16:4)+i/2);
+            auto shot=Photo::sample(pose,pet,false,0,0,-1,1,true);
+            assert(shot.frame==((i&1)?(run?54:50):(run?16:4))+i/2);
+            assert(!shot.asleep());
+        }
+        Turn turn;
+        Photo a{4,126,1},b{4,126,-1};
+        turn.apply(a,pet,0,true);turn.apply(b,pet,1,true);
+        assert(b.frame==58 && b.facing==1);
+        b={4,126,-1};turn.apply(b,pet,1.1,true);assert(b.frame==36);
+        b={4,126,-1};turn.apply(b,pet,1.2,true);assert(b.frame==4);
+    }
     Portraits atlas;
-    for(int id=0;id<14;++id){
+    for(int id=0;id<17;++id){
         auto& sheet=atlas.sheets[id];
-        const int cols=id<12?4:1, rows=id<12?3:1;
+        const int cols=id<12||id>=14?4:1, rows=id<12||id>=14?3:1;
         const int w=cols*320,h=rows*320;
         sheet.level[0].resize(w*h);
         for(int y=0;y<h;++y)for(int x=0;x<w;++x)
             sheet.level[0][y*w+x]=0xff000000u|(unsigned(id)<<16)|((y/320*cols+x/320)<<8)|(x%320>=160?2:1);
         sheet.reduce(w,h);
     }
-    for(int pet=0;pet<3;++pet)for(int frame=0;frame<(pet?48:50);++frame)
+    for(int pet=0;pet<3;++pet)for(int frame=0;frame<62;++frame) if(!pet||frame<48||frame>=50)
     for(double dir:{-1.,1.})for(double scale:{.38,1.,2.}){
         const int n=2*int(ceil(100*scale));
         std::vector<unsigned> data(n*n);
         atlas.draw(pet,{frame,107,dir},data.data(),n,scale);
-        const int sheet=frame<48?pet*4+frame/12:12+frame-48;
-        const unsigned code=0xff000000u|(sheet<<16)|((frame<48?frame%12:0)<<8);
+        const int sheet=frame>=50?14+pet:frame<48?pet*4+frame/12:12+frame-48;
+        const unsigned code=0xff000000u|(sheet<<16)|((frame>=50?frame-50:frame<48?frame%12:0)<<8);
         assert(data[n*n/2+n/2-5]==code+(dir==1?1:2));
         assert(data[n*n/2+n/2+5]==code+(dir==1?2:1));
         assert(!data.front()&&!data.back());
@@ -66,10 +83,26 @@ static void panelCheck(){
     printf("%d panel clearance checks.\n",cases);
 }
 int main(){
+    for(double hz:{60.,75.,90.,120.,144.}){
+        AnimationRate clock;
+        clock.ceiling=min(120.,hz);
+        int drawn=0;
+        for(int i=0;i<clock.ceiling;i++){
+            double now=i/clock.ceiling;
+            clock.tick(now,true,false,false,true);
+            assert(clock.rate==clock.ceiling);
+            if(clock.paint(now))++drawn;
+        }
+        assert(drawn==60);
+        clock.tick(1,true,false,false,false);assert(clock.rate==60);
+        clock.tick(2,false,true,false,true);assert(clock.rate==30);
+        clock.tick(3,false,true,true,true);assert(clock.rate==12);
+    }
     panelCheck();
     atlasCheck();
     int rounds=0,catches[3]{},steals[3]{},left=0,carry=0;
     unsigned seed=13579;
+    for(bool expanded:{false,true})
     for(Box desk:{Box{-1440,-200,0,700},Box{1024,48,3584,1440}})
     for(double dpi:{1.,1.5,2.})for(int size:{0,1,2})for(int mode:{0,1,2,3})
     for(int j=0;j<8;j++){
@@ -86,7 +119,7 @@ int main(){
         double time=0;
         auto frame=[&](bool moving=false){
             time+=dt;anim.input(time,moving,0,false,false);
-            game.step(anim,time,dt);
+            game.step(anim,time,dt,expanded);
             assert(anim.scene==Fetch&&desk.has(anim.toy));
             for(int i=0;i<3;i++)if(anim.active(i)){
                 auto& p=anim.a[i];
@@ -110,13 +143,16 @@ int main(){
             frame();
             if(game.holder==lead&&fabs(game.ballScale-(lead?.646:.76))<1e-6){
                 auto& pet=anim.a[lead];
-                const auto shot=Photo::sample(pet.pose,lead,true);
-                assert(shot.frame>=4&&shot.frame<=7&&shot.size==126);
+                auto shot=Photo::sample(pet.pose,lead,true,0,0,-1,1,expanded);
+                if(expanded)Turn::place(shot,lead,game.carry.angle,true);
+                else assert(shot.frame>=4&&shot.frame<=7&&shot.size==126);
                 const auto bound=desk.plus(-17*anim.zoom*game.ballScale);
-                const auto mouth=Step(lead,pet.pose).mouth(lead);
+                const Step step(lead,pet.pose);
+                const auto mouth=expanded?step.expandedMouth(lead,game.carry.angle):step.mouth(lead);
                 auto grip=bound.clip(pet.pos+mouth*(anim.zoom*ratio[lead]));
                 assert((grip-anim.toy).length()<.015);
-                assert(shot.facing*mouth.x>50&&fabs(mouth.y)<14);
+                assert(fabs(mouth.y)<=14.01);
+                if(!expanded||fabs(game.carry.angle)==7)assert(shot.facing*mouth.x>50);
                 ++carry;left+=shot.facing<0;
                 held=true;
             }

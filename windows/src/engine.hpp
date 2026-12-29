@@ -553,6 +553,54 @@ struct Animation{
 
 // Walking cells share their foot line, but the nose moves in each phase.
 // The carrying animation and the ball must pick the same photograph.
+// Registration values match the three sets of original drawings in PhotoMotion.swift.
+struct GaitKey { double size,lead,rise; };
+inline constexpr GaitKey walks[3][8]={
+    {{125,-0.2,0.6},{124,0.1,0},{125,0.8,0},{125,0,0},{128,-0.8,1.4},{124,0.1,0},{124,1.2,0.3},{128,-1.2,0}},
+    {{126,0,0},{126,0,1.3},{126,0,0},{126,0,1.3},{126,0,0},{126,0,1.3},{126,0,0},{126,0,1.3}},
+    {{125,-0.6,0.8},{128,-1.0,0},{125,-0.3,0},{127,-0.2,0.1},{128,1.3,0.3},{126,-0.4,0.6},{126,-0.7,0},{125,0.4,1.1}}
+};
+inline constexpr GaitKey runs[3][8]={
+    {{121,1.7,1.3},{116,3.9,0},{126,-0.2,0},{138,-0.8,0},{141,-0.9,5.6},{124,3,0.9},{129,-1,2.8},{116,3.8,0}},
+    {{124,0,0},{122,0,1.8},{128,4,0},{134,5.8,1.7},{139,0,2.3},{136,-1.7,4.6},{126,0,1.7},{130,-1.2,4.4}},
+    {{128,-0.2,0},{125,1.3,0.1},{129,0.1,0},{138,-1.8,2.2},{144,0.5,2.6},{140,0.7,3},{132,-1.8,0.7},{134,-1.2,3.2}}
+};
+struct TurnKey { double size,lip,y,lead,rise; };
+inline constexpr TurnKey turns[3][7]={
+    {{110,173,-9,-1.0,0},{99,188,-11,0.3,0},{106,228,-9.5,1.4,0},{104,271,-12,2.6,0},{99,276,-13,2.6,0},{108,291,-14,2.3,0},{126,294,-9,0,0}},
+    {{106,174,-5.4,-2.8,0},{105,210,-5.6,0,0},{105,238,-6.1,0,0},{104,265,-6.2,0,0},{102,282,-5.3,1.5,0},{114,298,-1.6,0,1.8},{115,298,2.4,-1.5,0}},
+    {{109,171,-10,-1,0},{105,194,-11.5,0.8,0},{105,230,-10.5,1,0},{99,254,-11.5,2.5,0},{104,280,-10,2.6,0},{100,295,-8,3.1,0},{123,296,0,1.6,0.5}}
+};
+struct AnimationRate {
+    double rate=60, ceiling=60, fastUntil=0, nextPaint=0, nextCheck=0, sampleStart=0, limitUntil=0;
+    int samples=0;
+    void tick(double t,bool fast,bool resting,bool asleep,bool highFrameRate){
+        if(fast)fastUntil=t+.35;
+        if(rate>60)++samples;
+        if(rate>60 && t-sampleStart>=.75){
+            if(samples/(t-sampleStart)<min(80.,rate*.75))limitUntil=t+4;
+            sampleStart=t; samples=0;
+        }
+        const bool boost=highFrameRate && t<fastUntil && t>=limitUntil;
+        rate=min(ceiling,asleep?12.:resting?30.:boost?120.:60.);
+        if(rate<=60){sampleStart=t;samples=0;}
+    }
+    bool paint(double t){
+        if(rate>60 && t+.0005<nextPaint)return false;
+        nextPaint=(rate>60 && fabs(t-nextPaint)<1./60 ? nextPaint:t)+1./60;
+        return true;
+    }
+};
+struct Heading {
+    double angle=0,target=0,updated=0;
+    double follow(double side,double t){
+        if(!target)angle=7*side;
+        const double delta=max(0.,t-updated)*14/.198;
+        angle+=limit(target-angle,-delta,delta);
+        target=side*7;updated=t;
+        return angle;
+    }
+};
 struct Step {
     int index;
     double phase,side,lift;
@@ -563,6 +611,14 @@ struct Step {
         side=sin(p[Yaw])>0?1:-1;
         const double h=sin(p[Stride]);
         lift=h*h*(pet?2.2:1.5);
+    }
+    Pt expandedMouth(int pet,double angle) const {
+        constexpr double walkY[]={-7.7,6.640625,4.84};
+        const double rank=min(7.,fabs(angle));
+        const int lo=min(6,int(rank));
+        const double end=lo==6?walkY[pet]-lift:turns[pet][lo+1].y;
+        return {(138*126./320+(pet?5:1.5))*sin(angle*PI/14),
+                mix(turns[pet][lo].y,end,rank-lo)};
     }
     Pt mouth(int pet) const {
         constexpr int snout[][4]={{173,168,178,169},{202,195,199,195},{201,198,200,201}};
@@ -575,6 +631,7 @@ struct Step {
 struct FetchSession{
     void* state=nullptr;
     double ballScale=1,height=0;
+    Heading carry;
     int holder=-1;
     FetchSession()=default;
     FetchSession(const FetchSession&)=delete;
@@ -582,9 +639,9 @@ struct FetchSession{
     ~FetchSession(){clear();}
     void clear(){
         if(state)fetch_destroy(state);
-        state=nullptr;holder=-1;
+        state=nullptr;holder=-1;carry={};
     }
-    void step(Animation& anim,double t,double dt){
+    void step(Animation& anim,double t,double dt,bool expanded=false){
         const Box desk=anim.desk;
         if(!state){
             if(!anim.a[anim.first()].placed)anim.advance(t,dt,false);
@@ -610,11 +667,13 @@ struct FetchSession{
         }
         anim.toy={desk.l+out[69],desk.b-out[70]};
         ballScale=out[71];anim.toyAngle=-out[72];height=out[73];
+        if(!expanded || holder!=int(out[74]))carry={};
         holder=int(out[74]);
         if(holder>=0&&holder<3&&anim.active(holder)){
             const double bite=limit((1-ballScale)/.24,0,1);
             if(holder)ballScale*=1-.15*bite;
-            const Pt mouth=Step(holder,anim.a[holder].pose).mouth(holder);
+            const Step stride(holder,anim.a[holder].pose);
+            const Pt mouth=expanded?stride.expandedMouth(holder,carry.follow(stride.side,t)):stride.mouth(holder);
             anim.toy=desk.plus(-17*anim.zoom*ballScale).clip(anim.toy+mouth*(anim.zoom*ratio[holder]*bite));
         }else if(holder>=0&&!anim.active(holder)){
             holder=-1;

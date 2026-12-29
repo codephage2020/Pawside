@@ -25,6 +25,7 @@ cxx=(zig c++ -target x86_64-windows-gnu -std=c++17 -O2 -UNDEBUG -DUNICODE -D_UNI
 
 bash windows/build/package-glass.sh
 out=.desktop-build/Windows
+"${python_cmd[@]}" -IB tests/windows_bridge.py windows/build/paw.exe "$out/PawTrio-Glass/paw.exe"
 "$temp/resources.exe" windows/build/PawTrio.exe "$out/PawTrio-Glass/PawTrio-Glass.exe"
 
 release=.desktop-build/windows-release

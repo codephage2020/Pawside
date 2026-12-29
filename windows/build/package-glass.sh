@@ -23,7 +23,7 @@ stage = setup.parent
 portable = stage / "PawTrio-Glass"
 archive = stage / "PawTrio-Glass.zip"
 portable.mkdir()
-files = {"PawTrio-Glass.exe": executable, "WebView2Loader.dll": loader}
+files = {"PawTrio-Glass.exe": executable, "WebView2Loader.dll": loader, "paw.exe": loader.with_name("paw-glass.exe")}
 with zipfile.ZipFile(archive, "w") as z:
     for name, source in files.items():
         copy = portable / name

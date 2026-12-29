@@ -13,7 +13,7 @@ inline bool Portraits::load(HINSTANCE instance) {
     ComPtr<IWICImagingFactory> factory;
     if(FAILED(CoCreateInstance(CLSID_WICImagingFactory,nullptr,CLSCTX_INPROC_SERVER,
                               IID_IWICImagingFactory,reinterpret_cast<void**>(factory.GetAddressOf()))))return false;
-    for(int i=0;i<14;++i){
+    for(int i=0;i<17;++i){
         auto resource=FindResourceW(instance,MAKEINTRESOURCEW(201+i),RT_RCDATA);
         if(!resource)return false;
         const auto length=SizeofResource(instance,resource);
@@ -29,7 +29,7 @@ inline bool Portraits::load(HINSTANCE instance) {
            FAILED(factory->CreateDecoderFromStream(stream.Get(),nullptr,WICDecodeMetadataCacheOnLoad,decoder.GetAddressOf()))||
            FAILED(decoder->GetFrame(0,frame.GetAddressOf()))||
            FAILED(frame->GetSize(&width,&height))||
-           width!=(i<12?1280u:320u)||height!=(i<12?960u:320u)||
+           width!=(i<12||i>=14?1280u:320u)||height!=(i<12||i>=14?960u:320u)||
            FAILED(factory->CreateFormatConverter(bitmap.GetAddressOf()))||
            FAILED(bitmap->Initialize(frame.Get(),GUID_WICPixelFormat32bppPBGRA,WICBitmapDitherTypeNone,
                                      nullptr,0,WICBitmapPaletteTypeCustom)))return false;
@@ -54,7 +54,11 @@ struct Layer{
     ~Layer(){
         if(dc){SelectObject(dc,before);DeleteObject(bmp);DeleteDC(dc);}
     }
-    void hide(){if(visible){ShowWindow(hwnd,SW_HIDE);visible=false;stacked=nullptr;}}
+    Turn turn;
+    void move(Pt p){
+        if(visible)SetWindowPos(hwnd,nullptr,lround(p.x)-n/2,lround(p.y)-n/2,0,0,SWP_NOACTIVATE|SWP_NOSIZE|SWP_NOZORDER);
+    }
+    void hide(){turn={};if(visible){ShowWindow(hwnd,SW_HIDE);visible=false;stacked=nullptr;}}
     void stackAfter(HWND target){
         if(visible&&stacked!=target&&SetWindowPos(hwnd,target,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE|SWP_NOOWNERZORDER))
             stacked=target;
@@ -411,8 +415,9 @@ struct Layer{
         fillRoundRectPx(n*.5-3.5*dpi,tailY-3.5*dpi,7*dpi,7*dpi,3.5*dpi,0xfffbf4,.96*a,0x35242b,1.2*dpi,.75*a);
         drawTextPx(vis.bubbleText,int(round(pillX)),int(round(pillY)),int(round(pillW)),int(round(pillH)),fontPx,vis.bubbleTint,a,true);
     }
-    void renderShift(const ShiftActorFrame& sf, double t, double dpi, bool outlined=false){
-        const Photo photo=Photo::sample(sf.pose,sf.pet,false,0,0,sf.huntCell,sf.huntSide);
+    void renderShift(const ShiftActorFrame& sf, double t, double dpi, bool outlined=false,bool expanded=false){
+        Photo photo=Photo::sample(sf.pose,sf.pet,false,0,0,sf.huntCell,sf.huntSide,expanded);
+        turn.apply(photo,sf.pet,t,expanded);
         portraits.draw(sf.pet,photo,data,n,scale,outlined);
         if(photo.asleep()&&sf.pose[Nap]>.72){
             double direction=sin(sf.pose[Yaw])>=0?1:-1;
@@ -429,10 +434,12 @@ struct Layer{
         drawShiftMark(sf.visual, sf.pet);
         drawShiftBubble(sf.visual, dpi);
     }
-    void render(const Actor& b,int i,double t,bool holding,bool outlined=false){
+    void render(const Actor& b,int i,double t,bool holding,bool outlined=false,bool expanded=false,double carryAngle=7){
         const Pose& p=b.pose;
         const double actPhase=b.activityPhase(t);
-        const Photo photo=Photo::sample(p,i,holding,b.activity,actPhase);
+        Photo photo=Photo::sample(p,i,holding,b.activity,actPhase,-1,1,expanded);
+        turn.apply(photo,i,t,expanded&&!holding);
+        if(expanded&&holding)Turn::place(photo,i,carryAngle,true);
         portraits.draw(i,photo,data,n,scale,outlined);
         if(actPhase>0)drawActivityFX(i,b.activity,actPhase);
         double direction=sin(p[Yaw])>=0?1:-1;

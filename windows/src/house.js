@@ -3,7 +3,7 @@ const $ = s => document.querySelector(s);
 const all = s => [...document.querySelectorAll(s)];
 const pages = [
   ['home','home','草地'], ['pets','paw','伙伴'], ['wardrobe','shirt','衣橱'],
-  ['stickers','smile','表情'], ['focus','timer','专注'], ['settings','settings','设置']
+  ['stickers','smile','表情'], ['focus','timer','专注'], ['settings','settings','设置'], ['bridge','sparkles','AI 互联']
 ];
 const toys = [
   ['bubbles','bubbles','吹泡泡','轻晃鼠标吹出泡泡'],
@@ -266,6 +266,7 @@ function goPage(page,pet) {
   }
   if (page==='focus') renderFocus();
   if (page==='settings') renderSettings();
+  if (page==='bridge') renderBridge();
   drawAllAvatars();
   wakeStage();
 }
@@ -332,6 +333,8 @@ const choices=[
 ];
 const switches=[
   ['pawCursorEnabled','paw','爪爪指针','在桌面上用爪印指向点击位置'],
+  ['highFrameRate','monitor','高帧率跟随','按屏幕刷新率调节，最高 120 Hz'],
+  ['expandedMotion','walk','动作扩帧','步行、奔跑和转身增加 12 张过渡原画'],
   ['outlined','copy','白色描边'],
   ['keyboard','keyboard','打字时拍键盘','只在本机响应按键节奏'],
   ['optionTouch','hand','按住 Alt 与桌宠互动','左键摸头，右键换班或选玩具'],
@@ -367,7 +370,7 @@ function initSettings() {
       `<img src="/portraits/${p.key}-paw.png" alt="${p.name}的爪印" data-tip="${p.name}">`).join('')}</div>`;
   $('#guide').innerHTML='<h2>快捷操作</h2>'+[
     ['快捷玩耍盘','Alt + P'],['摸一摸桌面宠物','Alt + 左键'],['换班与玩具菜单','Alt + 右键'],
-    ['收起玩具','Esc'],['切换页面','Ctrl + 1 – 6'],['设置','Ctrl + ,'],['收起窗口，保留桌宠','Ctrl + W']
+    ['收起玩具','Esc'],['切换页面','Ctrl + 1 – 7'],['设置','Ctrl + ,'],['收起窗口，保留桌宠','Ctrl + W']
   ].map(([name,key])=>`<div class="line">${name}<div class="spacer"></div><kbd>${key}</kbd></div>`).join('')+
     '<small>单击任务栏通知区域的爪印，可以重新打开窗口。</small>';
 }
@@ -378,7 +381,7 @@ function renderSettings() {
     b.setAttribute('aria-checked',String(key==='quiet'?!appState.quiet:!!appState[key]));
     if (key==='autostart') b.hidden=appState.portable;
   });
-  $('#profile-label').textContent=appState.portable?'预览版 2 · 便携版 · 本机独立存储':'预览版 2 · 安装版';
+  $('#profile-label').textContent=appState.portable?'预览版 3 · 便携版 · 本机独立存储':'预览版 3 · 安装版';
   $('#countdown').textContent=appState.shiftNextText;
 }
 function choosePreference(key) {
@@ -431,7 +434,7 @@ function renderDetails(tab) {
       </div></div>
       <div class="line"><small>支持 WAV、MP3、M4A 等录音，选好片段后保存在这台电脑。</small></div>`;
   } else {
-    el.innerHTML=`<div class="segments well">${FRAME_GROUPS.map((g,i)=>
+    el.innerHTML=`<div class="segments well">${FRAME_GROUPS.slice(0,appState.expandedMotion?5:4).map((g,i)=>
       `<button data-frame="${i}">${g.title.split(' · ')[1]}</button>`).join('')}</div><div id="frames"></div>`;
     selectFrames(detailFrameGroup);
   }
@@ -452,7 +455,7 @@ function drawFrames() {
   all('#frames canvas').forEach((canvas,i)=>{
     const ctx=canvas.getContext('2d');
     ctx.clearRect(0,0,224,224);
-    drawDressed(ctx,detailPet,detailFrameGroup*12+i,112,212,218);
+    drawDressed(ctx,detailPet,detailFrameGroup*12+i+(detailFrameGroup===4?2:0),112,212,218);
   });
 }
 let confirmCallback, voiceTimer;
@@ -570,7 +573,7 @@ document.addEventListener('keydown',e=>{
     return;
   }
   if (!e.ctrlKey || e.altKey || e.repeat) return;
-  if (/^[1-6]$/.test(e.key)) goPage(pages[Number(e.key)-1][0]);
+  if (/^[1-7]$/.test(e.key)) goPage(pages[Number(e.key)-1][0]);
   else if (e.key===',') goPage('settings');
   else if (e.key.toLowerCase()==='w') send({cmd:'hideWindow'});
   else return;
@@ -584,6 +587,7 @@ function updateTheme() {
   root.dataset.night=String(night);
 }
 function applyState(s) {
+  if (s?.bridgeCards) return updateBridgeCards(s.bridgeCards);
   if (s?.stickerResult!=null) return finishSticker(s);
   if (s?.openPage) {
     if ($('#confirm').open) $('#confirm').close();
@@ -592,6 +596,10 @@ function applyState(s) {
   if (!s || !s.rosterMask || !s.focus) return;
   const prev=appState;
   appState=s;
+  if (prev.expandedMotion!==s.expandedMotion && detailPet!==null && detailTab==='frames') {
+    if (!s.expandedMotion && detailFrameGroup===4) detailFrameGroup=0;
+    renderDetails('frames');
+  }
   const rosterChanged=prev.rosterMask!==s.rosterMask;
   const lookChanged=JSON.stringify(prev.looks)!==JSON.stringify(s.looks);
   const changed=lookChanged || rosterChanged || prev.autoGlasses!==s.autoGlasses ||
@@ -611,6 +619,7 @@ function applyState(s) {
   renderQuick();
   if (currentPage==='focus') renderFocus();
   if (currentPage==='settings') renderSettings();
+  if (currentPage==='bridge') renderBridge();
   if (s.toast) showToast(s.toast);
   wakeStage();
 }
@@ -627,6 +636,7 @@ function init() {
   initTop();
   initPets();
   initSettings();
+  initBridge();
   initFocus();
   updateTheme();
   fitWindow();

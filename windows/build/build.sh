@@ -9,6 +9,25 @@ fi
 ZIG="${ZIG:-zig}"
 bash windows/build/prepare.sh
 D=windows/build
+if [[ ${OS:-} == Windows_NT ]] && ! command -v go >/dev/null; then
+    archive=.desktop-build/go1.27.5.windows-amd64.zip
+    if [[ ! -f "$archive" ]]; then
+        curl -fLsS --proto '=https' --retry 3 --max-time 240 \
+            "https://go.dev/dl/go1.27.5.windows-amd64.zip" -o "$archive"
+    fi
+    printf '%s  %s\n' d32fac0b088b92c35df5c230fd5e8a71f3b68c5196c5c53dd349cbcb989e1847 "$archive" | "${sha_cmd[@]}" -c -
+    unzip -qo "$archive" -d .desktop-build/toolchain
+    export PATH="$PWD/.desktop-build/toolchain/go/bin:$PATH"
+fi
+(
+    cd windows/bridge
+    go test ./...
+    export GOOS=windows GOARCH=amd64 CGO_ENABLED=0
+    go build -trimpath -ldflags '-s -w' -o ../build/paw.exe .
+    if [[ -n "${PAW_PORTABLE_EXE:-}" ]]; then
+        go build -trimpath -ldflags '-s -w -X main.profile=PawTrioGlass' -o ../build/paw-glass.exe .
+    fi
+)
 WV2_INC=.desktop-build/webview2/sdk/build/native/include
 WV2_SHIM=.desktop-build/webview2/shim
 WV2_DLL=.desktop-build/webview2/sdk/build/native/x64/WebView2Loader.dll
@@ -28,7 +47,7 @@ cp -f "$WV2_DLL" "$D/WebView2Loader.dll"
 
 "$ZIG" c++ -target x86_64-windows-gnu -O2 -std=c++17 -c work/Fetch.cpp -o "$D/Fetch.o"
 if [[ ${OS:-} != Windows_NT ]]; then
-    bash "$D/wardrobe.sh" .desktop-build/win-looks
+    "${python_cmd[@]}" -I "$D/assets.py"
 fi
 "${python_cmd[@]}" -I "$D/resources.py"
 compile_windows_app() {

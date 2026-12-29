@@ -1,5 +1,5 @@
 ; 爪爪 Windows 安装程序脚本 (NSIS 3 Unicode)
-; Windows 预览版 2 · 内置小白、66、饭团三只宠物
+; Windows 预览版 3 · 内置小白、66、饭团三只宠物
 
 Unicode True
 SetCompressor /SOLID lzma
@@ -31,7 +31,7 @@ Caption "${APP_NAME} ${APP_VERSION} 安装程序"
 OutFile "${OUTPUT_FILE}"
 InstallDir "$LOCALAPPDATA\Programs\${APP_EN_NAME}"
 InstallDirRegKey HKCU "${UNINSTALL_KEY}" "InstallLocation"
-BrandingText "${APP_NAME} · Windows 预览版 2"
+BrandingText "${APP_NAME} · Windows 预览版 3"
 ShowInstDetails show
 ShowUninstDetails show
 
@@ -51,7 +51,7 @@ VIAddVersionKey /LANG=2052 "LegalCopyright" "${APP_PUBLISHER}"
 !define MUI_ABORTWARNING
 !define MUI_UNABORTWARNING
 
-!define MUI_WELCOMEPAGE_TITLE "欢迎安装${APP_NAME} · Windows 预览版 2"
+!define MUI_WELCOMEPAGE_TITLE "欢迎安装${APP_NAME} · Windows 预览版 3"
 !define MUI_WELCOMEPAGE_TEXT "和小白、66、饭团一起玩耍，给它们换装、做贴纸，记录每天的陪伴。宠物和界面素材均已内置，可离线使用。$\r$\n$\r$\n适用于 64 位 Windows 10 或 11。控制台需要 Microsoft Edge WebView2 运行时。$\r$\n$\r$\n将为当前用户安装。已有安装版会更新并沿用原有设置。"
 
 !define MUI_COMPONENTSPAGE_NODESC
@@ -107,6 +107,7 @@ Section "${APP_NAME} 主程序（必选）" SecCore
 
   SetOutPath "$INSTDIR"
   File "PawTrio.exe"
+  File "paw.exe"
   File "WebView2Loader.dll"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
@@ -146,6 +147,7 @@ Section "Uninstall"
   Call un.CloseRunningPawTrio
 
   Delete "$INSTDIR\${APP_EXE}"
+  Delete "$INSTDIR\paw.exe"
   Delete "$INSTDIR\WebView2Loader.dll"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"

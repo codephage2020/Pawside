@@ -14,7 +14,7 @@ INPUTS = [
     ROOT / "macOS/Sources/PawWardrobe.swift",
     ROOT / "windows/build/wardrobe.swift",
     *(ROOT / f"work/Portraits/{pet}{suffix}.png" for pet in ("bai", "liu", "fan")
-      for suffix in ("", "-motion", "-hunt", "-flow")),
+      for suffix in ("", "-motion", "-hunt", "-flow", "-between")),
 ]
 PNGS = [
     *(f"win-icons/icon_{name}.png" for name in ("16x16", "32x32", "32x32@2x", "128x128", "256x256")),

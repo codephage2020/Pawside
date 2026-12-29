@@ -32,6 +32,10 @@
 !/windows/assets/win-icons/*.png
 !/windows/build/
 !/windows/src/
+!/windows/bridge/
+/windows/bridge/*
+!/windows/bridge/*.go
+!/windows/bridge/go.mod
 /windows/build/*
 !/windows/build/*.sh
 !/windows/build/*.py
@@ -130,6 +134,7 @@
 /tests/*
 !/tests/VoiceDSP.cpp
 !/tests/WindowsResources.cpp
+!/tests/windows_bridge.py
 !/tests/test_release.py
 !/tests/ai-bridge.sh
 

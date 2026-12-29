@@ -1,0 +1,17 @@
+#page-bridge[data-shown] { display:grid; grid-template-columns:minmax(0,45%) minmax(0,1fr); gap:var(--gap); }
+#page-bridge .panel { min-height:0; overflow:auto; padding:clamp(16px,2vw,28px); }
+#bridge-options { margin:10px 0 18px; }
+#bridge-options button { width:100%; min-height:57px; }
+#bridge-settings small, #bridge-cards small { display:block; margin:5px 0; color:var(--muted); }
+#page-bridge .line { flex-wrap:wrap; gap:8px; }
+#bridge-status { font-size:13px; color:var(--mint); }
+#bridge-cards article, .bridge-empty { margin-top:14px; padding:16px; overflow-wrap:anywhere; }
+.bridge-empty { color:var(--muted); text-align:center; margin-top:18vh; }
+#bridge-cards p { margin:12px 0; white-space:pre-wrap; }
+#bridge-cards .line + .line { margin-top:10px; }
+#bridge-cards input, #bridge-preview { min-width:0; flex:1; font:inherit; color:var(--ink); background:var(--float); border:1px solid var(--line); border-radius:12px; padding:10px; user-select:text; }
+#bridge-preview { width:100%; font:12px Consolas,monospace; margin-top:8px; }
+#bridge-cards button, #bridge-config button { background:var(--selected); padding:8px 12px; border-radius:12px; font-weight:600; height:auto; overflow-wrap:anywhere; }
+#bridge-cards button:hover, #bridge-config button:hover { color:var(--accent); }
+#bridge-cards progress { width:100%; accent-color:var(--mint); }
+#bridge-config { margin-top:12px; }
