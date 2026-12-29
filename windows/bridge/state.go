@@ -66,7 +66,12 @@ type card struct {
 	boundTo           string
 	sentAt            time.Time
 	count             int
-	watching          bool
+	watching, sending bool
+	target            *steerTarget
+	receipt           string
+	hookTurn          string
+	submitted         int
+	plugin            string
 }
 
 func (c *card) finish(result M) {
@@ -81,6 +86,7 @@ func (c *card) finish(result M) {
 }
 
 type server struct {
+	market      *market
 	lastGesture time.Time
 	sync.Mutex
 	settings M
@@ -93,7 +99,7 @@ type server struct {
 }
 
 func newServer() *server {
-	return &server{settings: M{}, changed: make(chan struct{}), started: time.Now()}
+	return &server{market: bundledMarket(), settings: M{}, changed: make(chan struct{}), started: time.Now()}
 }
 func (s *server) event(kind string) {
 	s.sequence++
@@ -223,11 +229,23 @@ func (s *server) snapshot(private bool) M {
 			out["activeBubble"] = d
 		}
 		if private {
-			cards = append(cards, d)
+			row := maps.Clone(d)
+			if c.kind == "task" {
+				row["direct"] = c.target != nil
+				row["sending"] = c.sending
+				row["receipt"] = c.receipt
+				row["submitted"] = c.submitted
+			}
+			cards = append(cards, row)
 		}
 	}
 	if private {
-		return M{"bridgeCards": cards}
+		view := M{"bridgeCards": cards}
+		if s.market.dirty {
+			view["market"] = s.marketView()
+			s.market.dirty = false
+		}
+		return view
 	}
 	out["pendingAskCount"] = s.count("ask")
 	out["receivers"] = receivers
@@ -241,10 +259,21 @@ func (s *server) parent(m M) {
 	s.Lock()
 	defer s.Unlock()
 	s.purge()
+	switch m.str("type") {
+	case "market":
+		s.marketCommand(m)
+		return
+	case "signal":
+		s.localSignal(m)
+		return
+	}
 	if m.str("type") == "settings" {
+		if s.settings["codex"] != m["codex"] || s.settings["input"] != m["input"] {
+			s.market.dirty = true
+		}
 		s.settings = m.pick("interactive", "controls", "quiet", "hidden", "focusing", "roster", "corner", "size", "imeLanguage", "codex", "input")
 		for _, c := range s.cards {
-			if (!s.settings.flag("interactive") && (c.kind == "ask" || c.kind == "listen" || c.kind == "task")) || (!s.settings.flag("codex") && c.kind == "task") {
+			if (!s.settings.flag("interactive") && (c.kind == "ask" || c.kind == "listen" || c.kind == "task")) || (!s.codexEnabled() && (c.kind == "task" || c.kind == "draft")) {
 				c.finish(M{"status": "cancelled"})
 				c.updates = nil
 			}
@@ -258,7 +287,7 @@ func (s *server) parent(m M) {
 			}
 			s.cards = keep
 		}
-		if !s.settings.flag("controls") {
+		if !s.settings.flag("controls") && len(s.actions) > 0 {
 			s.actions = nil
 		}
 		s.event("settings.changed")
@@ -273,8 +302,17 @@ func (s *server) parent(m M) {
 		case m.str("type") == "dismiss":
 			c.finish(M{"status": "dismissed"})
 		case c.kind == "task" && valid(text, 240) && len(c.updates) < 5:
-			c.updates = append(c.updates, text)
-			c.display["queued"] = len(c.updates)
+			if c.sending {
+				return
+			}
+			if c.target != nil && len(c.updates) == 0 {
+				c.submitted++
+				c.sending = true
+				c.receipt = "正在核对本轮"
+				go s.deliver(c, text)
+			} else {
+				c.queue(text)
+			}
 		case c.kind == "listen" && valid(text, 240):
 			c.finish(M{"status": "received", "text": text})
 		case c.kind == "ask":
@@ -475,14 +513,14 @@ func (s *server) act(m M) (M, int) {
 			return failure("invalid_pet"), 400
 		}
 	}
-	code := map[string]int{"lick": 1, "stretch": 2, "jump": 3, "belly": 4, "snack": 5, "petting": 6, "greet": 7, "nap": 8, "chase": 9, "bubbles": 10, "feather": 11, "fetch": 12, "stop_play": 13, "show": 14, "hide": 15, "corner": 16, "focus_start": 17, "focus_stop": 18, "select_pet": 19}[action]
+	code := map[string]int{"lick": 1, "stretch": 2, "jump": 3, "belly": 4, "snack": 5, "petting": 6, "greet": 7, "nap": 8, "chase": 9, "bubbles": 10, "feather": 11, "fetch": 12, "stop_play": 13, "show": 14, "hide": 15, "corner": 16, "focus_start": 17, "focus_stop": 18, "select_pet": 19, "type": 20, "think": 21}[action]
 	if code == 0 {
 		return failure("unsupported_action"), 400
 	}
-	if code >= 10 && !s.settings.flag("controls") {
+	if code >= 10 && code <= 19 && !s.settings.flag("controls") {
 		return failure("controls_disabled"), 403
 	}
-	if code < 10 && s.settings.flag("quiet") || len(s.actions) >= 8 {
+	if (code < 10 || code >= 20) && s.settings.flag("quiet") || len(s.actions) >= 8 {
 		return M{"ok": false, "status": "skipped"}, 200
 	}
 	value := 0

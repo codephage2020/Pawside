@@ -99,7 +99,7 @@ func (c client) invoke(cmd string, m M) (M, error) {
 		return c.call(method, "ask/"+t, nil)
 	case "task":
 		return c.call("POST", "codex/task", m)
-	case "say", "status", "ime", "ask", "listen", "act", "dismiss":
+	case "say", "status", "ime", "ask", "listen", "act", "dismiss", "plugins/emit":
 		return c.call("POST", cmd, m)
 	}
 	return nil, errors.New("unknown command")
@@ -121,7 +121,7 @@ func (c client) hook(kind string, m M) (M, error) {
 			body = M{"action": "finish", "ticket": ticket, "peek": true}
 		case "SessionEnd", "Interrupt":
 			body["action"] = "cancel"
-		case "PreToolUse":
+		case "SessionStart", "PreToolUse", "PreModelRequest", "PostModelRequest", "PreCompact", "PostCompact", "SubagentStart", "SubagentStop", "PermissionRequest":
 			body["label"] = "正在使用工具"
 			body["peek"] = true
 		case "PostToolUse":
@@ -132,6 +132,13 @@ func (c client) hook(kind string, m M) (M, error) {
 		}
 		delete(body, "ticket")
 		body["hookBinding"] = ticket
+		body["hookEvent"] = event
+		if event != "SessionEnd" {
+			body["turnId"] = first(m.str("turn_id"), os.Getenv("CODEX_TURN_ID"))
+		}
+		if event == "UserPromptSubmit" {
+			body["threadId"] = first(m.str("thread_id"), thread)
+		}
 		out, e := c.invoke("task", body)
 		ticket = out.str("ticket")
 		if e != nil || !out.flag("active") {
@@ -168,10 +175,15 @@ func (c client) hook(kind string, m M) (M, error) {
 }
 func cli(args []string) (M, error) {
 	if len(args) == 0 {
-		return nil, errors.New("paw.exe config mcp|codex · ping · state · say · status · ask · result · cancel · listen · task · desktop · ime · act · dismiss · watch · mcp")
+		return nil, errors.New("paw.exe config mcp|codex · ping · state · plugin list|emit · say · status · ask · result · cancel · listen · task · desktop · ime · act · dismiss · watch · mcp")
 	}
 	cmd := args[0]
 	args = args[1:]
+	if cmd == "market-host" {
+		s := newServer()
+		s.market.load()
+		return nil, s.serveParent()
+	}
 	if cmd == "serve" {
 		return nil, serve()
 	}
@@ -252,6 +264,14 @@ func cli(args []string) (M, error) {
 	case "watch":
 		cmd = "events"
 	case "plugin":
+		if pos[0] == "emit" {
+			cmd = "plugins/emit"
+			m["plugin"], m["event"] = pos[1], pos[2]
+			if v, ok := m["sessionId"]; ok {
+				m["session"] = v
+				delete(m, "sessionId")
+			}
+		}
 		if pos[0] == "list" {
 			cmd = "plugins"
 		}
@@ -296,6 +316,8 @@ func cli(args []string) (M, error) {
 		m["action"] = pos[0]
 		if pos[0] == "start" {
 			m["binding"] = ticket
+			m["threadId"] = thread
+			m["turnId"] = os.Getenv("CODEX_TURN_ID")
 		}
 		if pos[0] == "ask" {
 			m["taskTicket"] = ticket

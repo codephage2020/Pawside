@@ -99,7 +99,27 @@
         <textarea id="bridge-preview" rows="4" readonly aria-label="连接配置" hidden></textarea>
       </div>
       <div class="panel" id="bridge-feed">
-        <div class="line"><h2>当前任务</h2><div class="spacer"></div><span id="bridge-status"></span></div>
+        <div class="line" id="bridge-tabs">
+          <button id="tasks-tab" aria-pressed="true">当前任务</button>
+          <button id="market-tab" aria-pressed="false">插件市场</button>
+          <div class="spacer"></div><span id="bridge-status"></span>
+        </div>
+        <div id="market" hidden>
+          <div class="line">
+            <input id="market-search" type="search" aria-label="搜索插件" placeholder="搜索名称、作者或标识">
+            <select id="market-filter" aria-label="筛选插件">
+              <option>全部</option><option>已安装</option><option>可更新</option><option>开发</option><option>输入法</option><option>效率</option><option>创作</option><option>生活</option><option>其他</option>
+            </select>
+            <button id="market-refresh">刷新</button>
+          </div>
+          <details id="market-origin">
+            <summary>市场来源</summary>
+            <div class="line"><input id="market-source" aria-label="市场目录" maxlength="230" placeholder="作者/仓库/目录 或 HTTPS 目录"><button id="market-change">切换并刷新</button></div>
+            <button id="market-official">恢复官方目录</button>
+          </details>
+          <p role="status" id="market-status"></p>
+          <div id="market-list"></div>
+        </div>
         <div id="bridge-cards" aria-live="polite"></div>
       </div>
     </section>

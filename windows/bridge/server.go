@@ -27,18 +27,55 @@ func directory() string {
 	return filepath.Join(base, profile, "Bridge")
 }
 func (s *server) task(r *http.Request, op string, m M) (M, int) {
-	if !s.settings.flag("interactive") || !s.settings.flag("codex") {
+	if !s.codexEnabled() {
 		return failure("desktop_disabled"), 403
+	}
+	if event := m.str("hookEvent"); event != "" {
+		plugin := s.market.Installed["studio.codex"]
+		for _, v := range plugin.manifest.Rules {
+			if strings.EqualFold(v.Event, event) {
+				if plugin.effective(v).Event == "" {
+					return M{"active": false}, 200
+				}
+				if m.str("action") == "check" {
+					m["label"] = v.Label
+				}
+				break
+			}
+		}
 	}
 	action := m.str("action")
 	label := m.str("label")
 	if len([]rune(label)) > 48 || len([]rune(m.str("source"))) > 48 {
 		return failure("invalid_label"), 400
 	}
+	var target *steerTarget
+	if op == "task" && action == "start" && (len(m.str("binding")) == 64 || len(m.str("hookBinding")) == 64) && m.str("threadId") != "" {
+		s.Unlock()
+		bound, err := bindTurn(r.Context(), m.str("threadId"), m.str("turnId"))
+		s.Lock()
+		if r.Context().Err() != nil || err == ended || !s.codexEnabled() {
+			return failure("turn_unavailable"), 409
+		}
+		target = bound
+	}
 	// A hook binds the local thread, while MCP receives a fresh ticket for each turn.
 	if hook := m.str("hookBinding"); len(hook) == 64 {
 		for _, existing := range s.cards {
 			if existing.kind == "task" && existing.key == hook && existing.result == nil {
+				turn := strings.ToLower(m.str("turnId"))
+				if target != nil {
+					turn = target.turn
+				}
+				if action == "start" && turn != "" && existing.hookTurn == turn {
+					if existing.target == nil && len(existing.updates) == 0 && !existing.sending {
+						existing.target = target
+					}
+					return M{"active": true, "ticket": existing.ticket, "source": existing.display["source"], "updates": []string{}}, 200
+				}
+				if action != "start" && turn != "" && existing.hookTurn != "" && turn != existing.hookTurn {
+					return M{"active": false}, 200
+				}
 				if action == "start" {
 					existing.finish(M{"status": "cancelled"})
 					continue
@@ -52,6 +89,11 @@ func (s *server) task(r *http.Request, op string, m M) (M, int) {
 			return failure("busy"), 409
 		}
 		c := s.add("task", m.str("hookBinding"), M{"source": first(m.str("source"), "Codex"), "label": first(label, "准备中")}, 2700)
+		c.target = target
+		c.hookTurn = strings.ToLower(m.str("turnId"))
+		if target != nil {
+			c.hookTurn = target.turn
+		}
 		if key := m.str("binding"); len(key) == 64 {
 			if prev := s.find(key); prev != nil {
 				c.finish(M{})
@@ -66,6 +108,9 @@ func (s *server) task(r *http.Request, op string, m M) (M, int) {
 	if c == nil || c.kind != "task" || c.result != nil {
 		return M{"active": false, "reason": "unavailable"}, 200
 	}
+	if m.str("hookEvent") == "SessionStart" {
+		return M{"active": true}, 200
+	}
 	if op == "ack" {
 		if c.delivery == "" || c.delivery != m.str("delivery") {
 			return failure("invalid_delivery"), 409
@@ -74,6 +119,7 @@ func (s *server) task(r *http.Request, op string, m M) (M, int) {
 		c.delivery = ""
 		c.count = 0
 		c.display["queued"] = len(c.updates)
+		c.receipt = "助手已领取"
 		s.event("task.collected")
 		return M{"ok": true}, 200
 	}
@@ -106,7 +152,7 @@ func (s *server) task(r *http.Request, op string, m M) (M, int) {
 		if action != "finish" && action != "check" && action != "cancel" {
 			return failure("invalid_action"), 400
 		}
-		if action == "cancel" || action == "finish" && len(c.updates) == 0 {
+		if action == "cancel" || action == "finish" && !c.sending && len(c.updates) == 0 {
 			c.finish(M{})
 			s.event("task.closed")
 			return M{"active": false}, 200
@@ -152,12 +198,14 @@ func (s *server) request(r *http.Request, m M) (M, int) {
 		case "state":
 			return s.snapshot(false), 200
 		case "plugins":
-			return M{"plugins": []M{}, "codex": s.settings.flag("codex"), "input": s.settings.flag("input")}, 200
+			return M{"plugins": s.external(), "codex": s.settings.flag("codex"), "input": s.settings.flag("input")}, 200
 		}
 	case "POST":
 		switch path {
 		case "say", "status", "ime", "dismiss":
 			return s.activity(path, r.Method, m)
+		case "plugins/emit":
+			return s.emit(m)
 		case "act":
 			return s.act(m)
 		case "codex/task", "codex/watch", "codex/ack":
@@ -299,6 +347,7 @@ func serve() error {
 	addr := listener.Addr().String()
 	token := random(32)
 	s := newServer()
+	s.market.load()
 	h := &http.Server{Handler: s.handler(token, addr), ReadTimeout: 5 * time.Second, ReadHeaderTimeout: 3 * time.Second, MaxHeaderBytes: 16384}
 	h.SetKeepAlivesEnabled(false)
 	go h.Serve(listener)
@@ -323,6 +372,9 @@ func serve() error {
 			os.Remove(path)
 		}
 	}()
+	return s.serveParent()
+}
+func (s *server) serveParent() error {
 	scanner := bufio.NewScanner(os.Stdin)
 	for scanner.Scan() {
 		var cmd M
@@ -335,14 +387,22 @@ func serve() error {
 		}
 		s.Lock()
 		snapshot := s.snapshot(true)
-		cards := snapshot["bridgeCards"].([]M)
+		cards := []M{}
+		for _, d := range snapshot["bridgeCards"].([]M) {
+			if d.str("kind") != "draft" {
+				cards = append(cards, d)
+			}
+		}
 		action := "0 -1 0"
 		if len(s.actions) > 0 {
 			action = s.actions[0]
 			s.actions = s.actions[1:]
 		}
 		bubble := ""
-		if len(cards) > 0 {
+		if time.Now().Before(s.market.badgeUntil) {
+			bubble = s.market.badge
+		}
+		if len(cards) > 0 && (bubble == "" || s.count("ask") > 0) {
 			d := cards[int(time.Since(s.started).Seconds()/3.2)%len(cards)]
 			for _, c := range cards {
 				if c.str("kind") == "ask" {
@@ -356,9 +416,9 @@ func serve() error {
 				bubble = string(text[:27]) + "…"
 			}
 		}
-		line := action + "\t" + bubble + "\t" + encode(snapshot)
+		line := action + fmt.Sprintf(" %d", s.localFlags()) + "\t" + bubble + "\t" + encode(snapshot)
 		s.Unlock()
-		if _, err = fmt.Println(line); err != nil {
+		if _, err := fmt.Println(line); err != nil {
 			return err
 		}
 	}

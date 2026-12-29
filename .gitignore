@@ -36,6 +36,9 @@
 /windows/bridge/*
 !/windows/bridge/*.go
 !/windows/bridge/go.mod
+!/windows/bridge/go.sum
+!/windows/bridge/vendor/
+!/windows/bridge/bundled/
 /windows/build/*
 !/windows/build/*.sh
 !/windows/build/*.py

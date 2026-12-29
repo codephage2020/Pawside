@@ -15,6 +15,16 @@ def exercise(executable, directory):
         return json.loads(subprocess.check_output(
             [executable, *args], input=data, timeout=8, **options))
 
+    with subprocess.Popen([executable, "market-host"], stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, **options) as market:
+        market.stdin.write('{"type":"market","op":"show"}\n{"type":"poll"}\n')
+        market.stdin.flush()
+        view = json.loads(market.stdout.readline().split("\t")[2])["market"]
+        assert set(view["installed"]) == {"studio.codex", "studio.input"}
+        assert not (Path(directory) / "runtime.json").exists()
+        market.stdin.close()
+        assert market.wait(timeout=5) == 0
+
     with subprocess.Popen([executable, "serve"], stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE, **options) as app:
         def send(**message):
@@ -30,6 +40,9 @@ def exercise(executable, directory):
             send(type="settings", interactive=True, codex=True, controls=False)
             assert poll() == []
             assert cli("ping")["ok"]
+            assert cli("plugin", "list")["plugins"] == []
+            tools = cli("mcp", data=json.dumps({"id": 1, "method": "tools/list"}) + "\n")
+            assert {"paw_plugins", "paw_emit"} <= {t["name"] for t in tools["result"]["tools"]}
             assert cli("say", "你好")["ok"] and poll()[0]["label"] == "你好"
             run = cli("desktop", "start", "--label", "运行检查")["run"]
             card = next(c for c in poll() if c["kind"] == "task")
@@ -47,6 +60,9 @@ def exercise(executable, directory):
             hook = json.dumps({"session_id": "test", "hook_event_name": "UserPromptSubmit"})
             first = cli("hook", "codex-desktop", data=hook)
             assert first != cli("hook", "codex-desktop", data=hook)
+            same = json.dumps({"session_id": "test", "turn_id": "one", "hook_event_name": "UserPromptSubmit"})
+            assert cli("hook", "codex-desktop", data=same) == cli("hook", "codex-desktop", data=same)
+            assert len([c for c in poll() if c["kind"] == "task"]) == 1
         finally:
             app.stdin.close()
             try:

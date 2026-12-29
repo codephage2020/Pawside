@@ -266,7 +266,7 @@ function goPage(page,pet) {
   }
   if (page==='focus') renderFocus();
   if (page==='settings') renderSettings();
-  if (page==='bridge') renderBridge();
+  if (page==='bridge') {renderBridge();marketCommand('show');}
   drawAllAvatars();
   wakeStage();
 }
@@ -381,7 +381,7 @@ function renderSettings() {
     b.setAttribute('aria-checked',String(key==='quiet'?!appState.quiet:!!appState[key]));
     if (key==='autostart') b.hidden=appState.portable;
   });
-  $('#profile-label').textContent=appState.portable?'预览版 3 · 便携版 · 本机独立存储':'预览版 3 · 安装版';
+  $('#profile-label').textContent=appState.portable?'预览版 4 · 便携版 · 本机独立存储':'预览版 4 · 安装版';
   $('#countdown').textContent=appState.shiftNextText;
 }
 function choosePreference(key) {
@@ -557,7 +557,7 @@ document.addEventListener('click',e=>{
   if (d.opt) return send({cmd:'toggleOption',name:d.opt});
 });
 document.addEventListener('keydown',e=>{
-  if (e.isComposing || e.keyCode===229 || $('dialog[open]')) return;
+  if (e.target.closest?.('input,textarea,select') || e.isComposing || e.keyCode===229 || $('dialog[open]')) return;
   if (e.key==='Escape') {
     hideTip();
     if (!$('#team-menu').hidden) {
@@ -587,6 +587,7 @@ function updateTheme() {
   root.dataset.night=String(night);
 }
 function applyState(s) {
+  if (s?.market) updateMarket(s.market);
   if (s?.bridgeCards) return updateBridgeCards(s.bridgeCards);
   if (s?.stickerResult!=null) return finishSticker(s);
   if (s?.openPage) {

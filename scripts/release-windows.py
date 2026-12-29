@@ -36,7 +36,9 @@ def publish(folder):
     version, tag = version_tag(env["PREVIEW"])
     files = verified_files(folder)
     notes = (
-        "本次更新在 Windows x64 上原生构建安装版和便携版，并逐帧校验三只伙伴的动作和换装素材。可在「设置」查看安装类型。\n\n「设置 → 桌面」支持最高 120 Hz 跟随和动作扩帧，每只伙伴增加 12 张原画。「AI 互联」可连接 Codex、Claude Code 和 MCP 客户端，本机连接默认关闭。\n\n"
+        "按 **Ctrl + 7** 打开「AI 互联」，进入「插件市场」搜索、安装、更新插件，或为不同键盘布局和应用选择桌宠动作。\n\n"
+        "**Codex 活跃会话直投**　开启本机连接、允许提问和留言、Codex 搭子，合并新版桌面钩子配置。开始新任务后，可在任务卡片补充要求。发送前会核对会话和轮次，回执异常时保留草稿 5 分钟。\n\n"
+        "本机连接默认关闭。输入法与应用规则可独立运行。安装版和便携版均在 Windows x64 上构建并验证。\n\n"
         "**系统**　Windows 10 / 11 x64。控制台需要 [Microsoft Edge WebView2 运行时]"
         "(https://developer.microsoft.com/microsoft-edge/webview2/)。\n\n"
         f"**安装版**　下载 `{SETUP}`，运行安装程序。更新时会沿用原来的安装目录和设置。\n\n"

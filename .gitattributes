@@ -7,3 +7,5 @@ windows/src/*.css text eol=lf
 windows/assets/SHA256SUMS text eol=lf
 *.png binary
 *.wav binary
+
+windows/bridge/bundled/*.pawplugin binary

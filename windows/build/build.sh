@@ -22,7 +22,7 @@ if [[ ${OS:-} == Windows_NT ]] && { [[ ${GITHUB_ACTIONS:-} == true ]] || ! comma
 fi
 (
     cd windows/bridge
-    go test ./...
+    go test -count=1 -v ./...
     export GOOS=windows GOARCH=amd64 CGO_ENABLED=0
     go build -trimpath -ldflags '-s -w' -o ../build/paw.exe .
     if [[ -n "${PAW_PORTABLE_EXE:-}" ]]; then

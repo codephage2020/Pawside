@@ -21,7 +21,8 @@ var tools = []tool{
 	{"paw_task", "task", "Start, check, finish or cancel your own task. Keep its ticket private. Process updates before finishing.", "action! ticket source label progress"},
 	{"paw_ime_hint", "ime", "Show a local hint or suggestions.", "text badge language suggestions ttl copyOnPick"},
 	{"paw_act", "act", "Play a pet gesture or a user-enabled desktop action.", "action! pet value"},
-	{"paw_plugins", "plugins", "Read built-in integration settings.", ""},
+	{"paw_plugins", "plugins", "Read enabled plugin events.", ""},
+	{"paw_emit", "plugins/emit", "Trigger an enabled plugin event.", "plugin! event! text progress session"},
 }
 
 func (t tool) schema() M {

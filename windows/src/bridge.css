@@ -15,3 +15,24 @@
 #bridge-cards button:hover, #bridge-config button:hover { color:var(--accent); }
 #bridge-cards progress { width:100%; accent-color:var(--mint); }
 #bridge-config { margin-top:12px; }
+
+#bridge-tabs { margin-bottom:14px; }
+#bridge-tabs button, #market button, #market select, #market input {
+  color:var(--ink); font:inherit; font-size:13px; background:var(--selected);
+  border:1px solid transparent; border-radius:11px; padding:8px 11px; height:auto;
+}
+#bridge-tabs button { font-size:15px; font-weight:650; background:transparent; }
+#bridge-tabs [aria-pressed=true], #market button:hover { background:var(--selected); color:var(--accent); border-color:var(--line); }
+#market input { min-width:80px; flex:1; background:var(--float); border-color:var(--line); user-select:text; }
+#market select { max-width:110px; cursor:pointer; }
+#market option { background:var(--float); color:var(--ink); }
+#market details, #market-status, #market small { font-size:13px; color:var(--muted); }
+#market details, #market .line + .line, #market details .line, #market article .line:last-child { margin:10px 0; }
+#market summary { cursor:pointer; }
+#market-list article { padding:16px; margin:12px 0; overflow-wrap:anywhere; }
+#market-list p { font-size:14px; line-height:1.55; margin:9px 0; }
+#market-list small { display:block; line-height:1.5; user-select:text; }
+#market .market-rule { font-size:14px; padding:8px 0; border-top:1px solid var(--line); }
+#market .market-rule span:first-child { max-width:60%; }
+#market button:disabled, #bridge-options button:disabled { opacity:.5; cursor:default; }
+#bridge-cards article p { user-select:text; }

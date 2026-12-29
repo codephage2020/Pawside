@@ -102,6 +102,7 @@ struct Animation{
     int size=0;       // 0=medium, 1=mini, 2=large
     int tempo=0;      // 0=calm(1.6), 1=slow(2.0), 2=original(1.0)
     int voice=0,lead=-1,captain=0,route=1;
+    double thinkAt=-100;
     double zoom=.53,dpi=1,lastMove=0,start=0,lastKey=-100,keyTime[2]={-100,-100},firstKey=-100,callDuration=.82;
     double tap=-100,flip=-100,greet=-100,lastCatch=-100,side=1,glide=-100,show=-100,next=3;
     double alpha=1,toyAlpha=0,toyAngle=0,returning=-100,initial=0,jumpAt=-100,sign=1;
@@ -519,6 +520,7 @@ struct Animation{
                 desired*=1-.8*q[Tap];
                 rate*=.37+.63*ease((t-returning)/.42);
             }
+            if(scene==Follow)q[Look]+=.36*pulse(t-thinkAt,.22,.7,.3);
             dst.y-=jump;
             if(scene!=Writing)dst=safe.plus(-56*f).clip(dst);
             Pt delta=dst-b.pos;double distance=delta.length();

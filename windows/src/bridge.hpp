@@ -15,6 +15,8 @@ struct LocalLink {
     HFONT font=nullptr;
     int fontSize=0;
     bool waiting=false;
+    int localFlags=0;
+    std::string signal;
 
     static std::wstring executable(){
         wchar_t path[32768]{};
@@ -30,14 +32,14 @@ struct LocalLink {
         release(process);
         if(bubble){DestroyWindow(bubble);bubble=nullptr;}
         if(font){DeleteObject(font);font=nullptr;fontSize=0;}
-        caption.clear();shown.clear();lastCards.clear();pending.clear();settings.clear();replies.clear();waiting=false;
+        localFlags=0;signal.clear();caption.clear();shown.clear();lastCards.clear();pending.clear();settings.clear();replies.clear();waiting=false;
     }
-    bool start(){
+    bool start(bool connected=true){
         stop();
         SECURITY_ATTRIBUTES sa{sizeof(sa),nullptr,TRUE};
         HANDLE read=nullptr,write=nullptr;
         auto exe=executable();
-        std::wstring cmd=L"\""+exe+L"\" serve";
+        std::wstring cmd=L"\""+exe+(connected?L"\" serve":L"\" market-host");
         STARTUPINFOEXW info{};
         info.StartupInfo.cb=sizeof(info);
         info.StartupInfo.dwFlags=STARTF_USESTDHANDLES;
@@ -71,15 +73,16 @@ struct LocalLink {
             DWORD available=0,read=0;
             if(!PeekNamedPipe(output,nullptr,0,nullptr,&available,nullptr))return false;
             if(!available)return true;
-            char buf[16384];
+            char buf[65536];
             if(!ReadFile(output,buf,std::min<DWORD>(available,sizeof(buf)),&read,nullptr))return false;
             pending.append(buf,read);
-            if(pending.size()>262144)return false;
+            if(pending.size()>2*1024*1024)return false;
             if(pending.back()!='\n')return true;
             pending.pop_back();line.swap(pending);waiting=false;
         }
         std::string request;
         if(state!=settings){settings=state;request=state+"\n";}
+        if(!signal.empty()){request+=signal+"\n";signal.clear();}
         if(!replies.empty()){request+=replies.front()+"\n";replies.pop_front();}
         request+="{\"type\":\"poll\"}\n";
         DWORD sent=0;

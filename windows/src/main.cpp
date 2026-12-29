@@ -57,7 +57,7 @@ LocalLink link;
 bool bridgeInteractive=true;
 bool bridgeControls=false;
 bool bridgeCodex=false;
-bool inputBuddy=false;
+bool inputBuddy=false, pluginKey=false, localRules=false;
 bool shareInput=false;
 bool bridgeQuiet=false;
 bool highFrameRate=true, expandedMotion=false, bridgeEnabled=false;
@@ -204,6 +204,7 @@ void preference(bool save) {
         value(L"bridgeControls", bridgeControls, 1);
         value(L"bridgeCodex", bridgeCodex, 1);
         value(L"inputBuddy", inputBuddy, 1);
+        value(L"localRules",localRules,1);
         value(L"shareInput", shareInput, 1);
         value(L"bridgeQuiet", bridgeQuiet, 1);
         value(L"HighFrameRate", highFrameRate, 1);
@@ -232,6 +233,7 @@ void preference(bool save) {
         bridgeControls = value(L"bridgeControls", 0, 1)!=0;
         bridgeCodex = value(L"bridgeCodex", 0, 1)!=0;
         inputBuddy = value(L"inputBuddy", 0, 1)!=0;
+        localRules = value(L"localRules",0,1)!=0;
         shareInput = value(L"shareInput", 0, 1)!=0;
         bridgeQuiet = value(L"bridgeQuiet", 0, 1)!=0;
         highFrameRate = value(L"HighFrameRate", 1, 1)!=0;
@@ -846,21 +848,50 @@ int jsonInt(const std::string& json, const char* key, int fallback = 0) {
     return std::atoi(json.c_str() + p);
 }
 
-void bridgeTick(){
-    if(!bridgeEnabled&&!inputBuddy)return;
-    bool silent=bridgeQuiet||paused||anim.focusCalm||anim.scene==Writing||shift.active||menuOpen;
-    static WORD lastLang=0;
-    WORD lang=0;
-    if(inputBuddy||shareInput){
-        DWORD thread=GetWindowThreadProcessId(GetForegroundWindow(),nullptr);
-        lang=PRIMARYLANGID(LOWORD(GetKeyboardLayout(thread)));
-        if(inputBuddy&&lastLang&&lang!=lastLang&&!silent){
-            if(lang==LANG_CHINESE)greet(now());
-            else anim.triggerActivity(lang==LANG_ENGLISH?1:2,now(),-1);
+// Pass only the executable basename, layout language and a typing pulse.
+void pluginSignals(){
+    if(!link.localFlags)return;
+    HWND front=GetForegroundWindow();
+    DWORD pid=0;
+    DWORD tid=GetWindowThreadProcessId(front,&pid);
+    std::string app,lang,layoutName;
+    if(link.localFlags&1){
+        wchar_t code[16]{};
+        LANGID layout=LOWORD(GetKeyboardLayout(tid));
+        if(GetLocaleInfoW(MAKELCID(layout,SORT_DEFAULT),LOCALE_SISO639LANGNAME,code,16))
+            lang=ConsoleWindow::toUtf8(code);
+        else lang="other";
+        wchar_t name[128]{};
+        if(GetLocaleInfoW(MAKELCID(layout,SORT_DEFAULT),LOCALE_SLOCALIZEDDISPLAYNAME,name,128))
+            layoutName=ConsoleWindow::toUtf8(name);
+    }
+    if((link.localFlags&2)&&pid&&pid!=GetCurrentProcessId()){
+        HANDLE process=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid);
+        if(process){
+            wchar_t file[1024]{};
+            DWORD size=1024;
+            if(QueryFullProcessImageNameW(process,0,file,&size)){
+                const wchar_t* name=wcsrchr(file,L'\\');
+                if(name)app=ConsoleWindow::toUtf8(name+1);
+            }
+            CloseHandle(process);
         }
     }
-    lastLang=lang;
-    if(!bridgeEnabled)return;
+    if(app.find_first_of("\"\\\r\n\t")!=std::string::npos)app.clear();
+    if(layoutName.find_first_of("\"\\\r\n\t")!=std::string::npos)layoutName.clear();
+    link.signal="{\"type\":\"signal\",\"layout\":\""+layoutName+"\",\"language\":\""+lang+"\",\"app\":\""+app+"\",\"typing\":"+(pluginKey?"true}":"false}");
+    pluginKey=false;
+}
+
+void bridgeTick(){
+    if(!link.process)return;
+    bool silent=bridgeQuiet||paused||anim.focusCalm||anim.scene==Writing||shift.active||menuOpen;
+    WORD lang=0;
+    if(shareInput){
+        DWORD thread=GetWindowThreadProcessId(GetForegroundWindow(),nullptr);
+        lang=PRIMARYLANGID(LOWORD(GetKeyboardLayout(thread)));
+    }
+    pluginSignals();
     auto flag=[](bool v){return v?"true":"false";};
     std::string roster="[";
     for(int i=0;i<3;i++)if(anim.active(i)){
@@ -887,7 +918,12 @@ void bridgeTick(){
         if(console.ready && snapshot!=link.lastCards){link.lastCards=snapshot;console.postState(snapshot);}
         link.caption=ConsoleWindow::toWide(line.substr(a+1,b-a-1));
         int action=0,pet=-1,value=0;
-        if(std::sscanf(line.c_str(),"%d %d %d",&action,&pet,&value)!=3||pet < -1||pet>2)return;
+        int flags=0;
+        if(std::sscanf(line.c_str(),"%d %d %d %d",&action,&pet,&value,&flags)!=4||pet < -1||pet>2)return;
+        link.localFlags=flags&3;
+        if(localRules!=(link.localFlags!=0)){localRules=link.localFlags!=0;preference(true);}
+        if(action==20&&!silent)anim.hit(now());
+        if(action==21&&!silent)anim.thinkAt=now();
         if(action>0&&action<10&&!silent){
             if(action<=6)anim.triggerActivity(action,now(),pet);
             else if(action==7)greet(now());
@@ -913,6 +949,12 @@ void handleUiCommand(const std::string& msg) {
     if (cmd == "voicePlay" || cmd == "voiceImport" || cmd == "voiceReset") {
         int pet = jsonInt(msg, "pet", -1);
         if (pet < 0 || pet > 2) return;
+    }
+    if (cmd=="market"){
+        if(!link.process&&!link.start(false)){pushState("无法打开插件市场，请检查 paw.exe");return;}
+        if(msg.size()<8192&&link.replies.size()<16)link.replies.push_back(msg);
+        else pushState("操作频繁，请稍后重试");
+        return;
     }
     if (cmd=="bridgeReply"){
         if(bridgeEnabled && msg.size()<8192 && link.replies.size()<16)link.replies.push_back(msg);
@@ -1013,11 +1055,17 @@ void handleUiCommand(const std::string& msg) {
         else if (opt == "bridgeInteractive") bridgeInteractive = !bridgeInteractive;
         else if (opt == "bridgeControls") bridgeControls = !bridgeControls;
         else if (opt == "bridgeCodex") bridgeCodex = !bridgeCodex;
-        else if (opt == "inputBuddy") inputBuddy = !inputBuddy;
+        else if (opt == "inputBuddy"){
+            if(!inputBuddy&&!link.process&&!link.start(false)){pushState("输入法插件启动失败");return;}
+            inputBuddy=!inputBuddy;
+        }
         else if (opt == "shareInput") shareInput = !shareInput;
         else if (opt == "bridgeQuiet") bridgeQuiet = !bridgeQuiet;
         else if (opt=="bridgeEnabled"){
-            if(bridgeEnabled){link.stop();bridgeEnabled=false;console.postState("{\"bridgeCards\":[]}");}
+            if(bridgeEnabled){
+                link.stop();bridgeEnabled=false;console.postState("{\"bridgeCards\":[]}");
+                if(!link.start(false))pushState("插件服务启动失败");
+            }
             else if(!(bridgeEnabled=link.start())){pushState("无法启动本机连接，请检查 paw.exe");return;}
         }
         else if (opt == "highFrameRate") highFrameRate = !highFrameRate;
@@ -1206,7 +1254,7 @@ void listen(HRAWINPUT event) {
     // Request keyboard device headers only. No keyboard payload, hook or key log.
     RAWINPUTHEADER header{}; UINT bytes = sizeof(header);
     if (GetRawInputData(event, RID_HEADER, &header, &bytes, sizeof(header)) == UINT(-1)) return;
-    if (header.dwType == RIM_TYPEKEYBOARD) { key = true; return; }
+    if (header.dwType == RIM_TYPEKEYBOARD) { key = true; if(link.localFlags&2)pluginKey=true; return; }
     if (header.dwType != RIM_TYPEMOUSE) return;
     RAWINPUT raw{}; bytes = sizeof(raw);
     if (GetRawInputData(event, RID_INPUT, &raw, &bytes, sizeof(header)) == UINT(-1)) return;
@@ -1381,7 +1429,7 @@ int run(bool startMinimized) {
     HANDLE timer=CreateWaitableTimerExW(nullptr,nullptr,0x2,TIMER_ALL_ACCESS);
     if(!timer)timer=CreateWaitableTimerW(nullptr,FALSE,nullptr);
     if(!timer)SetTimer(control,1,16,nullptr);
-    if(bridgeEnabled && !link.start()){bridgeEnabled=false;pushState("本机连接启动失败");}
+    if((bridgeEnabled||inputBuddy||localRules)&&!link.start(bridgeEnabled)){bridgeEnabled=false;pushState("本机服务启动失败");}
     SetTimer(control,4,100,nullptr);
     SetTimer(control, 2, 225, nullptr);
     SetTimer(control, 3, 1000, nullptr);
