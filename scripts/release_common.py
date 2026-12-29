@@ -58,7 +58,8 @@ def github(method, path, data=None, *, upload=False, missing_ok=False):
         headers["Content-Type"] = "application/json"
     request = urllib.request.Request(f"https://{host}/repos/{REPO}{path}", data, headers, method=method)
     try:
-        with urllib.request.build_opener(NoRedirect).open(request, timeout=150) as response:
+        # Installer uploads can take several minutes on the Windows runner.
+        with urllib.request.build_opener(NoRedirect).open(request, timeout=360 if upload else 150) as response:
             return json.load(response)
     except urllib.error.HTTPError as exc:
         if missing_ok and exc.code == 404:
