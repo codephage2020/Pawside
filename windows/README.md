@@ -34,6 +34,19 @@ bash scripts/ci-windows.sh
 
 验证通过的安装程序、便携包和 `SHA256SUMS` 位于 `.desktop-build/windows-release/`。
 
+## Windows 验证与发布
+
+仓库所有者推送到 `main` 时，[Windows x64 工作流](../.github/workflows/windows.yml) 会在专用 Windows 电脑上运行完整验证。普通提交只运行测试和打包。
+
+在 [Actions → Windows x64](https://github.com/codephage2020/Pawside/actions/workflows/windows.yml) 选择 **Run workflow**，选定 `main` 并填写当前版本尚未使用的预览序号。
+
+| 选择 | 结果 |
+| --- | --- |
+| 保持默认 | 只读演练。上传并重新下载三份构建产物，复核文件、主分支提交与标签。产物保留 3 天。 |
+| 勾选「发布 Windows 预览版」 | 在同一台 Windows 电脑上重新校验产物，上传至 GitHub 草稿，核对远端摘要后公开预览版。 |
+
+[发布脚本](../scripts/release-windows.py) 从 [安装程序](build/installer.nsi) 读取版本号。Windows 使用独立标签 `windows-v版本号-preview.序号`。遇到已有标签或构建期间主分支发生变化时，发布会停止。
+
 ### 更新换装素材与图标
 
 Windows 直接使用 [预渲染 PNG](assets/)。[素材清单](assets/SHA256SUMS) 会一起校验原画、图标、Swift 渲染源码和导出的 PNG。改动这些输入时，在 Mac 上运行 `python3 -I windows/build/assets.py --refresh`，把更新后的素材和清单随源码一起提交。

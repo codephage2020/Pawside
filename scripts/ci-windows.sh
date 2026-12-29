@@ -33,7 +33,8 @@ cp "$out/爪爪-Windows-Setup.exe" "$release/Pawside-Windows-x64-Setup.exe"
 cp "$out/PawTrio-Glass.zip" "$release/Pawside-Windows-x64-Portable.zip"
 (
     cd "$release"
-    sha256sum Pawside-Windows-x64-Setup.exe Pawside-Windows-x64-Portable.zip > SHA256SUMS
+    # Keep the same two-space format as the published checksum files.
+    sha256sum -b Pawside-Windows-x64-Setup.exe Pawside-Windows-x64-Portable.zip | sed 's/ [*]/  /' > SHA256SUMS
     sha256sum -c SHA256SUMS
     cat SHA256SUMS
 )
