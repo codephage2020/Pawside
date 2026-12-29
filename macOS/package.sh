@@ -28,8 +28,8 @@ paw_lite_compile() {
     plutil -lint "$base/Info.plist"
 
     cp -X voice/Sounds/{bai,liu,fan}.wav "$base/Resources/Voices/"
-    cp -X work/Portraits/{bai,fan,liu}{,-flow,-hunt,-motion,-paw}.png \
-          work/Portraits/bai-{back,side}-sleep.png work/Portraits/liu-between.png "$base/Resources/Portraits/"
+    cp -X work/Portraits/{bai,fan,liu}{,-between,-flow,-hunt,-motion,-paw}.png \
+          work/Portraits/bai-{back,side}-sleep.png "$base/Resources/Portraits/"
     cp -X work/Meadow/{Day,Night}.png "$base/Resources/"
 
     clang++ -target "$target" -O3 -std=c++17 -c work/Fetch.cpp -o "$stage/Fetch.o"
@@ -63,7 +63,7 @@ paw_lite_verify() {
         ./Portraits/bai-back-sleep.png ./Portraits/bai-side-sleep.png \
         ./Portraits/fan.png ./Portraits/fan-flow.png ./Portraits/fan-hunt.png ./Portraits/fan-motion.png \
         ./Portraits/liu.png ./Portraits/liu-flow.png ./Portraits/liu-hunt.png ./Portraits/liu-motion.png \
-        ./Portraits/liu-between.png | LC_ALL=C sort)
+        ./Portraits/bai-between.png ./Portraits/liu-between.png ./Portraits/fan-between.png | LC_ALL=C sort)
     [[ "$actual" == "$expected" ]] || { printf '实际资源：\n%s\n' "$actual" >&2; paw_fail "精简版资源不符合预期"; }
 
     # Info.plist 不得含 AI 服务、URL Scheme、回放、联网或更新配置。
@@ -101,7 +101,7 @@ print("App bundle contains no local build paths or symlinks", flush=True)
 
 run = subprocess.run([sys.argv[1], "--check"], check=True, timeout=120, stdout=subprocess.PIPE, text=True)
 print(run.stdout, end="")
-for milestone in ("144 portrait frames + 12 extra poses for 66", "48/60 artwork and menu sync OK",
+for milestone in ("144 portrait frames + 36 extra poses for all three", "48/60 artwork and menu sync OK",
                   "Trio roster", "mouse passthrough, greeting and pause/resume OK"):
     if milestone not in run.stdout:
         sys.exit("Incomplete app check: " + milestone)

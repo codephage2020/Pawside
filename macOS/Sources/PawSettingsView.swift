@@ -190,18 +190,15 @@ struct PawSettingsView: View {
                 isOn: Binding(get: { state.highFrameRate }, set: { state.onSetHighFrameRate?($0) })
             )
             toggleRow(
-                "66 动作扩帧", icon: "photo.stack",
-                subtitle: state.canExpandLiu
-                    ? (state.liu60 ? "60 张原画，走路、跑步和转身更细腻" : "48 张原画，开启后增至 60 张")
-                    : "扩帧图集不可用，继续使用 48 张原画",
-                hint: state.canExpandLiu ? "仅影响 66。增加 12 张原画，保持原有步频。60 Hz 屏幕也可使用。" : nil,
-                isOn: Binding(get: { state.liu60 }, set: { state.onSetLiu60?($0) })
+                "动作扩帧", icon: "photo.stack",
+                subtitle: state.expandedMotion ? "三只伙伴各 60 张，走跑转身更细腻" : "每只 48 张，开启后增加 12 张原画",
+                hint: "小白、66、饭团各增加 4 张走路、4 张跑步和 4 张转身原画。保持原有步频，60 Hz 屏幕也可用。",
+                isOn: Binding(get: { state.expandedMotion }, set: { state.onSetExpandedMotion?($0) })
             )
-            .disabled(!state.canExpandLiu)
             Divider()
             toggleRow(
                 "爪爪指针", icon: "pawprint",
-                subtitle: state.desktopHidden && state.pawCursorEnabled ? "显示桌宠时恢复指针" : "用左上方的爪尖点击",
+                subtitle: state.desktopHidden && state.pawCursorEnabled ? "显示桌宠时恢复指针" : "用左上尖端点击，拖拽时恢复系统指针",
                 preview: PawCursorStyle(lead).cursor?.image,
                 isOn: Binding(get: { state.pawCursorEnabled }, set: { state.onSetPawCursor?($0) })
             )

@@ -242,25 +242,63 @@ enum Portraits {
     static var hunt:[[CGImage]] {outlined && rimReady ? stickerHunt:plainHunt}
     static var flow:[[CGImage]] {outlined && rimReady ? stickerFlow:plainFlow}
     // IDs 48 and 49 belong to Xiaobai's extra sleeping poses.
-    static let firstLiuInbetween = 50
-    static private(set) var liu60 = false
-    static private(set) var canExpandLiu = Bundle.main.url(forResource:"liu-between",withExtension:"png",subdirectory:"Portraits") != nil
-    private static let liuInbetweens = liuCells(outline:false)
-    private static let liuStickers = liuCells(outline:true)
-    private static var liuRimReady = false
-    static var hasLiuInbetweens:Bool { liuInbetweens.count == 12 }
-    static func selectLiu60(_ enabled:Bool) {
-        // Keep the additional atlas lazy for the default 48-frame mode.
-        if enabled { canExpandLiu = hasLiuInbetweens }
-        liu60 = enabled && canExpandLiu
+    static let firstInbetween = 50
+    static private(set) var expandedMotion = false
+    static func restoreExpansion(from defaults:UserDefaults) {
+        // Upgrade the original per-pet preference exactly once.
+        if let legacy=defaults.object(forKey:"liu60") as? Bool {
+            if defaults.object(forKey:"expandedMotion")==nil {
+                defaults.set(legacy,forKey:"expandedMotion")
+            }
+            defaults.removeObject(forKey:"liu60")
+        }
+        selectExpandedMotion(defaults.bool(forKey:"expandedMotion"))
     }
-    static func liuImage(_ id:Int, plain:Bool = false) -> CGImage {
-        let cells = !plain && outlined && liuRimReady ? liuStickers : liuInbetweens
-        return cells[id-firstLiuInbetween]
+
+    // The builtin sheets are independent. In standard mode none are decoded.
+    // Each atlas is cached on first use. A missing extra cannot affect other pets.
+    private static let baiBetween = loadBetween("bai")
+    private static let liuBetween = loadBetween("liu")
+    private static let fanBetween = loadBetween("fan")
+    private static func loadBetween(_ name:String) -> [CGImage] {
+        guard let sheet=loadPNG(name+"-between",width:1280,height:960) else {return []}
+        return cells(sheet)
     }
-    private static func liuCells(outline:Bool) -> [CGImage] {
-        guard let atlas=loadPNG("liu-between",width:1280,height:960) else { return [] }
-        return cells(outline ? outlineImage(atlas) : atlas)
+    private static func between(_ pet:Pet)->[CGImage] {
+        switch pet {
+        case .bai: return baiBetween
+        case .liu: return liuBetween
+        case .fan: return fanBetween
+        case .guest: return []
+        }
+    }
+    static func selectExpandedMotion(_ enabled:Bool) {
+        expandedMotion=enabled
+    }
+    static func isExpanded(_ pet:Pet, custom:PhotoPet?) -> Bool {
+        guard expandedMotion else {return false}
+        if let custom {return custom.hasInbetweens}
+        return between(pet).count==12
+    }
+
+    private static let betweenStickers: [[CGImage]] = ["bai","liu","fan"].map { name in
+        guard let source=loadPNG(name+"-between",width:1280,height:960) else {return []}
+        return cells(outlineImage(source))
+    }
+    private static let fallbackIDs=[4,5,6,7,16,17,18,19,39,38,37,36]
+    private static var betweenRimReady=false
+    static func inbetween(_ pet:Pet, custom:PhotoPet?, id:Int, plain:Bool=false) -> CGImage {
+        let index=id-firstInbetween
+        // A replacement roster may still have a queued turn from the old pet.
+        let key=fallbackIDs.indices.contains(index) ? fallbackIDs[index] : 0
+        if let custom {
+            return custom.inbetween(index,plain:plain) ?? (plain ? custom.frames[key]:custom.frame(key))
+        }
+        if !plain && outlined && betweenRimReady && betweenStickers[pet.modelIndex].indices.contains(index) {
+            return betweenStickers[pet.modelIndex][index]
+        }
+        let images=between(pet)
+        return images.indices.contains(index) ? images[index] : plainImage(pet:pet,cellID:key)
     }
     static var sleepingBai:CGImage? {outlined && rimReady ? stickerBackSleep:plainBackSleep}
     static var sideSleepingBai:CGImage? {outlined && rimReady ? stickerSideSleep:plainSideSleep}
@@ -278,16 +316,16 @@ enum Portraits {
     private static let stickerMotion=load("-motion",outline:true)
     private static let context=CIContext(options:[.cacheIntermediates:false])
     static func prepareOutline(refresh:@escaping ()->Void) {
-        let includeLiu = liu60 && !liuRimReady
-        guard outlined && (!rimReady || includeLiu) else {return}
+        let includeExtra = expandedMotion && !betweenRimReady
+        guard outlined && (!rimReady || includeExtra) else {return}
         DispatchQueue.global(qos:.userInitiated).async {
             guard sticker.count==3,stickerMotion.count==3,stickerHunt.count==3,stickerFlow.count==3 else {return}
             _=stickerBackSleep
             _=stickerSideSleep
-            let preparedLiu = includeLiu && liuStickers.count == 12
+            if includeExtra { _=betweenStickers }
             DispatchQueue.main.async {
                 rimReady=true
-                if preparedLiu {liuRimReady=true}
+                if includeExtra {betweenRimReady=true}
                 refresh()
             }
         }
@@ -308,6 +346,7 @@ enum Portraits {
     private static func loadPNG(_ name:String,width:Int,height:Int)->CGImage? {
         guard let url=Bundle.main.url(forResource:name,withExtension:"png",subdirectory:"Portraits"),
               let source=CGImageSourceCreateWithURL(url as CFURL,nil),
+              CGImageSourceGetStatus(source) == .statusComplete,
               let image=CGImageSourceCreateImageAtIndex(source,0,[kCGImageSourceShouldCacheImmediately:true] as CFDictionary),
               image.width==width,image.height==height else {return nil}
         return image
@@ -334,8 +373,8 @@ enum Portraits {
 
     /// Always returns the un-outlined pure-fur CGImage for accurate silhouette anatomy fitting & garment masking.
     static func plainImage(pet: Pet, cellID: Int) -> CGImage {
-        if pet == .liu && (firstLiuInbetween..<(firstLiuInbetween+12)).contains(cellID) && hasLiuInbetweens {
-            return liuImage(cellID,plain:true)
+        if (firstInbetween..<(firstInbetween+12)).contains(cellID) {
+            return inbetween(pet,custom:nil,id:cellID,plain:true)
         }
         switch cellID / 12 {
         case 0: return plain[pet.modelIndex][cellID]

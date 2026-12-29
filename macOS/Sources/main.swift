@@ -314,7 +314,7 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
             guard let self, self.mousePlay == nil, !self.throwing else {return}
             self.frame()
         }
-        Portraits.selectLiu60(prefs.bool(forKey: "liu60"))
+        Portraits.restoreExpansion(from:prefs)
         // Older clients stored a renderer choice. All pets now use the same frame library.
         if !smoke {prefs.removeObject(forKey:"appearance")}
         let welcome = !smoke && !prefs.bool(forKey:"studioWelcomed")
@@ -378,7 +378,7 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
             shiftItem.submenu=buildShiftMenu()
             quick.addItem(shiftItem)
             quick.addItem(.separator())
-            addFrameOptions(to:quick)
+            addMotionOptions(to:quick)
             quick.addItem(.separator())
             let visItem=quick.addItem(withTitle:paused ? "显示桌宠":"隐藏桌宠",action:#selector(togglePause),keyEquivalent:"")
             visItem.target=self
@@ -405,7 +405,7 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
             state.onToggleHidden = { [weak self] in self?.togglePause() }
             state.onSetPawCursor = { [weak self] enabled in self?.setPawCursor(enabled) }
             state.onSetHighFrameRate = { [weak self] enabled in self?.setHighFrameRate(enabled) }
-            state.onSetLiu60 = { [weak self] enabled in self?.setLiu60(enabled) }
+            state.onSetExpandedMotion = { [weak self] enabled in self?.setExpandedMotion(enabled) }
             state.onSetCorner = { [weak self] index in
                 let item = NSMenuItem(); item.tag = index
                 self?.setCorner(item)
@@ -495,8 +495,7 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
             state.desktopHidden = self.paused
             state.pawCursorEnabled = self.pawCursorEnabled
             state.highFrameRate = self.highFrameRate
-            state.liu60 = Portraits.liu60
-            state.canExpandLiu = Portraits.canExpandLiu
+            state.expandedMotion = Portraits.expandedMotion
             state.corner = self.corner
             state.size = self.size
             state.tempo = PhotoTempo.current
@@ -1154,20 +1153,19 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
     }
 
     private func updatePetOverlayAnchor(screen: CGRect? = nil, isTyping: Bool = false, hidden: Bool? = nil) {}
-    private func addFrameOptions(to place:NSMenu) {
+    private func addMotionOptions(to place:NSMenu) {
         let fast = place.addItem(withTitle:"高帧率跟随",action:#selector(toggleHighFrameRate),keyEquivalent:"")
         fast.target=self
         fast.state=highFrameRate ? .on:.off
         fast.toolTip="快速跟随最高 120 Hz，关闭后最高 60 Hz。静止时自动降帧。"
-        let extra = place.addItem(withTitle:"66 动作扩帧",action:#selector(toggleLiu60),keyEquivalent:"")
+        let extra = place.addItem(withTitle:"动作扩帧",action:#selector(toggleExpandedMotion),keyEquivalent:"")
         extra.target=self
-        extra.state=Portraits.liu60 ? .on:.off
-        extra.toolTip="为 66 的走路、跑步和转身增加 12 张原画，动作速度保持不变。"
-        if !Portraits.canExpandLiu {
-            extra.action=nil
-            extra.isEnabled=false
-            extra.toolTip="扩帧图集不可用，66 继续使用 48 张原画。"
-        }
+        extra.state=Portraits.expandedMotion ? .on:.off
+        extra.toolTip="小白、66、饭团各增加 12 张原画，走路、跑步和转身保持原有速度。"
+        let cursor = place.addItem(withTitle:"爪爪指针", action:#selector(togglePawCursor), keyEquivalent:"")
+        cursor.target = self
+        cursor.state = pawCursorEnabled ? .on : .off
+        cursor.toolTip="左上尖端是点击位置。输入文字、调整大小和拖拽时使用系统指针。"
     }
     private func desktopSettings() -> NSMenu {
         let place=NSMenu(title:"桌面设置")
@@ -1184,10 +1182,7 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
         }
         let timing=place.addItem(withTitle:tempoMenu.title,action:nil,keyEquivalent:"")
         timing.submenu=tempoMenu
-        addFrameOptions(to:place)
-        let cursor = place.addItem(withTitle:"爪爪指针", action:#selector(togglePawCursor), keyEquivalent:"")
-        cursor.target = self
-        cursor.state = pawCursorEnabled ? .on : .off
+        addMotionOptions(to:place)
         let spin=place.addItem(withTitle:"滚动时翻滚",action:#selector(togglePhotoSpin),keyEquivalent:"")
         spin.target=self;spin.state=allowPhotoSpin ? .on:.off
         let rim=place.addItem(withTitle:"白色描边",action:#selector(togglePhotoRim),keyEquivalent:"")
@@ -1435,14 +1430,14 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
         if !smoke {prefs.set(enabled,forKey:"highFrameRate")}
         MainActor.assumeIsolated { self.appState.highFrameRate = enabled }
     }
-    @objc private func toggleLiu60() { setLiu60(!Portraits.liu60) }
-    private func setLiu60(_ enabled:Bool) {
-        guard Portraits.liu60 != enabled else {return}
-        Portraits.selectLiu60(enabled)
-        if Portraits.liu60 {preparePhotoRim()}
-        if !smoke {prefs.set(Portraits.liu60,forKey:"liu60")}
-        syncAppState()
-        for buddy in buddies where buddy.sprite.pet == .liu {
+    @objc private func toggleExpandedMotion() { setExpandedMotion(!Portraits.expandedMotion) }
+    private func setExpandedMotion(_ enabled:Bool) {
+        guard Portraits.expandedMotion != enabled else {return}
+        Portraits.selectExpandedMotion(enabled)
+        if Portraits.expandedMotion {preparePhotoRim()}
+        if !smoke {prefs.set(Portraits.expandedMotion,forKey:"expandedMotion")}
+        MainActor.assumeIsolated { self.appState.expandedMotion = enabled }
+        for buddy in active {
             buddy.sprite.needsDisplay=true
         }
     }
@@ -2093,25 +2088,35 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
             precondition(!self.pawCursorEnabled && !self.appState.pawCursorEnabled)
             for style in PawCursorStyle.allCases {
                 guard let cursor = style.cursor else { preconditionFailure("Missing paw image for \(style)") }
-                precondition(cursor.image.size == NSSize(width: 32, height: 32))
+                precondition(cursor.image.size == style.pointSize && cursor.image.representations.count == 3)
+                if [.bai,.liu,.fan].contains(style) { precondition(cursor.hotSpot == NSPoint(x:1,y:1)) }
+                for rep in cursor.image.representations {
+                    let image = NSImage(size:style.pointSize)
+                    image.addRepresentation(rep.copy() as! NSImageRep)
+                    precondition(PawCursor.matches(NSCursor(image:image,hotSpot:style.hotSpot),cursor))
+                }
                 precondition(cursor.hotSpot == style.hotSpot && !PawCursor.matches(cursor, .arrow))
+            }
+            for cursor in [NSCursor.iBeam,.pointingHand,.openHand,.closedHand,.crosshair,
+                           .dragCopy,.dragLink,.operationNotAllowed,.resizeLeftRight,.resizeUpDown] {
+                precondition(!PawCursor.matches(cursor,.arrow))
             }
             self.appState.onSetPawCursor?(true)
             precondition(self.pawCursorEnabled && self.desktopSettings().item(withTitle: "爪爪指针")?.state == .on)
             self.togglePawCursor()
             precondition(!self.appState.pawCursorEnabled && self.desktopSettings().item(withTitle: "爪爪指针")?.state == .off)
-            print("Paw cursor defaults, assets, hotspots, settings and menu sync OK")
+            print("Paw cursor defaults, assets, hotspots, settings and menu sync OK (1x/2x/4x, protected cursors)")
         }
     }
-    private func testLiuArtwork() {
+    private func testArtwork(_ pet:Pet) {
         let ctx=CGContext(data:nil,width:320,height:320,bitsPerComponent:8,bytesPerRow:1280,
                           space:CGColorSpace(name:CGColorSpace.sRGB)!,
                           bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue)!
         let rect=CGRect(x:0,y:0,width:320,height:320)
-        let start=Portraits.firstLiuInbetween
+        let start=Portraits.firstInbetween
         var distinct=Set<Data>()
         for id in Array(0..<48)+Array(start..<(start+12)) {
-            let image=Portraits.plainImage(pet:.liu,cellID:id)
+            let image=Portraits.plainImage(pet:pet,cellID:id)
             precondition(image.width==320 && image.height==320)
             ctx.clear(rect)
             ctx.draw(image,in:rect)
@@ -2122,23 +2127,23 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
                     (0..<320).contains { x in pixels[(y*320+x)*4+3]>128 }
                 }
                 precondition(bottom==301)
-                let fit=PawWardrobeRenderer.anatomy(for:.builtin(.liu),cell:id,mask:image,isDog:false)
+                let fit=PawWardrobeRenderer.anatomy(for:.builtin(pet),cell:id,mask:image,isDog:pet.dog)
                 precondition(rect.contains(fit.eyeCenter) && rect.contains(fit.neckCenter))
             }
         }
     }
-    private func testLiuFetch() {
+    private func testFetchTurn(_ pet:Pet) {
         guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {return}
         // Reverse the carrier mid-stride. The ball must cross the face with
         // the intermediate poses instead of jumping to the opposite cheek.
-        let game=FetchGame(pets:[.liu],positions:[CGPoint(x:430,y:380)],
+        let game=FetchGame(pets:[pet],positions:[CGPoint(x:430,y:380)],
                            visible:CGRect(x:0,y:0,width:1512,height:900),seed:97)
         var lastX:Double?,sawFront=false,delivered=false
         for i in 0..<360 {
             let u=max(0,min(1,(Double(i)/60-0.65)/0.095))
             let frame=game.sample(dt:1.0/60,cursor:CGPoint(x:550+150*u,y:390),zoom:0.76)
             let pose=frame.pets[0].pose
-            if pose.carrier,let ball=frame.toy,ball.scaleFactor<0.647 {
+            if pose.carrier,let ball=frame.toy,ball.scaleFactor < (pet.dog ? 0.761:0.647) {
                 if let x=lastX {precondition(abs(ball.position.x-x)<24)}
                 lastX=ball.position.x
                 if abs(pose.carryTurn ?? 7)<0.6 {sawFront=true}
@@ -2150,7 +2155,17 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
     private func testFrameOptions() {
         MainActor.assumeIsolated {
             let state=self.appState
-            precondition(state.highFrameRate && !state.liu60 && state.canExpandLiu)
+            precondition(state.highFrameRate && !state.expandedMotion)
+            let testID="PawExpansionCheck-"+UUID().uuidString
+            let trial=UserDefaults(suiteName:testID)!
+            trial.set(true,forKey:"liu60")
+            Portraits.restoreExpansion(from:trial)
+            precondition(Portraits.expandedMotion && trial.bool(forKey:"expandedMotion") && trial.object(forKey:"liu60")==nil)
+            trial.set(false,forKey:"expandedMotion")
+            trial.set(true,forKey:"liu60")
+            Portraits.restoreExpansion(from:trial)
+            precondition(!Portraits.expandedMotion && trial.object(forKey:"liu60")==nil)
+            trial.removePersistentDomain(forName:testID)
             var timing=DesktopCadence()
             func checkRate(_ activity:DesktopCadence.Activity, _ expected:Double, ceiling:Double=120) {
                 timing.update(at:1,activity:activity,ceiling:ceiling,displayTick:false,highFrameRate:self.highFrameRate)
@@ -2165,10 +2180,13 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
             checkRate(.fast,60)
             checkRate(.still,30)
             checkRate(.asleep,12)
-            state.onSetLiu60?(true)
-            precondition(state.liu60 && !state.highFrameRate && Portraits.hasLiuInbetweens)
-            self.testLiuArtwork()
-            self.testLiuFetch()
+            state.onSetExpandedMotion?(true)
+            precondition(state.expandedMotion && !state.highFrameRate)
+            for pet in Pet.allCases {
+                precondition(Portraits.isExpanded(pet,custom:nil))
+                self.testArtwork(pet)
+                self.testFetchTurn(pet)
+            }
             let menu=self.desktopSettings()
             func select(_ title:String, _ expected:NSControl.StateValue) {
                 let index=menu.indexOfItem(withTitle:title)
@@ -2176,17 +2194,17 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
                 menu.performActionForItem(at:index)
             }
             select("高帧率跟随",.off)
-            precondition(state.highFrameRate && state.liu60)
+            precondition(state.highFrameRate && state.expandedMotion)
             checkRate(.fast,120)
             for expanded in [true,false] {
-                if !expanded {select("66 动作扩帧",.on)}
-                precondition(state.liu60 == expanded)
+                if !expanded {select("动作扩帧",.on)}
+                precondition(state.expandedMotion == expanded)
                 for pet in Pet.allCases {
                     for run in [0.0,1.0] {
                         let cells=(0..<8).map { n in
                             PhotoMotion.debugCellName(pet,Pose(walk:1,stride:(Double(n)+0.5) * .pi/4,run:run))
                         }
-                        precondition(Set(cells).count == (expanded && pet == .liu ? 8:4))
+                        precondition(Set(cells).count == (expanded ? 8:4))
                     }
                 }
             }
@@ -2240,7 +2258,7 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
         menuNeedsUpdate(menu)
         precondition(menu.items.allSatisfy { !$0.title.contains("订单") && !$0.title.contains("照片") && !$0.title.contains("档案") && !$0.title.contains("AI") })
         precondition(menu.item(withTitle:"宠物叫声…") != nil)
-        print("144 portrait frames + 12 extra poses for 66, trio selection and clean menu OK")
+        print("144 portrait frames + 36 extra poses for all three, trio selection and clean menu OK")
         choose(cast:originalMode)
         for action in PhotoActivity.allCases {
             playPhoto(action.rawValue)

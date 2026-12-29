@@ -38,6 +38,8 @@ final class PhotoPet {
     static var current:PhotoPet?
     static var slots=[Pet:PhotoPet]()
     static func custom(for pet:Pet)->PhotoPet? { nil }
+    var hasInbetweens: Bool { false }
+    func inbetween(_ index: Int, plain: Bool) -> CGImage? { nil }
     let record:PetRecord
     let frames:[CGImage]
     init(_ record:PetRecord, sheets:[Data]) throws {

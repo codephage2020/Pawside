@@ -15,30 +15,65 @@ enum PhotoMotion {
         case brake, pivot, oblique, nearFront
         var gait:Bool { (4...7).contains(rawValue) || (16...19).contains(rawValue) || (50...57).contains(rawValue) }
         var running:Bool { (16...19).contains(rawValue) || (54...57).contains(rawValue) }
-        // Vertical registration in desktop points, measured between the
-        // shoulder and eye lines. The rest of the lift belongs to the gait.
-        var liuRise:Double {
-            switch self {
-            case .step01,.step12,.step23,.step30:return 1.3
-            case .run01:return 1.8
-            case .run12:return 1.7
-            case .run2:return 2.3
-            case .run23:return 4.6
-            case .run3:return 1.7
-            case .run30:return 4.4
-            default:return 0
-            }
-        }
         var onBack:Bool { self == .belly || self == .backSleep }
         var asleep:Bool { self == .sleep || self == .sideSleep || self == .backSleep }
         var resting:Bool { self == .lie || self == .belly || asleep }
     }
+    // Gait keys are ordered as they appear on screen. Each original stride
+    // has four half-steps. A turn runs from front (0) out to the brake (6).
+    private static let walkCells:[Cell]=[.step0,.step01,.step1,.step12,.step2,.step23,.step3,.step30]
+    private static let runCells:[Cell]=[.run0,.run01,.run1,.run12,.run2,.run23,.run3,.run30]
+    // The Samoyed leans farther into the turn in its new oblique view.
+    // Order by the visible muzzle and tail angle, keeping source IDs intact.
+    private static let catTurn:[Cell]=[.forward,.nearFront,.quarter,.oblique,.threeQuarter,.pivot,.brake]
+    private static let dogTurn:[Cell]=[.forward,.nearFront,.quarter,.threeQuarter,.oblique,.pivot,.brake]
+    private static func turnCells(_ pet:Pet)->[Cell] { pet.dog ? dogTurn:catTurn }
+    fileprivate struct Registration {
+        // Size, horizontal lead and vertical correction are desktop points.
+        // For fetch, lip is a source-pixel x and y is a projected ball height.
+        typealias Step = (size:Double,lead:Double,rise:Double)
+        let walk:[Step],run:[Step]
+        let halfHeight:Double,brake:Double,walkY:Double
+        // Free turns use a small shift to register the asymmetrical poses.
+        let turn:[(size:Double,lip:Double,y:Double,lead:Double,rise:Double)]
+    }
+    fileprivate static let registration:[Registration]=[
+        // Samoyed
+        Registration(walk:[(125,-0.2,0.6),(124,0.1,0),(125,0.8,0),(125,0,0),
+                           (128,-0.8,1.4),(124,0.1,0),(124,1.2,0.3),(128,-1.2,0)],
+                     run:[(121,1.7,1.3),(116,3.9,0),(126,-0.2,0),(138,-0.8,0),
+                          (141,-0.9,5.6),(124,3,0.9),(129,-1,2.8),(116,3.8,0)],
+                     halfHeight:6,brake:126,walkY:-7.7,
+                     turn:[(110,173,-9,-1.0,0),(99,188,-11,0.3,0),(106,228,-9.5,1.4,0),
+                           (104,271,-12,2.6,0),(99,276,-13,2.6,0),(108,291,-14,2.3,0),
+                           (126,294,-9,0,0)]),
+        // Bengal
+        Registration(walk:[(126,0,0),(126,0,1.3),(126,0,0),(126,0,1.3),
+                           (126,0,0),(126,0,1.3),(126,0,0),(126,0,1.3)],
+                     run:[(124,0,0),(122,0,1.8),(128,4,0),(134,5.8,1.7),
+                          (139,0,2.3),(136,-1.7,4.6),(126,0,1.7),(130,-1.2,4.4)],
+                     halfHeight:6.45,brake:122,walkY:6.640625,
+                     turn:[(106,174,-5.4,-2.8,0),(105,210,-5.6,0,0),(105,238,-6.1,0,0),
+                           (104,265,-6.2,0,0),(102,282,-5.3,1.5,0),(114,298,-1.6,0,1.8),
+                           (115,298,2.4,-1.5,0)]),
+        // Siamese
+        Registration(walk:[(125,-0.6,0.8),(128,-1.0,0),(125,-0.3,0),(127,-0.2,0.1),
+                           (128,1.3,0.3),(126,-0.4,0.6),(126,-0.7,0),(125,0.4,1.1)],
+                     run:[(128,-0.2,0),(125,1.3,0.1),(129,0.1,0),(138,-1.8,2.2),
+                          (144,0.5,2.6),(140,0.7,3),(132,-1.8,0.7),(134,-1.2,3.2)],
+                     halfHeight:5,brake:122,walkY:4.84,
+                     turn:[(109,171,-10,-1,0),(105,194,-11.5,0.8,0),(105,230,-10.5,1,0),
+                           (99,254,-11.5,2.5,0),(104,280,-10,2.6,0),(100,295,-8,3.1,0),
+                           (123,296,0,1.6,0.5)])
+    ]
+
     fileprivate struct Shot {
         let cell: Cell
         let size: Double
         let facing: Double
         let x: Double
         let lift: Double
+        let rise: Double
         var yaw:Int {
             switch cell {
             case .sit,.blink,.halfway,.wave,.voice,.lick,.keyL,.keyR,.forward: return 0
@@ -50,24 +85,23 @@ enum PhotoMotion {
         }
         // A signed turn index allows an interrupted turn to retrace only
         // the remaining angles, including the two side-on braking exposures.
-        var turnIndex:Int? {
-            let rank:Int
-            switch cell {
-            case .forward:rank=0
-            case .nearFront:rank=1
-            case .quarter:rank=2
-            case .oblique:rank=3
-            case .threeQuarter:rank=4
-            case .pivot:rank=5
-            case .brake:rank=6
-            default:guard cell.gait else { return nil };rank=7
-            }
+        func turnIndex(_ pet:Pet)->Int? {
+            if cell.gait {return Int(facing)*7}
+            guard let rank=turnCells(pet).firstIndex(of:cell) else {return nil}
             return Int(facing)*rank
         }
-        static func turnView(_ index:Int)->Shot {
-            let views:[Cell]=[.forward,.nearFront,.quarter,.oblique,.threeQuarter,.pivot,.brake]
-            let sizes:[Double]=[106,105,105,104,102,114,115]
-            return Shot(views[abs(index)],sizes[abs(index)],index<0 ? -1:1)
+        // The walking controller can pass through a seated glance or
+        // a half-rise just as the requested direction reverses.
+        func turnEndpoint(_ pet:Pet)->Int? {
+            switch cell {
+            case .turn:return Int(facing)*2
+            case .stand:return Int(facing)*4
+            default:return turnIndex(pet)
+            }
+        }
+        static func turnView(_ index:Int,_ pet:Pet)->Shot {
+            let size=registration[pet.modelIndex].turn[abs(index)].size
+            return Shot(turnCells(pet)[abs(index)],size,index<0 ? -1:1)
         }
         var lookingDown:Bool {
             switch cell {
@@ -76,15 +110,16 @@ enum PhotoMotion {
             }
         }
         func moving(x dx:Double,up dy:Double=0)->Shot {
-            Shot(cell,size,facing,x:x+dx,lift:lift+dy)
+            Shot(cell,size,facing,x:x+dx,lift:lift+dy,rise:rise)
         }
         init(_ cell: Cell, _ size: Double = 107, _ facing: Double = 1,
-             x: Double = 0, lift: Double = 0) {
+             x: Double = 0, lift: Double = 0, rise:Double = 0) {
             self.cell = cell
             self.size = size
             self.facing = facing
             self.x = x
             self.lift = lift
+            self.rise = rise
         }
     }
     private static func ease(_ v: Double) -> Double {
@@ -95,12 +130,13 @@ enum PhotoMotion {
     // Anchor the ball just below the muzzle in the same gait phase used
     // for the current photo. Points are in the sprite's flipped coordinates.
     static func mouth(_ seat: Pet, _ p: Pose) -> CGPoint {
-        let pet = Pet.allCases[seat.modelIndex]
+        let custom = PhotoPet.custom(for:seat)
+        let pet = custom?.record.actor ?? Pet.allCases[seat.modelIndex]
         let dir = sin(p.heading.isNaN ? (p.right ? 0.78 : -0.78) : p.heading) > 0 ? 1.0 : -1.0
         var carrying = p
         carrying.carrier = true
-        if Portraits.liu60 && seat == .liu && PhotoPet.custom(for:seat) == nil {
-            return carried(carrying,p.carryTurn ?? dir*7).mouth
+        if Portraits.isExpanded(seat,custom:custom) {
+            return carried(pet,carrying,p.carryTurn ?? dir*7).mouth
         }
         let s = gait(pet,carrying,dir,false)
         let snout: [Double] = [[173,168,178,169], [202,195,199,195], [201,198,200,201]][pet.modelIndex]
@@ -112,44 +148,50 @@ enum PhotoMotion {
 
     // Follow a continuous projected arc with the ball. Register each discrete
     // view against the nose on that arc, with the paws on the same ground line.
-    private static func carried(_ p:Pose,_ angle:Double)->(shot:Shot,mouth:CGPoint) {
+    private static func carried(_ pet:Pet,_ p:Pose,_ angle:Double)->(shot:Shot,mouth:CGPoint) {
         let rank=min(7,abs(angle))
         let i=Int(rank.rounded()),lo=min(6,Int(rank))
         let dir:Double=angle<0 ? -1:1
-        let reach=138.0*126/320+5
-        let walkY=40-2.2*pow(sin(p.stride),2)-(302-199.5)*126/320+7
-        let height:[Double]=[-5.4,-5.6,-6.1,-6.2,-5.3,-1.6,2.4,walkY]
-        let y=height[lo]+(height[lo+1]-height[lo])*(rank-Double(lo))
+        let fit=registration[pet.modelIndex]
+        let forward=pet.dog ? 1.5:5.0
+        let reach=138.0*126/320+forward
+        let walkY=fit.walkY-(pet.dog ? 1.5:2.2)*pow(sin(p.stride),2)
+        let startY=fit.turn[lo].y
+        let endY=lo==6 ? walkY:fit.turn[lo+1].y
+        let y=startY+(endY-startY)*(rank-Double(lo))
         let x=dir*reach*sin(rank * .pi/14)
         let point=CGPoint(x:x,y:y)
-        if i==7 {return (gait(.liu,p,dir,true),point)}
-        let shot=Shot.turnView(i*Int(dir))
-        let lips:[Double]=[174,210,238,265,282,298,298]
-        let offset=shot.facing*((lips[i]-160)*shot.size/320+5*Double(i)/7)
+        if i==7 {return (gait(pet,p,dir,true),point)}
+        let shot=Shot.turnView(i*Int(dir),pet)
+        let offset=shot.facing*((fit.turn[i].lip-160)*shot.size/320+forward*Double(i)/7)
         let keyX=dir*reach*sin(Double(i) * .pi/14)
-        return (shot.moving(x:keyX-offset+0.38*(x-keyX)),point)
+        // Split small differences in muzzle projection between the moving
+        // ball and the face so the body stays over the planted paws.
+        let lead=fit.turn[i].lead*shot.facing
+        let shift=lead+0.24*(keyX-offset-lead)
+        return (shot.moving(x:shift+0.2*(x-keyX),up:fit.turn[i].rise),point)
     }
 
     private static func gait(_ pet: Pet,_ p: Pose,_ dir: Double,_ more:Bool) -> Shot {
         let cycle = p.stride / (2 * Double.pi)
         let phase = cycle - floor(cycle)
-        let index = min(3,Int(phase*4))
-        let between = more && Int(phase*8)%2 == 1
         let walkLift=pow(sin(p.stride),2) * (pet.dog ? 1.5 : 2.2)
         let runWeight=p.carrier ? 0:ease((p.run-0.36)/0.39)
+        if more {
+            // Keep the phase and the height curve continuous across a change
+            // of speed. The registration offsets belong to each drawing.
+            let fit=registration[pet.modelIndex]
+            let i=min(7,Int(phase*8))
+            let running = !p.carrier && p.run>0.55
+            let cell=running ? runCells[i]:walkCells[i]
+            let pose=running ? fit.run[i]:fit.walk[i]
+            let arc=runWeight>0 ? fit.halfHeight*(1-cos((phase-0.035)*2 * .pi)):0
+            let lift=walkLift+runWeight*(arc-walkLift)
+            return Shot(cell,pose.size,dir,x:pose.lead*dir,lift:lift+pose.rise,rise:pose.rise)
+        }
+        let index = min(3,Int(phase*4))
         var lift=walkLift
         if runWeight>0 {
-            if more && p.run>0.55 {
-                // Use one continuous arc for all eight exposures. Register
-                // each outline against the eye and shoulder of its neighbours.
-                let i=min(7,Int(phase*8))
-                let cell:[Cell]=[.run0,.run01,.run1,.run12,.run2,.run23,.run3,.run30]
-                let size:[Double]=[124,122,128,134,139,136,126,130]
-                let lead:[Double]=[0,0,4,5.8,0,-1.7,0,-1.2]
-                let arc=6.45*(1-cos((phase-0.035)*2 * .pi))
-                let rise=walkLift+runWeight*(arc-walkLift)+cell[i].liuRise
-                return Shot(cell[i],size[i],dir,x:lead[i]*dir,lift:rise)
-            }
             let foot = ease((phase-0.06)/0.49)*(1-ease((phase-0.55)/0.39))
             let height: Double = pet.dog ? 12 : pet == .liu ? 13 : 10
             let size: Double = [[123.0,128,139,129],[124,128,139,126],[127,131,142,132]][pet.modelIndex][index]
@@ -161,10 +203,6 @@ enum PhotoMotion {
                 let lead=pet == .liu ? 4*ease((phase-0.18)/0.12)*(1-ease((phase-0.42)/0.12)):0
                 return Shot(Cell(rawValue:Cell.run0.rawValue+index)!,size,dir,x:dir*lead,lift:lift)
             }
-        }
-        if between {
-            let cell=Cell(rawValue:Cell.step01.rawValue+index)!
-            return Shot(cell,126,dir,lift:lift+cell.liuRise)
         }
         return Shot(Cell(rawValue:Cell.step0.rawValue+index)!,126,dir,lift:lift)
     }
@@ -208,7 +246,9 @@ enum PhotoMotion {
     }
 
     static func debugCellName(_ pet: Pet, _ p: Pose, _ heading: Double = 0.85) -> String {
-        "\(sample(pet, p, heading, nil,Portraits.liu60 && pet == .liu).cell)"
+        let custom=PhotoPet.custom(for:pet)
+        let actor=custom?.record.actor ?? Pet.allCases[pet.modelIndex]
+        return "\(sample(actor,p,heading,nil,Portraits.isExpanded(pet,custom:custom)).cell)"
     }
 
     private static func sample(_ pet: Pet,_ p: Pose,_ heading: Double,_ priorSide: Double?,_ more:Bool) -> Shot {
@@ -220,7 +260,7 @@ enum PhotoMotion {
         }
         if let a = PhotoActivity(rawValue:p.photoAction) {return action(a,pet,p.photoPhase,dir)}
         if p.carrier {
-            if more,let angle=p.carryTurn {return carried(p,angle).shot}
+            if more,let angle=p.carryTurn {return carried(pet,p,angle).shot}
             return gait(pet,p,dir,more)
         }
         if p.flip > 0 && p.flip < 1 {
@@ -294,8 +334,9 @@ enum PhotoMotion {
     // Only show sleep marks once every visible exposure has closed eyes.
     @discardableResult
     static func draw(_ pet:Pet,_ p:Pose,_ heading:Double,transition:PhotoTransition?,clock:Double,custom:PhotoPet?,previewWardrobe:PetWardrobe?=nil)->Bool {
-        let more=Portraits.liu60 && pet == .liu && custom == nil
-        transition?.selectGait(more)
+        let more=Portraits.isExpanded(pet,custom:custom)
+        let member = custom.map { RosterMember.custom(id: $0.record.id) } ?? .builtin(pet)
+        transition?.selectGait(more,member:member)
         let shot=sample(pet,p,heading,transition?.direction,more)
         let g=NSGraphicsContext.current!.cgContext
         var a=shot, b=shot, u=1.0
@@ -329,6 +370,12 @@ enum PhotoMotion {
             }
         }
         func shade(_ shot:Shot)->(Double,Double) {
+            if more,let index=shot.turnIndex(pet) {
+                // Registration corrects each drawing's framing. The footprint
+                // follows the turn angle and the physical arc of the paws.
+                let width=36.5+(126*0.42-36.5)*Double(abs(index))/7
+                return (width,1-(shot.lift-shot.rise)/32)
+            }
             switch shot.cell {
             case .fly,.soar,.push: return (shot.size*0.36,0)
             case .sit,.blink,.halfway,.wave,.turn,.voice,.lick,.leap,.forward,.quarter:
@@ -345,7 +392,6 @@ enum PhotoMotion {
             g.drawRadialGradient(shadow,startCenter:.zero,startRadius:0,endCenter:.zero,endRadius:1,options:[])
         }
         let wardrobe = previewWardrobe ?? PawWardrobeStore.shared.wardrobe(pet: pet, custom: custom)
-        let member = custom.map { RosterMember.custom(id: $0.record.id) } ?? .builtin(pet)
         let wardrobeIsDog = custom?.record.dog ?? pet.dog
         let trackCrown = transition?.tracksThought == true
         var crown = CGPoint.zero
@@ -353,20 +399,30 @@ enum PhotoMotion {
             if trackCrown { transition?.thoughtCrown = crown }
         }
 
+        // The expanded cells have IDs 50...61. Custom base sheets stop at
+        // 47, even when the extra twelve drawings are present.
+        func mask(_ cell:Cell) -> CGImage {
+            let id=cell.rawValue
+            if id>=Portraits.firstInbetween {
+                return Portraits.inbetween(pet,custom:custom,id:id,plain:true)
+            }
+            if let custom { return custom.frames[cell.asleep ? Cell.sleep.rawValue:id] }
+            return Portraits.plainImage(pet:pet,cellID:id)
+        }
         let cache = transition?.wardrobeFrames
         if let cache {
             if wardrobe.isEmpty {
                 cache.clear()
             } else {
-                func mask(_ cell:Cell) -> CGImage {
-                    custom?.frames[cell.rawValue] ?? Portraits.plainImage(pet:pet,cellID:cell.rawValue)
-                }
-                cache.prepare(member, wardrobe, wardrobeIsDog, mask(.sit), expanded:more)
+                // A custom fifth sheet can be replaced while the original
+                // four sheets and the selected outfit stay in place.
+                let anchor=mask(more && custom != nil ? .step01:.sit)
+                cache.prepare(member, wardrobe, wardrobeIsDog, anchor, expanded:more)
                 if !cache.warmedRest {
                     cache.warmedRest = true
                     for cell in [Cell.sit,.blink,.turn] { cache.request(cell.rawValue,mask(cell)) }
                 }
-                if !cache.warmedGait && p.walk>0.04 {
+                if !cache.warmedGait && (p.walk>0.04 || p.carrier) {
                     cache.warmedGait = true
                     for cell in [Cell.stand,.step0,.step1,.step2,.step3,.run0,.run1,.run2,.run3] {
                         cache.request(cell.rawValue,mask(cell))
@@ -383,16 +439,11 @@ enum PhotoMotion {
 
         func paint(_ s:Shot,_ alpha:Double) {
             let id=s.cell.rawValue, image:CGImage
-            let maskImage: CGImage
-            if let custom {
-                // A saved pet has 48 cells. A roll still fading out on a
-                // cast change must use the new pet's own closed-eye frame.
-                let customIdx = s.cell.asleep ? Cell.sleep.rawValue : id
-                image = custom.frame(customIdx)
-                maskImage = custom.frames[customIdx]
-            } else if more && id >= Portraits.firstLiuInbetween {
-                image=Portraits.liuImage(id)
-                maskImage=Portraits.liuImage(id,plain:true)
+            let maskImage=mask(s.cell)
+            if id>=Portraits.firstInbetween {
+                image=Portraits.inbetween(pet,custom:custom,id:id)
+            } else if let custom {
+                image=custom.frame(s.cell.asleep ? Cell.sleep.rawValue:id)
             } else {
                 switch id/12 {
                 case 0:image=Portraits.frames[pet.modelIndex][id]
@@ -403,7 +454,6 @@ enum PhotoMotion {
                     let sleep=s.cell == .sideSleep ? Portraits.sideSleepingBai:Portraits.sleepingBai
                     image=sleep ?? Portraits.frames[pet.modelIndex][Cell.sleep.rawValue]
                 }
-                maskImage = Portraits.plainImage(pet: pet, cellID: id)
             }
             // The sheets share a paw line. Breathe about it so the feet stay planted.
             let quiet=s.cell.resting || s.cell == .rest || s.cell == .seated || s.cell == .sit ||
@@ -431,8 +481,14 @@ enum PhotoMotion {
                     g.setAlpha(alpha)
                     g.draw(image,in:spriteRect)
                 } else {
-                    // Isolate the whole dressed silhouette before its weighted
-                    // crossfade. Draw the original fur at output resolution.
+                    // A prepared, rim-free sprite can be blended as a single
+                    // image. The live outline still uses a separate clothing layer.
+                    let prepared=cache?.request(id,maskImage)
+                    if let prepared,cache?.composite == true {
+                        g.setAlpha(alpha)
+                        prepared.draw(in:g,over:spriteRect)
+                        return
+                    }
                     let blend=alpha<0.999
                     if blend {
                         g.setAlpha(alpha)
@@ -441,7 +497,7 @@ enum PhotoMotion {
                     }
                     g.setAlpha(1)
                     g.draw(image,in:spriteRect)
-                    if let layer=cache?.request(id,maskImage) {
+                    if let layer=prepared {
                         layer.draw(in:g,over:spriteRect)
                     } else {
                         PawWardrobeRenderer.draw(in:g, spriteRect:spriteRect, maskImage:maskImage,
@@ -493,6 +549,7 @@ private final class WardrobeFrames {
     private static let side=512
     private static let cell=CGRect(x:96, y:64, width:320, height:320)
     private var capacity=18
+    private(set) var composite=false
     private let queue = DispatchQueue(label:"paw.wardrobe.frames", qos:.userInitiated)
     private var member: RosterMember?
     private var wardrobe = PetWardrobe.empty
@@ -510,11 +567,13 @@ private final class WardrobeFrames {
     }
 
     func prepare(_ member:RosterMember, _ wardrobe:PetWardrobe, _ dog:Bool, _ anchor:CGImage, expanded:Bool) {
-        // 66 alternates walk and run during a turn. Retain both cycles
+        // An expanded pet can alternate walk and run in a turn. Keep both cycles
         // (16), the pivot (7), and sit/blink/turn/stand (4) in this actor only.
         capacity=expanded ? 27:18
-        if anchor !== self.anchor || member != self.member || dog != self.dog {
+        let compose=expanded && !Portraits.outlined
+        if anchor !== self.anchor || member != self.member || dog != self.dog || composite != compose {
             clear()
+            self.composite=compose
             self.member=member
             self.dog=dog
             self.anchor=anchor
@@ -533,9 +592,9 @@ private final class WardrobeFrames {
                   bitmapInfo:CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue)
     }
 
-    // Copy only the garment pixels. A CGImage subimage can keep the whole
+    // Copy only the visible pixels. A CGImage subimage can keep the whole
     // padded source alive. Pixel rows run top-down while the sprite is y-up.
-    private static func compact(_ g:CGContext) -> Layer? {
+    private static func compact(_ g:CGContext, composite:Bool) -> Layer? {
         guard let pixels=g.data?.assumingMemoryBound(to:UInt32.self) else {return nil}
         var left=side, top=side, right=0, bottom=0
         for y in 0..<side {
@@ -549,6 +608,14 @@ private final class WardrobeFrames {
         }
         // An extreme custom fit touching the edge keeps the vector renderer.
         guard left<right, left>=2, top>=2, right<=side-2, bottom<=side-2 else {return nil}
+        if composite {
+            // Keep the same sampling rectangle as the original 320 px cell.
+            // A tight crop shifts fine fur when Core Graphics downsamples it.
+            left=min(left,Int(cell.minX)+2)
+            right=max(right,Int(cell.maxX)-2)
+            top=min(top,side-Int(cell.maxY)+2)
+            bottom=max(bottom,side-Int(cell.minY)-2)
+        }
         let x=left-2, y=top-2, width=right-left+4, height=bottom-top+4
         guard let cropped=bitmap(width,height), let dst=cropped.data else {return nil}
         for i in 0..<height {
@@ -571,14 +638,20 @@ private final class WardrobeFrames {
         tiles.append(tile)
         // Dropping the tile on a clothes change or eviction cancels queued
         // work. A running job can only publish to its own original tile.
-        queue.async { [weak tile, wardrobe, dog] in
+        queue.async { [weak tile, wardrobe, dog, composite] in
             guard let tile else { return }
             let layer:Layer? = autoreleasepool {
                 guard let g=Self.bitmap(Self.side,Self.side) else {return nil}
                 g.interpolationQuality = .high
                 PawWardrobeRenderer.draw(in:g, spriteRect:Self.cell, maskImage:mask,
                     member:member, cellID:id, isDog:dog, wardrobe:wardrobe)
-                return Self.compact(g)
+                if composite {
+                    // Composite the original portrait behind the finished garment
+                    // at 1:1. Fabric shading must remain isolated from the fur.
+                    g.setBlendMode(.destinationOver)
+                    g.draw(mask,in:Self.cell)
+                }
+                return Self.compact(g,composite:composite)
             }
             DispatchQueue.main.async { tile.layer=layer }
         }
@@ -606,8 +679,10 @@ final class PhotoTransition {
     private var settling=false
     private var detailed=false
     private var turning=false
-    fileprivate func selectGait(_ more:Bool) {
-        guard detailed != more else {return}
+    private var actor:RosterMember?
+    fileprivate func selectGait(_ more:Bool,member:RosterMember) {
+        guard detailed != more || actor != member else {return}
+        actor=member
         reset()
         discardWardrobe()
         detailed=more
@@ -637,6 +712,7 @@ final class PhotoTransition {
         blinking=false
         thoughtCrown = nil
         displayed=nil;destination=nil;path.removeAll(keepingCapacity:true);last = -1
+        turning=false;settling=false
     }
     func resume(at time:Double) {
         // A paused preview has a valid last view even when its timer was
@@ -659,6 +735,15 @@ final class PhotoTransition {
         path.removeAll(keepingCapacity:true)
         path.append(from)
         turning=false
+        let a=from.cell, b=to.cell
+        // Consecutive footfalls are phase-locked to the input stride. No
+        // direction bridge or system motion query is needed on this path.
+        if a.gait && b.gait && from.yaw==to.yaw {
+            settling=false
+            step=detailed && a.running==b.running ? (a.running ? 0.020:0.043):0.046
+            path.append(to)
+            return
+        }
         let side:Double=to.yaw != 0 ? (to.yaw>0 ? 1:-1) : from.yaw>0 ? 1:-1
         func add(_ cell:Cell,_ dir:Double) {
             let size=Self.sizes[pet.modelIndex][cell.rawValue-Cell.forward.rawValue]
@@ -666,7 +751,6 @@ final class PhotoTransition {
         }
         let angle=abs(to.yaw-from.yaw)
         let bridge=Portraits.flow.count==3 && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        let a=from.cell, b=to.cell
         let contact=b == .slap || b == .pin || b == .reach || b == .soar
         settling=quiet && bridge && from.yaw*to.yaw>=0
         // Rise through the low-tail side view. The braking pose carries
@@ -677,11 +761,12 @@ final class PhotoTransition {
             (b == .stand && (a == .sit || a == .turn))) {
             settling=false
             let inc=to.yaw>from.yaw ? 1:-1
-            if a.gait {path.append(Shot(.brake,122,side))}
+            let brake=PhotoMotion.registration[pet.modelIndex].brake
+            if a.gait {path.append(Shot(.brake,brake,side))}
             for i in stride(from:from.yaw+inc,to:to.yaw,by:inc) {
-                path.append(abs(i)==1 ? Shot(.turn,105,side):Shot(.stand,101,side))
+                path.append(abs(i)==1 ? Shot(.turn,105,side):Shot(.stand,pet.dog ? 100:101,side))
             }
-            if b.gait {path.append(Shot(.brake,122,side))}
+            if b.gait {path.append(Shot(.brake,brake,side))}
             step=(a.gait || b.gait ? (angle>1 ? 0.033:0.046):0.075)*PhotoTempo.current.factor
             step *= Double(angle)/Double(path.count)
             path.append(to)
@@ -735,12 +820,13 @@ final class PhotoTransition {
             else {step=a.onBack || b.onBack ? 0.235:0.182}
         } else if settling && ((a == .sit && b == .turn) || (a == .turn && b == .sit)) {
             step=0.183
-        } else if detailed && bridge, let lo=from.turnIndex, let hi=to.turnIndex, lo != hi {
+        } else if detailed && bridge, from.turnIndex(pet) != nil || to.turnIndex(pet) != nil,
+                  let lo=from.turnEndpoint(pet), let hi=to.turnEndpoint(pet), lo != hi {
             settling=false
             turning=true
             let inc=hi>lo ? 1:-1
             for index in stride(from:lo+inc,to:hi,by:inc) {
-                path.append(Shot.turnView(index))
+                path.append(Shot.turnView(index,pet))
             }
             step=PhotoMotion.turnStep
         } else if bridge && angle>1 && !contact {
@@ -797,14 +883,7 @@ final class PhotoTransition {
             settling=false
             step=contact ? 0.042 : (a.gait || b.gait ? 0.046:0.068)
         }
-        // Footfalls follow stride. Blinks and key presses keep their input timing.
-        let sameGaitDirection=a.gait && b.gait && angle==0
-        if detailed && sameGaitDirection && a.running==b.running {
-            // At 60 Hz this gives one mixed frame at a gallop and two
-            // during the slower, longer walk exposures.
-            step=a.running ? 0.020:0.043
-        }
-        if bridge && !sameGaitDirection && (from.yaw != 0 || to.yaw != 0) {
+        if bridge && (from.yaw != 0 || to.yaw != 0) {
             step *= PhotoTempo.current.factor
         }
         path.append(to)
@@ -870,7 +949,7 @@ final class PhotoTransition {
         if detailed && a.cell.gait && b.cell.gait && a.yaw==b.yaw && a.cell.running==b.cell.running {
             // Sample the ground trajectory at *this* tick for both drawings,
             // avoiding a one-frame freeze at each new footfall.
-            a=a.moving(x:0,up:b.lift-b.cell.liuRise+a.cell.liuRise-a.lift)
+            a=a.moving(x:0,up:b.lift-b.rise+a.rise-a.lift)
             if !b.cell.running {w=u}
         }
         if settling {
@@ -892,17 +971,12 @@ final class PhotoTransition {
         // Keep just one face and one white outline throughout a large movement.
         // In a pivot the nose travels about 14 points per view. Share a small
         // part of that travel across the neighbouring exposures.
-        if turning,let lo=a.turnIndex,let hi=b.turnIndex {
+        if turning,let lo=a.turnEndpoint(pet),let hi=b.turnEndpoint(pet) {
             let dx=Double(hi-lo)*3.0
             let key=u<0.5 ? a.moving(x:dx*w) : b.moving(x:dx*(w-1))
-            var placed=key
-            switch key.cell {
-            case .forward: placed=key.moving(x:-2.8)
-            case .threeQuarter: placed=key.moving(x:1.5*key.facing)
-            case .pivot: placed=key.moving(x:0,up:1.8)
-            case .brake: placed=key.moving(x:-1.5*key.facing)
-            default:break
-            }
+            guard let rank=key.turnIndex(pet),abs(rank)<7 else {return (key,key,1)}
+            let fit=PhotoMotion.registration[pet.modelIndex].turn[abs(rank)]
+            let placed=key.moving(x:fit.lead*key.facing,up:fit.rise)
             return (placed,placed,1)
         }
         if a.yaw != b.yaw {

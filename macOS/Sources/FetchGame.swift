@@ -10,18 +10,19 @@ private func sampleGame(_ game:OpaquePointer,_ dt:Double,_ x:Double,_ y:Double,
 
 // The fetch engine steers continuously. Use one angle for both windows,
 // including position ticks between two painted poses.
-private struct LiuCarryTurn {
+private struct CarryTurn {
     private var angle:Double?
     private var target=0.0
-    mutating func sample(_ pose:Pose,dt:Double)->Pose {
-        guard pose.carrier && Portraits.liu60 && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+    mutating func sample(_ pose:Pose,seat:Pet,dt:Double)->Pose {
+        guard pose.carrier, Portraits.isExpanded(seat,custom:PhotoPet.custom(for:seat)),
+              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             angle=nil
             return pose
         }
         let side=sin(pose.heading)
         if angle==nil || abs(side)>0.08 {target=side>0 ? 7:-7}
         let prior=angle ?? target
-        let distance=max(0,dt)/(PhotoMotion.turnStep*PhotoTempo.current.factor)
+        let distance=min(0.09,max(0,dt))/(PhotoMotion.turnStep*PhotoTempo.current.factor)
         let next=prior+max(-distance,min(distance,target-prior))
         angle=next
         var result=pose
@@ -35,7 +36,7 @@ final class FetchGame {
     private let state:OpaquePointer
     private let pets:[Pet]
     private var frame: [Double]
-    private var carryTurn=LiuCarryTurn()
+    private var carryTurns:[CarryTurn]
     private let ballOffset: Int
     private func participant(_ value: Double) -> Pet? {
         let index = Int(value)
@@ -49,6 +50,7 @@ final class FetchGame {
         precondition(!pets.isEmpty && pets.count == positions.count)
         self.visible=visible
         self.pets=pets
+        carryTurns=Array(repeating:CarryTurn(),count:pets.count)
         ballOffset=23*pets.count
         frame=Array(repeating:0,count:ballOffset+11)
         let xy=positions.flatMap {[Double($0.x-visible.minX),Double($0.y-visible.minY)]}
@@ -67,7 +69,7 @@ final class FetchGame {
                           belly:frame[i+16],cuddle:frame[i+17],bat:frame[i+18],duck:frame[i+19],
                           watch:frame[i+20],typing:frame[i+12],pawL:frame[i+13],
                           pawR:frame[i+14],raised:frame[i+15],carrier:carrier==pet)
-            let displayed=pet == .liu ? carryTurn.sample(pose,dt:dt):pose
+            let displayed=carryTurns[index].sample(pose,seat:pet,dt:dt)
             return StagePet(pet:pet,x:visible.minX+frame[row],up:visible.minY+frame[row+1],pose:displayed)
         }
         // ToyFrame is anchored at the shadow. The engine returns the projected ball center.
@@ -76,7 +78,9 @@ final class FetchGame {
         if let holder=marks.first(where:{$0.pose.carrier}) {
             let mouth=PhotoMotion.mouth(holder.pet,holder.pose)
             let bite=min(1,max(0,(1-frame[ballOffset+2])/0.24))
-            if !holder.pet.dog {scale *= 1-0.15*bite}
+            // The seat controls panel scale. The current actor controls the jaw.
+            let dog=PhotoPet.custom(for:holder.pet)?.record.dog ?? holder.pet.dog
+            if !dog {scale *= 1-0.15*bite}
             let blend=bite*zoom*holder.pet.ratio
             let margin=17*zoom*scale
             center.x=min(visible.maxX-margin,max(visible.minX+margin,center.x+mouth.x*blend))
