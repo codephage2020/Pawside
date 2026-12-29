@@ -1,0 +1,502 @@
+import AppKit
+import SwiftUI
+
+enum PawTab: String, CaseIterable, Identifiable {
+    case home, pets, wardrobe, stickers, focus, settings
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .home: return "草坪"
+        case .pets: return "毛孩子"
+        case .wardrobe: return "换装"
+        case .stickers: return "表情包"
+        case .focus: return "专注"
+        case .settings: return "设置"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .home: return "house"
+        case .pets: return "pawprint"
+        case .wardrobe: return "tshirt"
+        case .stickers: return "face.smiling"
+        case .focus: return "timer"
+        case .settings: return "gearshape"
+        }
+    }
+}
+
+enum ActiveToy: Hashable {
+    static let choices: [ActiveToy] = [.bubbles, .feather, .fetch]
+    var icon: String {
+        switch self {
+        case .none: return "stop.fill"
+        case .bubbles: return "bubbles.and.sparkles"
+        case .feather: return "wind"
+        case .fetch: return "tennisball"
+        }
+    }
+    case none, bubbles, feather, fetch
+
+    var title: String {
+        switch self {
+        case .none: return "未开启"
+        case .bubbles: return "扑泡泡"
+        case .feather: return "挥羽毛"
+        case .fetch: return "抛接球"
+        }
+    }
+}
+
+enum PawPlacement: Int, CaseIterable, Identifiable {
+    case follow, left, right
+    var id: Int { rawValue }
+    var title: String { ["跟随鼠标", "左下角", "右下角"][rawValue] }
+    var icon: String {
+        ["cursorarrow.motionlines", "rectangle.inset.bottomleft.filled", "rectangle.inset.bottomright.filled"][rawValue]
+    }
+}
+
+enum StageSkyMode: Int, CaseIterable, Identifiable {
+    case auto, day, night
+    var id: Int { rawValue }
+    var title: String {
+        switch self {
+        case .auto: return "随日夜"
+        case .day: return "阳光"
+        case .night: return "星夜"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .auto: return "circle.lefthalf.filled"
+        case .day: return "sun.max.fill"
+        case .night: return "moon.stars.fill"
+        }
+    }
+}
+
+enum SettingsTab: Int, CaseIterable, Identifiable {
+    case desktop
+    var id: Int { rawValue }
+    var title: String {
+        switch self {
+        case .desktop: return "桌面偏好"
+        }
+    }
+}
+
+@MainActor
+final class AppState: ObservableObject {
+    // MARK: - Navigation
+    @Published var selectedTab: PawTab = .home
+    @Published var settingsTab: SettingsTab = .desktop
+    weak var houseWindow: StudioWindow?
+    @Published var inspectedMember: RosterMember? = nil
+
+    // MARK: - Roster & Pets
+    @Published var roster: ActiveRoster = .trio
+    @Published var assignedSlots: [RosterSlot] = []
+    @Published var showSquadPopover = false
+    @Published private var preferredMember: RosterMember?
+    @Published var customRecords: [PetRecord] = []
+    @Published var loadingIDs: Set<String> = []
+    @Published var stageRevision: Int = 0
+    @Published var wardrobeMember: RosterMember = .builtin(.bai)
+    @Published var stickerMember: RosterMember?
+    @Published var stickerFormat: PawStickerFormat = .gif
+    private var stickerDrafts: [RosterMember: PawStickerDraft] = [:]
+    @Published var wardrobeRevision: Int = 0
+    private var undoLooks: [RosterMember: [PetWardrobe]] = [:]
+    @Published var stylePoints: Int = PawWardrobeStore.shared.stylePoints
+    @Published var autoFocusGlasses: Bool = PawWardrobeStore.shared.autoFocusGlasses
+
+    // MARK: - Desktop Preferences & Play
+    @Published var desktopHidden: Bool = false
+    @Published var pawCursorEnabled: Bool = false
+    @Published var corner: Int = 0 // 0: follow, 1: bottom-left, 2: bottom-right
+    @Published var size: Int = 0   // 0: medium, 1: mini, 2: large
+    @Published var tempo: PhotoTempo = .calm
+    @Published var outlined: Bool = false
+    @Published var allowPhotoSpin: Bool = true
+    @Published var keyboardEnabled: Bool = false
+    @Published var quiet: Bool = true
+    @Published var optionTouchEnabled: Bool = true
+    @Published var shiftAnimateOnSwitch: Bool = true
+    @Published var shiftSoundEnabled: Bool = true
+    @Published var shiftStyle: ShiftStyle = .random
+    @Published var shiftAutoMinutes: Int = 0
+    @Published var shiftNextText: String = ""
+    @Published var isShifting: Bool = false
+    @Published var activeToy: ActiveToy = .none
+    @Published var stageSky: StageSkyMode = .auto
+    @Published var lastStageActivity: PhotoActivity? = nil
+    @Published var stageActivityNonce: Int = 0
+    @Published var stageTriggerAction: Int? = nil // maps to base action index in MeadowStageHost
+
+    // MARK: - Focus & Journal
+    @Published var focusMinutes = 25
+    @Published var activeFocus: PawFocus? = nil
+    @Published var focusClockText: String = ""
+    @Published var focusRemaining: TimeInterval = 0
+    @Published var todayStats: PawDay = PawDay(id: Calendar.current.startOfDay(for: Date()))
+    @Published var weekStats: [PawDay] = []
+
+    // MARK: - Toast
+    @Published var toastText: String? = nil
+    @Published var toastError: Bool = false
+    private var toastTask: Task<Void, Never>?
+
+    // MARK: - Services
+    var voices: VoiceLibrary?
+
+    // MARK: - Callbacks wired by Family
+    var onSelectRoster: ((ActiveRoster) -> Void)?
+    var onToggleHidden: (() -> Void)?
+    var onSetPawCursor: ((Bool) -> Void)?
+    var onSetCorner: ((Int) -> Void)?
+    var onSetSize: ((Int) -> Void)?
+    var onSetTempo: ((PhotoTempo) -> Void)?
+    var onToggleOutline: (() -> Void)?
+    var onToggleSpin: (() -> Void)?
+    var onToggleKeyboard: (() -> Void)?
+    var onToggleQuiet: (() -> Void)?
+    var onToggleOptionTouch: (() -> Void)?
+    var onWardrobeChanged: (() -> Void)?
+    var onShiftNext: (() -> Void)?
+    var onShiftToMember: ((RosterMember) -> Void)?
+    var onSetShiftStyle: ((ShiftStyle) -> Void)?
+    var onSetShiftAutoMinutes: ((Int) -> Void)?
+    var onToggleShiftAnimate: (() -> Void)?
+    var onToggleShiftSound: (() -> Void)?
+    var onToggleToy: ((ActiveToy) -> Void)?
+    var onPlayActivity: ((PhotoActivity) -> Void)?
+    var onStartGroupScene: ((Int) -> Void)?
+    var onGreet: (() -> Void)?
+    var onStartFocus: ((Int) -> Void)?
+    var onToggleFocus: (() -> Void)?
+    var onEndFocus: (() -> Void)?
+    var onVoiceAudition: ((VoicePet) -> Double)?
+    var onStopVoice: (() -> Void)?
+    var onRecordsMutated: ((Set<String>) -> Void)?
+    var onOpenMainWindow: ((PawTab?) -> Void)?
+    var onDismissPopover: (() -> Void)?
+    var onQuit: (() -> Void)?
+
+    private var focusDisplayTimer: Timer?
+
+    // MARK: - Helpers
+    var isFocusing: Bool {
+        guard let f = activeFocus else { return false }
+        return !f.paused
+    }
+
+    var rosterTitle: String {
+        roster.title(records: customRecords)
+    }
+
+    var hasSquad: Bool { roster.members.count > 1 }
+    var compactRosterTitle: String {
+        hasSquad ? "桌面小队 · \(roster.members.count) 只" : rosterTitle
+    }
+
+    // Display order reflects the animation slots. Keep the chosen companion
+    // in focus across the house even when a built-in uses the first slot.
+    var primarySlot: RosterSlot? {
+        assignedSlots.first { $0.member == preferredMember } ??
+        assignedSlots.first { $0.record?.isBundled == false } ?? assignedSlots.first
+    }
+
+    var focusProgress: Double {
+        guard let f = activeFocus, f.minutes > 0 else { return 0 }
+        let total = Double(f.minutes * 60)
+        return max(0, min(1, 1.0 - focusRemaining / total))
+    }
+
+    func record(for id: String) -> PetRecord? {
+        customRecords.first { $0.id == id }
+    }
+
+    func isInRoster(_ member: RosterMember) -> Bool {
+        roster.members.contains(member)
+    }
+
+    func voicePet(for member: RosterMember) -> VoicePet {
+        switch member {
+        case .builtin(let pet):
+            return VoicePet.trio[pet.modelIndex]
+        case .custom(let id):
+            if let rec = record(for: id) {
+                return .personal(id: rec.id, name: rec.name, dog: rec.dog)
+            }
+            return .personal(id: id, name: "伙伴", dog: false)
+        }
+    }
+
+    func voicePet(for slot: RosterSlot) -> VoicePet {
+        voicePet(for: slot.member)
+    }
+
+    func showToast(_ text: String, error: Bool = false, duration: Double = 3.2) {
+        toastTask?.cancel()
+        toastText = text
+        toastError = error
+        toastTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(duration * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            self?.toastText = nil
+        }
+    }
+
+    // MARK: - Roster Actions
+    func selectSingle(_ member: RosterMember) {
+        preferredMember = member
+        let next = ActiveRoster(members: [member])
+        onSelectRoster?(next)
+    }
+
+    func shiftToNext() {
+        onShiftNext?()
+    }
+
+    func shiftTo(_ member: RosterMember) {
+        preferredMember = member
+        onShiftToMember?(member)
+    }
+
+    func selectTrio() {
+        preferredMember = nil
+        onSelectRoster?(.trio)
+    }
+
+    func replaceSquadMember(_ outgoing: RosterMember, with incoming: RosterMember) {
+        var next = roster
+        guard !next.members.contains(incoming), let index = next.members.firstIndex(of: outgoing) else { return }
+        next.members[index] = incoming
+        if preferredMember == outgoing { preferredMember = incoming }
+        onSelectRoster?(next)
+    }
+
+    func toggleSquadMember(_ member: RosterMember) {
+        var current = roster.members
+        if let idx = current.firstIndex(of: member) {
+            guard current.count > 1 else {
+                showToast("桌面上至少需要保留 1 只毛孩子")
+                return
+            }
+            current.remove(at: idx)
+            if preferredMember == member { preferredMember = nil }
+        } else {
+            if desktopHidden { onToggleHidden?() }
+            current.append(member)
+            if let id = member.customID, record(for: id)?.isBundled == false {
+                preferredMember = member
+            }
+        }
+        onSelectRoster?(ActiveRoster(members: current))
+    }
+
+    // MARK: - Interaction Actions
+    func triggerActivity(_ activity: PhotoActivity, onDesktop: Bool = true) {
+        lastStageActivity = activity
+        stageActivityNonce &+= 1
+        if onDesktop {
+            onPlayActivity?(activity)
+        }
+    }
+
+    func playOrStop(_ toy: ActiveToy) {
+        if activeToy == toy {
+            toggleToy(.none)
+        } else {
+            if desktopHidden { onToggleHidden?() }
+            toggleToy(toy)
+        }
+    }
+
+    func toggleToy(_ toy: ActiveToy) {
+        onToggleToy?(toy)
+    }
+
+    func openPetDetail(_ member: RosterMember) {
+        inspectedMember = member
+        selectedTab = .pets
+        onOpenMainWindow?(.pets)
+    }
+
+    func wardrobe(for member: RosterMember) -> PetWardrobe {
+        let _ = wardrobeRevision
+        return PawWardrobeStore.shared.wardrobe(for: member)
+    }
+
+    func canUndoLook(for member: RosterMember) -> Bool {
+        undoLooks[member]?.isEmpty == false
+    }
+
+    func undoLook(for member: RosterMember) {
+        guard let last = undoLooks[member]?.popLast() else { return }
+        PawWardrobeStore.shared.set(last, for: member)
+        wardrobeChanged()
+    }
+
+    private func changeLook(_ next: PetWardrobe, for member: RosterMember) {
+        let previous = wardrobe(for: member)
+        guard previous != next else { return }
+        var history = undoLooks[member] ?? []
+        if history.count >= 20 { history.removeFirst() }
+        history.append(previous)
+        undoLooks[member] = history
+        PawWardrobeStore.shared.set(next, for: member)
+    }
+
+    func updateWardrobe(_ wardrobe: PetWardrobe, for member: RosterMember) {
+        changeLook(wardrobe, for: member)
+        wardrobeChanged()
+    }
+
+    private func wardrobeChanged() {
+        wardrobeRevision &+= 1
+        stageRevision &+= 1
+        onWardrobeChanged?()
+    }
+
+    func applySquadTheme(_ theme: SquadWardrobeTheme) {
+        let members = assignedSlots.isEmpty ? [wardrobeMember] : assignedSlots.map(\.member)
+        for (idx, member) in members.enumerated() {
+            let look = theme.looks[idx % theme.looks.count]
+            changeLook(wardrobe(for: member).wearing(look), for: member)
+        }
+        wardrobeChanged()
+        showToast("\(members.count) 只伙伴已换上「\(theme.title)」")
+    }
+
+    func setAutoFocusGlasses(_ enabled: Bool) {
+        autoFocusGlasses = enabled
+        PawWardrobeStore.shared.autoFocusGlasses = enabled
+        wardrobeRevision &+= 1
+        stageRevision &+= 1
+        onWardrobeChanged?()
+    }
+
+    func earnStylePoints(_ delta: Int) {
+        stylePoints = PawWardrobeStore.shared.addStylePoints(delta)
+    }
+
+    var companionMembers: [RosterMember] {
+        let custom = customRecords.map { RosterMember.custom(id: $0.id) }
+        let all = custom + Pet.allCases.map { RosterMember.builtin($0) }
+        let current = assignedSlots.map(\.member).filter { all.contains($0) }
+        return current + all.filter { !current.contains($0) }
+    }
+
+    var selectedStickerMember: RosterMember {
+        if let stickerMember, companionMembers.contains(stickerMember) { return stickerMember }
+        return primarySlot?.member ?? .builtin(.bai)
+    }
+
+    func stickerDraft(for member: RosterMember) -> PawStickerDraft {
+        if let saved = stickerDrafts[member] { return saved }
+        let draft = PawStickerDraft(member: member)
+        stickerDrafts[member] = draft
+        return draft
+    }
+
+    func openStickers(for member: RosterMember? = nil) {
+        if let member {
+            stickerMember = member
+        } else if selectedTab == .wardrobe {
+            stickerMember = wardrobeMember
+        } else if selectedTab != .stickers && !hasStickerEdit(for: selectedStickerMember) {
+            stickerMember = primarySlot?.member
+        }
+        selectedTab = .stickers
+    }
+
+    func hasStickerEdit(for member: RosterMember) -> Bool {
+        stickerDrafts[member]?.edit != nil
+    }
+
+    func cancelStickerEditing() -> Bool {
+        guard selectedTab == .stickers,
+              let draft = stickerDrafts[selectedStickerMember],
+              draft.edit != nil else { return false }
+        draft.cancelCurrentAction()
+        return true
+    }
+
+    func selectTab(_ tab: PawTab) {
+        guard selectedTab != tab else { return }
+        if tab == .stickers {
+            openStickers()
+            return
+        }
+        if tab == .wardrobe {
+            if selectedTab == .stickers { wardrobeMember = selectedStickerMember }
+            else if let lead = primarySlot { wardrobeMember = lead.member }
+        }
+        selectedTab = tab
+    }
+
+    func openWardrobe(for member: RosterMember? = nil) {
+        if let member {
+            wardrobeMember = member
+        } else if let lead = primarySlot {
+            wardrobeMember = lead.member
+        }
+        selectedTab = .wardrobe
+        onOpenMainWindow?(.wardrobe)
+    }
+
+    func endMeadowDemo() {}
+
+    // MARK: - Data Refresh
+    func refreshRecords() {
+        let all = PetRecord.list()
+        customRecords = all.filter { !$0.isBundled } + all.filter(\.isBundled)
+        assignedSlots = roster.assign(records: customRecords)
+        stickerDrafts = stickerDrafts.filter { member, _ in
+            member.customID.map { record(for: $0) != nil } ?? true
+        }
+    }
+
+    // MARK: - Focus Sync
+    func syncFocus(from deskTime: DeskTime) {
+        activeFocus = deskTime.activeFocus
+        if let minutes = activeFocus?.minutes, minutes != focusMinutes,
+           (5...60).contains(minutes), minutes.isMultiple(of: 5) {
+            focusMinutes = minutes
+        }
+        todayStats = deskTime.today
+        weekStats = deskTime.week
+        updateFocusClock()
+        if let f = activeFocus, !f.paused {
+            if focusDisplayTimer == nil {
+                let t = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.updateFocusClock() }
+                }
+                RunLoop.main.add(t, forMode: .common)
+                focusDisplayTimer = t
+            }
+        } else {
+            focusDisplayTimer?.invalidate()
+            focusDisplayTimer = nil
+        }
+    }
+
+    private func updateFocusClock() {
+        guard let f = activeFocus else {
+            focusClockText = ""
+            focusRemaining = 0
+            return
+        }
+        let now = Date()
+        focusRemaining = f.remaining(now)
+        focusClockText = f.clock(now)
+    }
+
+    var allUsedNames: [String] {
+        return ["三只一起", "小白", "66", "饭团"]
+    }
+}

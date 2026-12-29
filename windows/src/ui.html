@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>爪爪</title>
+  <link rel="stylesheet" href="/house.css">
+  <link rel="stylesheet" href="/wardrobe.css">
+  <link rel="stylesheet" href="/stickers.css">
+  <script defer src="/icons.js"></script>
+  <script defer src="/stage.js"></script>
+  <script defer src="/wardrobe.js"></script>
+  <script defer src="/gif.js"></script>
+  <script defer src="/stickers.js"></script>
+  <script defer src="/house.js"></script>
+</head>
+<body data-page="home">
+  <div class="landscape" aria-hidden="true"></div>
+  <header id="topbar">
+    <div id="team">
+      <button class="glass" id="team-btn" aria-expanded="false" aria-controls="team-menu" data-do="team"></button>
+      <div id="team-menu" class="panel" aria-label="桌面成员" hidden></div>
+    </div>
+    <nav class="glass" id="nav" aria-label="爪爪"></nav>
+    <div class="glass" id="quick"></div>
+  </header>
+  <main>
+    <section class="page" id="page-home" aria-label="草地" data-shown>
+      <canvas id="meadow-canvas" aria-label="点一下草地，和宠物一起追萤火虫"></canvas>
+      <div id="running-toy" class="glass" hidden></div>
+      <div class="dock" id="dock"></div>
+    </section>
+    <section class="page" id="page-pets" aria-label="伙伴">
+      <div class="bar"><h1>我的毛孩子</h1><div class="spacer"></div><div class="glass" id="pet-tools"></div></div>
+      <div id="pets"></div>
+    </section>
+    <section class="page" id="page-wardrobe" aria-label="衣橱">
+      <div class="bar look-bar">
+        <div class="picker glass" role="group" aria-label="试穿伙伴"></div>
+        <div class="spacer"></div><div id="wardrobe-score" class="glass"></div>
+        <button data-do="cross" class="icon-btn glass" data-ico="smile" aria-label="做表情"></button>
+      </div>
+      <div id="wardrobe-studio"></div>
+    </section>
+    <section class="page" id="page-stickers" aria-label="表情">
+      <div class="bar look-bar">
+        <div class="picker glass" role="group" aria-label="表情主角"></div>
+        <div class="spacer"></div>
+        <button data-do="cross" class="icon-btn glass" data-ico="shirt" aria-label="换装"></button>
+        <div id="sticker-format"></div>
+      </div>
+      <div id="stickers-studio"></div>
+    </section>
+    <section class="page" id="page-focus" aria-label="专注">
+      <div id="focus-scene" class="scenic">
+        <button id="focus-pet" data-do="focus-pet" class="glass" aria-label="切换陪伴伙伴"></button>
+        <div class="wheel">
+          <button data-do="less" class="icon-btn glass" data-ico="minus" aria-label="减少 5 分钟"></button>
+          <button id="dial" class="glass" data-do="dial">
+            <svg viewBox="0 0 240 240" class="ring" aria-hidden="true">
+              <circle cx="120" cy="120" r="110"></circle>
+              <circle cx="120" cy="120" r="110" id="progress" pathLength="100" stroke-dasharray="0 100"></circle>
+              <g id="ticks"></g>
+            </svg>
+            <b id="clock">25:00</b><span id="dial-text"></span>
+          </button>
+          <button data-do="more" class="icon-btn glass" data-ico="plus" aria-label="增加 5 分钟"></button>
+        </div>
+        <div id="presets" class="glass"></div>
+        <button id="end" class="glass" data-do="stop" hidden>结束本轮</button>
+      </div>
+      <aside id="stats">
+        <section class="panel" id="today">
+          <div class="line"><h2>今天</h2><div class="spacer"></div><button id="catch" class="glass" data-toy="bubbles"></button></div>
+          <div id="counters"></div>
+        </section>
+        <section class="panel" id="week">
+          <div class="line"><div><h2>近 7 天</h2><small id="period"></small></div><div class="spacer"></div>
+            <div class="well segments">
+              <button data-metric="minutes" aria-pressed="true">专注分钟</button>
+              <button data-metric="playCount" aria-pressed="false">日常互动</button>
+            </div>
+          </div>
+          <div class="line"><span id="total"></span><div class="spacer"></div><small id="week-hint"></small></div>
+          <div id="chart"></div>
+        </section>
+      </aside>
+    </section>
+    <section class="page" id="page-settings" aria-label="设置">
+      <div class="bar">
+        <div class="glass" id="preferences">
+          <button data-pref="desk" aria-pressed="true">桌面</button>
+          <button data-pref="interact" aria-pressed="false">互动</button>
+        </div>
+        <div class="spacer"></div>
+        <span id="profile-label"></span>
+        <button class="icon-btn glass" data-do="quit" data-ico="power" aria-label="退出爪爪"></button>
+      </div>
+      <div class="settings-body" id="prefs-desk">
+        <div class="panel" id="choices"></div>
+        <div class="panel" id="switches"></div>
+      </div>
+      <div class="settings-body" id="prefs-interact" hidden>
+        <div class="panel" id="interaction-options"></div>
+        <div class="panel" id="guide"></div>
+      </div>
+    </section>
+  </main>
+  <dialog id="details" class="panel">
+    <div class="line"><div id="detail-pet"></div><div class="spacer"></div>
+      <div class="well segments" id="detail-tabs"></div>
+      <button class="icon-btn glass" data-ico="x" aria-label="关闭伙伴详情" data-do="close"></button>
+    </div>
+    <div id="detail-body"></div>
+  </dialog>
+  <dialog id="confirm" class="panel">
+    <h2></h2><p></p><div class="line">
+      <button data-do="dismiss" class="glass">取消</button>
+      <button data-do="accept" class="confirm-action"></button>
+    </div>
+  </dialog>
+  <div id="tip" role="tooltip" hidden></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

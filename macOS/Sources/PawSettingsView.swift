@@ -1,0 +1,263 @@
+import AppKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+private struct OptionChoice: Identifiable, Hashable {
+    let id: Int
+    let title: String
+}
+
+struct PawSettingsView: View {
+    @ObservedObject var state: AppState
+
+    private let sizeOptions = [
+        OptionChoice(id: 1, title: "迷你"),
+        OptionChoice(id: 0, title: "适中"),
+        OptionChoice(id: 2, title: "放大")
+    ]
+    private let tempoOptions = PhotoTempo.allCases.sorted { $0.factor > $1.factor }
+        .map { OptionChoice(id: $0.rawValue, title: $0.title) }
+    private let shiftAutoOptions = [
+        OptionChoice(id: 0, title: "关闭"),
+        OptionChoice(id: 15, title: "15分钟"),
+        OptionChoice(id: 30, title: "30分钟"),
+        OptionChoice(id: 60, title: "1小时"),
+        OptionChoice(id: 120, title: "2小时")
+    ]
+
+    var body: some View {
+        content
+    }
+
+    private var content: some View {
+        GeometryReader { proxy in
+            settings(height: proxy.size.height)
+        }
+    }
+
+    private func settings(height: CGFloat) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                settingsHeader
+                desktopPreferences(height: height)
+            }
+            .frame(maxWidth: state.settingsTab == .desktop ? 1080 : .infinity)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 26)
+            .padding(.top, 78)
+            .padding(.bottom, state.settingsTab == .desktop ? 20 : 28)
+            .id("settings-top")
+        }
+        .background(Color.clear)
+    }
+
+    private var settingsHeader: some View {
+        HStack(spacing: 12) {
+            Text("桌面偏好")
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(PawTheme.ink)
+            Spacer(minLength: 0)
+            if state.settingsTab == .desktop {
+                Label(settingsHint, systemImage: "keyboard")
+            } else {
+                Text(settingsHint)
+            }
+        }
+        .frame(height: 42)
+        .font(.system(size: 12.5, weight: .medium))
+        .foregroundStyle(PawTheme.muted)
+    }
+
+    private var settingsHint: String {
+        switch state.settingsTab {
+        case .desktop: return "⌥P 玩耍  ·  Esc 收起玩具"
+        }
+    }
+
+    // MARK: - Desktop
+
+    private var typingSubtitle: String {
+        return "按键计数与定位仅在本机，输入留在原应用"
+    }
+
+    private func desktopPreferences(height: CGFloat) -> some View {
+        // Reserve the two toolbars, glass margins and bottom inset.
+        let columnHeight = max(356, min(480, height - 190))
+        return HStack(alignment: .top, spacing: 16) {
+            PawCard(padding: 16, radius: 26) {
+                desktopChoices
+                    .frame(maxWidth: .infinity, minHeight: columnHeight)
+            }
+            PawCard(padding: 16, radius: 26) {
+                interactionSwitches
+                    .frame(maxWidth: .infinity, minHeight: columnHeight)
+            }
+        }
+    }
+
+    private var desktopChoices: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("停靠位置")
+                NeuSegmentedPicker(
+                    items: PawPlacement.allCases,
+                    selection: Binding(
+                        get: { PawPlacement(rawValue: state.corner) ?? .follow },
+                        set: { state.onSetCorner?($0.rawValue) }
+                    ),
+                    title: { $0.title }, icon: { $0.icon }, compact: true, labels: .selected
+                )
+            }
+            Spacer(minLength: 8)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("宠物大小")
+                NeuSegmentedPicker(
+                    items: sizeOptions,
+                    selection: Binding(
+                        get: { sizeOptions.first { $0.id == state.size } ?? sizeOptions[1] },
+                        set: { state.onSetSize?($0.id) }
+                    ),
+                    title: { $0.title }, compact: true
+                )
+            }
+            Spacer(minLength: 8)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("动作速度")
+                NeuSegmentedPicker(
+                    items: tempoOptions,
+                    selection: Binding(
+                        get: { OptionChoice(id: state.tempo.rawValue, title: state.tempo.title) },
+                        set: { if let tempo = PhotoTempo(rawValue: $0.id) { state.onSetTempo?(tempo) } }
+                    ),
+                    title: { $0.title }, compact: true
+                )
+            }
+            Spacer(minLength: 8)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 8) {
+                    Text("换班动作")
+                    Spacer(minLength: 0)
+                    PawTool(
+                        icon: state.hasSquad ? "person.2" : "arrow.left.arrow.right",
+                        label: state.hasSquad ? "编辑小队" : state.isShifting ? "换班中" : "立即换班",
+                        size: 30, selected: state.isShifting
+                    ) { state.shiftToNext() }
+                    .pawGlass(in: Circle())
+                }
+                NeuSegmentedPicker(
+                    items: ShiftStyle.allCases,
+                    selection: Binding(get: { state.shiftStyle }, set: { state.onSetShiftStyle?($0) }),
+                    title: { $0.shortTitle }, icon: { $0.icon }, compact: true, labels: .selected
+                )
+                .help(state.shiftStyle.subtitle)
+            }
+            Spacer(minLength: 8)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    Text("自动换班")
+                    Spacer(minLength: 0)
+                    if state.hasSquad {
+                        Text("小队同屏时暂停")
+                            .font(.system(size: 12))
+                            .foregroundStyle(PawTheme.muted)
+                    } else if state.shiftAutoMinutes > 0 && !state.shiftNextText.isEmpty {
+                        Label(state.shiftNextText, systemImage: "clock")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(PawTheme.mint)
+                    }
+                }
+                NeuSegmentedPicker(
+                    items: shiftAutoOptions,
+                    selection: Binding(
+                        get: { shiftAutoOptions.first { $0.id == state.shiftAutoMinutes } ?? shiftAutoOptions[0] },
+                        set: { state.onSetShiftAutoMinutes?($0.id) }
+                    ),
+                    title: { $0.title }, compact: true
+                )
+            }
+        }
+        .font(.system(size: 13.5, weight: .semibold))
+        .foregroundStyle(PawTheme.ink)
+    }
+
+    private var interactionSwitches: some View {
+        let lead = state.assignedSlots.first
+        return VStack(spacing: 0) {
+            toggleRow(
+                "爪爪指针", icon: "pawprint",
+                subtitle: state.desktopHidden && state.pawCursorEnabled ? "显示桌宠时恢复指针" : "用左上方的爪尖点击",
+                preview: PawCursorStyle(lead).cursor?.image,
+                isOn: Binding(get: { state.pawCursorEnabled }, set: { state.onSetPawCursor?($0) })
+            )
+            toggleRow(
+                "白色描边", icon: "square.on.circle",
+                isOn: Binding(get: { state.outlined }, set: { _ in state.onToggleOutline?() })
+            )
+            Divider()
+            toggleRow(
+                "打字时拍键盘", icon: "keyboard", subtitle: typingSubtitle,
+                hint: "按键次数与点击位置只在本机内存中使用。授权辅助功能后，还会读取输入区域和光标位置。输入内容留在原应用。",
+                isOn: Binding(get: { state.keyboardEnabled }, set: { _ in state.onToggleKeyboard?() })
+            )
+            toggleRow(
+                "按住 ⌥ 与桌宠互动", icon: "hand.tap",
+                subtitle: "左键摸摸头，右键换班或选玩具",
+                isOn: Binding(get: { state.optionTouchEnabled }, set: { _ in state.onToggleOptionTouch?() })
+            )
+            toggleRow(
+                "滚动时翻跟头", icon: "arrow.triangle.2.circlepath",
+                isOn: Binding(get: { state.allowPhotoSpin }, set: { _ in state.onToggleSpin?() })
+            )
+            toggleRow(
+                "调节音量时叫一声", icon: "speaker.wave.2",
+                isOn: Binding(get: { !state.quiet }, set: { _ in state.onToggleQuiet?() })
+            )
+            Divider()
+            toggleRow(
+                "切换单只宠物时播放换班动画", icon: "arrow.left.arrow.right",
+                isOn: Binding(get: { state.shiftAnimateOnSwitch }, set: { _ in state.onToggleShiftAnimate?() })
+            )
+            toggleRow(
+                "换班时播放叫声", icon: "waveform",
+                subtitle: "专注期间自动静音",
+                isOn: Binding(get: { state.shiftSoundEnabled }, set: { _ in state.onToggleShiftSound?() })
+            )
+        }
+    }
+
+    private func toggleRow(
+        _ title: String, icon: String, subtitle: String? = nil, hint: String? = nil,
+        preview: NSImage? = nil, isOn: Binding<Bool>
+    ) -> some View {
+        Toggle(isOn: isOn) {
+            HStack(spacing: 10) {
+                Group {
+                    if let preview {
+                        Image(nsImage: preview).resizable().scaledToFit()
+                    } else {
+                        Image(systemName: icon)
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(isOn.wrappedValue ? PawTheme.mint : PawTheme.muted)
+                    }
+                }
+                .frame(width: 26, height: 26)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.system(size: 13.5, weight: .medium))
+                        .foregroundStyle(PawTheme.ink)
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(PawTheme.muted)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 40, maxHeight: .infinity, alignment: .leading)
+        }
+        .toggleStyle(PawSwitchStyle(showsLabel: true))
+        .accessibilityLabel(title)
+        .accessibilityHint(hint ?? subtitle ?? "")
+        .help(hint ?? subtitle ?? title)
+    }
+
+}

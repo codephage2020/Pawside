@@ -1,0 +1,47 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+export ZIG_LOCAL_CACHE_DIR="${ZIG_LOCAL_CACHE_DIR:-$PWD/.desktop-build/zig-cache}"
+ZIG="${ZIG:-zig}"
+bash windows/build/prepare.sh
+D=windows/build
+WV2_INC=.desktop-build/webview2/sdk/build/native/include
+WV2_SHIM=.desktop-build/webview2/shim
+WV2_DLL=.desktop-build/webview2/sdk/build/native/x64/WebView2Loader.dll
+
+if [[ ! -f "$WV2_INC/WebView2.h" || ! -f "$WV2_DLL" ]]; then
+    echo "缺少 WebView2 SDK ($WV2_INC / $WV2_DLL)" >&2
+    exit 1
+fi
+
+mkdir -p "$WV2_SHIM"
+cat > "$WV2_SHIM/EventToken.h" <<'H'
+#pragma once
+typedef struct EventRegistrationToken { long long value; } EventRegistrationToken;
+H
+
+cp -f "$WV2_DLL" "$D/WebView2Loader.dll"
+
+"$ZIG" c++ -target x86_64-windows-gnu -O2 -std=c++17 -c work/Fetch.cpp -o "$D/Fetch.o"
+bash "$D/wardrobe.sh" .desktop-build/win-looks
+python3 -I "$D/resources.py"
+compile_windows_app() {
+    local output="$1"
+    shift
+    "$ZIG" c++ -target x86_64-windows-gnu -std=c++17 -O2 -s -municode -Wl,--subsystem,windows \
+      -I"$WV2_SHIM" -I"$WV2_INC" "$@" \
+      windows/src/main.cpp voice/Voice.cpp "$D/Fetch.o" "$D/trio.res" \
+      -lgdi32 -luser32 -lshell32 -lwinmm -ladvapi32 -lole32 -lwindowscodecs -luuid -lcomdlg32 -lcomctl32 -lshlwapi -lcrypt32 \
+      -o "$output"
+    file "$output"
+}
+
+compile_windows_app "$D/PawTrio.exe"
+if [[ -n "${PAW_PORTABLE_EXE:-}" ]]; then
+    if [[ "$PAW_PORTABLE_EXE" -ef "$D/PawTrio.exe" ]]; then
+        echo "安装版和便携版需要各自的输出路径。" >&2
+        exit 1
+    fi
+    compile_windows_app "$PAW_PORTABLE_EXE" -DPAW_GLASS_PORTABLE=1
+fi
+ls -lh "$D/PawTrio.exe" "$D/WebView2Loader.dll"
