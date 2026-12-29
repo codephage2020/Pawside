@@ -3,7 +3,7 @@ import SwiftUI
 
 struct MenuBarPopoverView: View {
     @ObservedObject var state: AppState
-    @State private var hoveredAction: String?
+    @PawViewState private var hoveredAction: String?
 
     var body: some View {
         VStack(spacing: 11) {

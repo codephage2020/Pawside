@@ -32,10 +32,10 @@ private struct CompanionLayout {
 /// Personal companions and bundled characters share the same roster controls.
 struct PawPetsView: View {
     @ObservedObject var state: AppState
-    @State private var isDropping = false
-    @State private var receivingPhotos = false
-    @State private var dropFailed = false
-    @State private var detailTab: PetDetailTab = .showcase
+    @PawViewState private var isDropping = false
+    @PawViewState private var receivingPhotos = false
+    @PawViewState private var dropFailed = false
+    @PawViewState private var detailTab: PetDetailTab = .showcase
 
     var body: some View {
         let requestedTab = detailTab
@@ -246,30 +246,30 @@ struct PetDetailSheet: View {
     var sheetHeight: CGFloat = 590
     @Environment(\.dismiss) private var dismiss
 
-    @State private var tab: PetDetailTab = .showcase
-    @State private var confirmVoiceReset = false
-    @State private var baseAction: MeadowBaseAction = .idle
-    @State private var baseNonce: Int = 0
-    @State private var autoplay: Bool = false
+    @PawViewState private var tab: PetDetailTab = .showcase
+    @PawViewState private var confirmVoiceReset = false
+    @PawViewState private var baseAction: MeadowBaseAction = .idle
+    @PawViewState private var baseNonce: Int = 0
+    @PawViewState private var autoplay: Bool = false
 
     // Voice playback and locally extracted clips.
-    @State private var voiceData: Data? = nil
-    @State private var voiceBars: [CGFloat] = []
-    @State private var voiceSeconds: Double = 0
-    @State private var voiceTakes: [VoiceTake] = []
-    @State private var selectedTakeIndex: Int = 0
-    @State private var voiceBusy: Bool = false
-    @State private var voiceNotice: String? = nil
-    @State private var voiceIsCustom: Bool = false
-    @State private var isPlayingVoice: Bool = false
-    @State private var voiceProgress: Double = 0
-    @State private var voiceTimer: Timer? = nil
+    @PawViewState private var voiceData: Data? = nil
+    @PawViewState private var voiceBars: [CGFloat] = []
+    @PawViewState private var voiceSeconds: Double = 0
+    @PawViewState private var voiceTakes: [VoiceTake] = []
+    @PawViewState private var selectedTakeIndex: Int = 0
+    @PawViewState private var voiceBusy: Bool = false
+    @PawViewState private var voiceNotice: String? = nil
+    @PawViewState private var voiceIsCustom: Bool = false
+    @PawViewState private var isPlayingVoice: Bool = false
+    @PawViewState private var voiceProgress: Double = 0
+    @PawViewState private var voiceTimer: Timer? = nil
 
     // The gallery and stage share the same decoded artwork.
-    @State private var galleryGroup: Int = 0
-    @State private var loadedFrames: [CGImage] = []
-    @State private var loadingFrames: Bool = false
-    @State private var previewPhotoPet: PhotoPet? = nil
+    @PawViewState private var galleryGroup: Int = 0
+    @PawViewState private var loadedFrames: [CGImage] = []
+    @PawViewState private var loadingFrames: Bool = false
+    @PawViewState private var previewPhotoPet: PhotoPet? = nil
 
     private var record: PetRecord? {
         guard case .custom(let id) = member else { return nil }

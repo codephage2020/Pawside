@@ -6,7 +6,7 @@ struct PawHomeView: View {
     @ObservedObject var state: AppState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var playing: PhotoActivity?
+    @PawViewState private var playing: PhotoActivity?
     private let activities: [PhotoActivity] = [.petting, .snack, .stretch, .lick, .belly, .jump]
     var body: some View {
         ZStack(alignment: .bottom) {

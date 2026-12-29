@@ -1,6 +1,10 @@
 import AppKit
 import SwiftUI
 
+// The standalone Command Line Tools may lack the SwiftUIMacros plugin.
+// Name the SwiftUI property wrapper explicitly, even on SDKs with a State macro.
+typealias PawViewState<Value> = SwiftUI.State<Value>
+
 // MARK: - Meadow palette
 enum PawTheme {
     private static func dynamicNS(_ light: Int, _ dark: Int, alphaLight: CGFloat = 1, alphaDark: CGFloat = 1) -> NSColor {
@@ -239,7 +243,7 @@ private struct PawHoverHint: ViewModifier {
     let shortcut: String?
     let compact: Bool
     @Environment(\.accessibilityReduceMotion) private var reduced
-    @State private var hovering = false
+    @PawViewState private var hovering = false
 
     func body(content: Content) -> some View {
         content
@@ -271,7 +275,7 @@ private struct PawHoverHint: ViewModifier {
 struct PawToolStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.isEnabled) private var enabled
-    @State private var hovering = false
+    @PawViewState private var hovering = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -437,7 +441,7 @@ struct NeuSegmentedPicker<Item: Identifiable & Hashable>: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var shuttleNS
-    @State private var hoveredID: Item.ID? = nil
+    @PawViewState private var hoveredID: Item.ID? = nil
 
     var body: some View {
         let pad: CGFloat = 4

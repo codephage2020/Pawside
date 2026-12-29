@@ -218,7 +218,7 @@ private final class PawQuickPlayModel: ObservableObject {
 
 private struct PawQuickPlayView: View {
     @ObservedObject var model: PawQuickPlayModel
-    @State private var hovered: QuickPlayAction?
+    @PawViewState private var hovered: QuickPlayAction?
 
     var body: some View {
         let plate = RoundedRectangle(cornerRadius: 28, style: .continuous)

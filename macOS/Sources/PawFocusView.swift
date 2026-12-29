@@ -26,7 +26,7 @@ private enum DiaryMetric: Int, CaseIterable, Identifiable {
 
 struct PawFocusView: View {
     @ObservedObject var state: AppState
-    @State private var metric: DiaryMetric = .focusMinutes
+    @PawViewState private var metric: DiaryMetric = .focusMinutes
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var opaque

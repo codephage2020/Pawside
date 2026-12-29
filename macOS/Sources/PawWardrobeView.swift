@@ -97,28 +97,28 @@ struct PawWardrobeView: View {
     @ObservedObject var state: AppState
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.colorScheme) private var scheme
-    @State private var category: WardrobeCategory = .presets
-    @State private var mirrorAction: MeadowBaseAction = .idle
-    @State private var mirrorActionNonce: Int = 0
-    @State private var mirrorSky: StageSkyMode = .day
-    @State private var customPreviewPet: PhotoPet? = nil
-    @State private var loadingCustom: Bool = false
-    @State private var previewRetry = 0
+    @PawViewState private var category: WardrobeCategory = .presets
+    @PawViewState private var mirrorAction: MeadowBaseAction = .idle
+    @PawViewState private var mirrorActionNonce: Int = 0
+    @PawViewState private var mirrorSky: StageSkyMode = .day
+    @PawViewState private var customPreviewPet: PhotoPet? = nil
+    @PawViewState private var loadingCustom: Bool = false
+    @PawViewState private var previewRetry = 0
     private struct PreviewRequest: Equatable {
         let record: PetRecord?
         let retry: Int
     }
 
     // Interactive Gameplay States
-    @State private var themeOffset: Int = 0
-    @State private var reactionBubble: String? = nil
-    @State private var reactionTask: Task<Void, Never>? = nil
-    @State private var runwayRunning: Bool = false
-    @State private var runwayResult: RunwayResult? = nil
-    @State private var runwayTask: Task<Void, Never>? = nil
-    @State private var shutterFlash: Bool = false
-    @State private var showFineFit = false
-    @State private var favorites: [PetWardrobe] = []
+    @PawViewState private var themeOffset: Int = 0
+    @PawViewState private var reactionBubble: String? = nil
+    @PawViewState private var reactionTask: Task<Void, Never>? = nil
+    @PawViewState private var runwayRunning: Bool = false
+    @PawViewState private var runwayResult: RunwayResult? = nil
+    @PawViewState private var runwayTask: Task<Void, Never>? = nil
+    @PawViewState private var shutterFlash: Bool = false
+    @PawViewState private var showFineFit = false
+    @PawViewState private var favorites: [PetWardrobe] = []
 
     private var source: PawPortraitSource? {
         PawPortraitSource(member: selectedMember, custom: customPreviewPet)
@@ -742,7 +742,7 @@ struct PawWardrobeView: View {
         let active: Bool
         let removable: Bool
         @Environment(\.accessibilityReduceMotion) private var reduced
-        @State private var hovering = false
+        @PawViewState private var hovering = false
 
         func makeBody(configuration: Configuration) -> some View {
             configuration.label
@@ -956,7 +956,7 @@ extension PawOutfit: WardrobePiece {}
 private struct WardrobeThumbnail: View {
     let source: PawPortraitSource?
     let look: PetWardrobe
-    @State private var image: CGImage?
+    @PawViewState private var image: CGImage?
     private struct Request: Equatable {
         let member: RosterMember?
         let look: PetWardrobe

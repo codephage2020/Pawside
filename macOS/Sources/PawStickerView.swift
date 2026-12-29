@@ -168,10 +168,10 @@ import SwiftUI
 
 struct PawStickerView: View {
     @ObservedObject var state: AppState
-    @State private var loaded: PawPortraitSource?
-    @State private var loadFailed = false
-    @State private var retry = 0
-    @State private var busy = false
+    @PawViewState private var loaded: PawPortraitSource?
+    @PawViewState private var loadFailed = false
+    @PawViewState private var retry = 0
+    @PawViewState private var busy = false
 
     private struct Request: Equatable {
         let member: RosterMember
@@ -251,13 +251,13 @@ private struct PawStickerEditor: View {
     @Binding var busy: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var composing: Bool
-    @State private var hoveredCard: String?
-    @State private var notice = ""
-    @State private var error = false
-    @State private var saved: URL?
-    @State private var previewFrames: [CGImage] = []
-    @State private var previewID: String?
-    @State private var loopStart = Date()
+    @PawViewState private var hoveredCard: String?
+    @PawViewState private var notice = ""
+    @PawViewState private var error = false
+    @PawViewState private var saved: URL?
+    @PawViewState private var previewFrames: [CGImage] = []
+    @PawViewState private var previewID: String?
+    @PawViewState private var loopStart = Date()
 
     private var selected: PawStickerCard { draft.selected }
     private var format: PawStickerFormat { state.stickerFormat }
@@ -827,8 +827,8 @@ private struct PreviewKey: Equatable {
 private struct PawStickerTile: View {
     let card: PawStickerCard
     let pack: PawStickerPack
-    @State private var image: CGImage?
-    @State private var failure = ""
+    @PawViewState private var image: CGImage?
+    @PawViewState private var failure = ""
     var body: some View {
         Group {
             if let image {
