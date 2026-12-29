@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "id": "example.notes",
+  "name": "灵感便签",
+  "version": "1.0",
+  "summary": "在备忘录里开始记录时，毛孩子也摊开小键盘。",
+  "bundleID": "com.apple.Notes",
+  "rules": [
+    {"event": "open", "trigger": "activate", "action": "think"},
+    {"event": "keystroke", "trigger": "typing", "action": "type"}
+  ]
+}

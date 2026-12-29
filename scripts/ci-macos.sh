@@ -28,7 +28,7 @@ clang++ -O2 -std=c++17 windows/src/fetch_check.cpp work/Fetch.cpp -o "$temp/fetc
 "$temp/fetch"
 
 if [[ $# -eq 0 ]]; then
-    PAW_LITE_STAGE_ONLY=1 bash macOS/package.sh "$temp"
+    bash tests/ai-bridge.sh
 else
     out="$PWD/.desktop-build/release"
     name=Pawside-macOS-arm64.dmg
@@ -39,7 +39,7 @@ else
         trap 'hdiutil detach "$temp/mounted"' EXIT
         [[ "$(readlink "$temp/mounted/Applications")" == /Applications ]]
         codesign --verify --deep --strict --verbose "$temp/mounted/爪爪.app"
-        [[ -x "$temp/mounted/爪爪.app/Contents/MacOS/PawTrio" ]]
+        PAW_TEST_APP="$temp/mounted/爪爪.app" bash tests/ai-bridge.sh
     )
     mkdir -p "$out"
     mv "$temp/$name" "$out/$name"

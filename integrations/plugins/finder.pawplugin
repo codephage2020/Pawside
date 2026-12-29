@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "example.finder",
+  "name": "找找文件",
+  "version": "1.0",
+  "summary": "切回访达，毛孩子跟着向前一扑。",
+  "bundleID": "com.apple.finder",
+  "rules": [
+    {"event": "open", "trigger": "activate", "action": "chase"}
+  ]
+}

@@ -29,7 +29,9 @@ def publish(folder):
     expected = env["DMG_SHA256"]
     files = release_files(folder, {DMG: expected})
     notes = (
-        "小白、66 和饭团可以一起出场、轮流值班，陪你接球、换装和制作贴纸。三只伙伴的互动均在本机完成。\n\n"
+        "**免费更新**　在「设置 → 桌面偏好」可分别开启最高 120 Hz 的位置跟随和三只伙伴的 60 张动作原画。\n\n"
+        "在小屋按 **⇧⌘A** 可体验本机问答。在「设置 → 插件」安装 Codex 搭子或输入法搭子，也可接入 Claude Code 和其他 MCP 助手。\n\n"
+        f"本机连接默认关闭。启用后，同一 Mac 账户下的应用可以查看进度与气泡。回复可能交由外部助手在云端处理。[接入与隐私说明](https://github.com/{REPO}/blob/{sha}/integrations/README.md)\n\n"
         "**适用系统**　Apple 芯片的 Mac，macOS 14 或更新版本。\n\n"
         f"**安装**　下载 `{DMG}`，打开后将「爪爪」拖进「应用程序」。启动后点菜单栏的爪印。\n\n"
         "**签名**　此预览版采用本地临时签名，尚未经过 Apple 公证，系统可能会阻止启动。\n\n"

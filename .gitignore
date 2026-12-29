@@ -60,6 +60,32 @@
 /.github/workflows/*
 !/.github/workflows/*.yml
 
+# Public Mac bridge, CLI, help and bundled examples only.
+!/tools/
+/tools/*
+!/tools/paw-cli/
+/tools/paw-cli/*
+!/tools/paw-cli/main.swift
+!/integrations/
+/integrations/*
+!/integrations/README.md
+!/integrations/PROTOCOL.md
+!/integrations/SKILL.md
+!/integrations/claude-code-hooks.json
+!/integrations/codex-hooks.json
+!/integrations/codex-desktop.json
+!/integrations/mcp-config.json
+!/integrations/hammerspoon-paw.lua
+!/integrations/plugins/
+/integrations/plugins/*
+!/integrations/plugins/README.md
+!/integrations/plugins/writer.pawplugin
+!/integrations/plugins/notes.pawplugin
+!/integrations/plugins/terminal.pawplugin
+!/integrations/plugins/preview.pawplugin
+!/integrations/plugins/finder.pawplugin
+!/integrations/plugins/reminders.pawplugin
+
 # Shared code, three built-in pets and their two backgrounds.
 /work/*
 !/work/Fetch.cpp
@@ -105,6 +131,7 @@
 !/tests/VoiceDSP.cpp
 !/tests/WindowsResources.cpp
 !/tests/test_release.py
+!/tests/ai-bridge.sh
 
 # Never stage local environments, recordings, signing keys or build output.
 .DS_Store

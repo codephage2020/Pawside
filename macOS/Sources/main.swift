@@ -56,7 +56,7 @@ final class Sprite:NSView {
 // Most movement stays inside a transparent, layer-backed viewport. Moving
 // the window itself on every sample can block the main thread in WindowServer.
 // The sprite keeps its original drawing area and its own input coordinates.
-private final class MotionViewport {
+final class MotionViewport {
     let panel:NSPanel
     private let canvas:NSView
     private let sprite:NSView
@@ -191,10 +191,19 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
     private var house:PawHouseWindowController?
     private var popover:MenuBarPopoverController?
     private let appState = MainActor.assumeIsolated { AppState() }
+    private let bridgeHub = MainActor.assumeIsolated { PawBridgeHub(settings: CommandLine.arguments.contains("--check") ? PawBridgeSettings() : nil) }
+    private let petOverlay = MainActor.assumeIsolated { PawPetOverlayController() }
     private let playDock = MainActor.assumeIsolated { PawPlayDockController() }
     private let quickPlay = MainActor.assumeIsolated { PawQuickPlayController() }
     private var playHotKey: PawGlobalHotKey?
     private var escWasDown = false
+    private var pluginBeatOwner: String?
+    private var pluginGestureOwner: String?
+    private var bridgeStarted = false
+    private var commandReceiverID: String?
+    private var textService: PawTextService?
+    private var reaction: PawReaction?
+    private var lastNotifiedFocusing: Bool?
     private var pendingNotice = ""
     private var activeRoster = ActiveRoster.trio
     private var pendingRoster: ActiveRoster?
@@ -282,13 +291,14 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
         if !keyboardEnabled && !smoke {
             let alert=NSAlert()
             alert.messageText="打字时让它在旁边陪你？"
-            alert.informativeText="爪爪在这台 Mac 上使用按键次数和最近一次点击的位置判断何时拍爪、在哪儿避让。已授权辅助功能时，还会读取输入区域和光标位置。\n\n输入内容不会被读取。位置和计数仅在内存中使用。你可以随时在「桌面设置」关闭。"
+            let scope = MainActor.assumeIsolated { self.bridgeHub.plugins.linkedTypingOnly } ? "已关联打字动作的应用" : "所有应用"
+            alert.informativeText="生效范围为\(scope)。爪爪在本机使用按键次数和最近一次点击的位置判断何时拍爪、在哪儿避让。已授权辅助功能时，还会读取输入区域和光标位置。\n\n输入内容始终留在原应用。位置和计数只在内存中使用。你可以随时在「设置 → 插件」关闭。"
             alert.addButton(withTitle:"开启打字互动")
             alert.addButton(withTitle:"保持关闭").keyEquivalent="\u{1b}"
             guard alert.runModal() == .alertFirstButtonReturn else {return}
         }
         keyboardEnabled.toggle()
-        clickInput.trackTyping=keyboardEnabled
+        MainActor.assumeIsolated { self.refreshTypingScope() }
         if !smoke {prefs.set(!keyboardEnabled,forKey:"disableTyping")}
         if !keyboardEnabled {endWriting();lastClick=nil;clickOwner=0}
         typing=KeyMotion()
@@ -319,7 +329,8 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
         if !smoke {prefs.removeObject(forKey:"appearance")}
         let welcome = !smoke && !prefs.bool(forKey:"studioWelcomed")
         if welcome && prefs.object(forKey:"mode")==nil {mode=1}
-        clickInput.trackTyping=keyboardEnabled
+        // Apply the stored per-app scope before sampling any keystroke counts.
+        clickInput.trackTyping=false
         photoQueue.maxConcurrentOperationCount=1
         photoQueue.qualityOfService = .userInitiated
         buddies=Pet.allCases.map{ Buddy($0) }
@@ -342,6 +353,11 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
             guard let self else {return}
             self.updatePresence()
             self.syncAppState()
+            let focusing = self.deskTime.isFocusing
+            if self.bridgeStarted && self.lastNotifiedFocusing != focusing {
+                self.lastNotifiedFocusing = focusing
+                MainActor.assumeIsolated { self.bridgeHub.notifyFocusChanged(focusing: focusing) }
+            }
         }
         deskTime.onComplete={ [weak self] _ in
             guard let self, !self.paused else {return}
@@ -356,11 +372,18 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
             Timer.scheduledTimer(withTimeInterval:5.0,repeats:true){[weak self] _ in self?.checkAutoShift()}
             setupQuickPlayControls()
         }
+        setupBridge()
         if smoke {test();return}
-        if CommandLine.arguments.contains("--wardrobe") {
+        if let file = MainActor.assumeIsolated({ self.appState.pluginImportURL }) {
+            MainActor.assumeIsolated { self.appState.openPlugins(file: file) }
+        } else if MainActor.assumeIsolated({ self.appState.pluginMarketID != nil }) || CommandLine.arguments.contains("--plugins") {
+            openPlugins()
+        } else if CommandLine.arguments.contains("--ai") {
+            openAIHub()
+        } else if CommandLine.arguments.contains("--wardrobe") {
             openHouse(tab: .wardrobe)
             prefs.set(true,forKey:"studioWelcomed")
-        } else if welcome {
+        } else if CommandLine.arguments.contains("--studio") || welcome {
             openStudio()
             prefs.set(true,forKey:"studioWelcomed")
         }
@@ -373,6 +396,7 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
             let openItem=quick.addItem(withTitle:"打开爪爪小屋…",action:#selector(openStudio),keyEquivalent:"")
             openItem.target=self
             addStickerItem(to: quick)
+            addAIItems(to: quick)
             let shiftItem=NSMenuItem(title:"换班",action:nil,keyEquivalent:"")
             shiftItem.image=NSImage(systemSymbolName:"arrow.left.arrow.right",accessibilityDescription:nil)
             shiftItem.submenu=buildShiftMenu()
@@ -599,6 +623,9 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
                 self.show()
             }
             self.refreshStudio()
+            if self.bridgeStarted {
+                MainActor.assumeIsolated { self.bridgeHub.notifyRosterChanged() }
+            }
         }
 
         if neededRecords.isEmpty {
@@ -1047,6 +1074,7 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
         let pickSub = NSMenuItem(title: "点名换班", action: nil, keyEquivalent: "")
         pickSub.submenu = buildShiftMenu()
         context.addItem(pickSub)
+        addAIItems(to: context)
 
         context.addItem(.separator())
         let bubbleItem = context.addItem(withTitle: bubbles == nil ? "扑泡泡" : "收起泡泡", action: #selector(toggleBubbles), keyEquivalent: "")
@@ -1139,20 +1167,490 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
     func applicationDidChangeScreenParameters(_ notification:Notification) {
         if !buddies.isEmpty {startClock()}
     }
+    func application(_ application: NSApplication, open urls: [URL]) {
+        MainActor.assumeIsolated {
+            if let file = urls.first(where: { $0.isFileURL && $0.pathExtension.lowercased() == "pawplugin" }) {
+                if self.bridgeStarted { self.appState.openPlugins(file: file) }
+                else { self.appState.pluginImportURL = file }
+            } else if let find = urls.lazy.compactMap({ PawMarketSource.search(from: $0) }).first {
+                // Deep links only navigate. Installation still requires local review.
+                self.appState.pluginMarketID = find
+                if self.bridgeStarted { self.appState.openPlugins() }
+            }
+            self.bridgeHub.openFromSystem(urls.filter { !$0.isFileURL && $0.host?.lowercased() != "plugins" })
+        }
+    }
     func applicationWillTerminate(_ notification:Notification) {
         pawCursor.update(nil)
+        MainActor.assumeIsolated { self.bridgeHub.stop() }
         clock.stop();clickInput.stop()
     }
 
     // MARK: - AI Bridge & Embodied Pet Overlay
+
+    private func slotKey(for pet: Pet) -> String {
+        switch pet {
+        case .bai: return "bai"
+        case .liu: return "liu"
+        case .fan: return "fan"
+        case .guest(let index, _): return "guest-\(index)"
+        }
+    }
+
     private func displayName(for pet: Pet) -> String {
         if let slot = rosterSlots.first(where: { $0.slot == pet }) {
             return slot.displayName
         }
+        if let custom = PhotoPet.custom(for: pet)?.record {
+            return custom.name
+        }
         return pet.name
     }
 
-    private func updatePetOverlayAnchor(screen: CGRect? = nil, isTyping: Bool = false, hidden: Bool? = nil) {}
+    private func activeRosterDescriptors() -> [PawPetDescriptor] {
+        if !rosterSlots.isEmpty {
+            return rosterSlots.map { slot in
+                PawPetDescriptor(
+                    id: slot.record?.id ?? slotKey(for: slot.slot),
+                    name: slot.displayName,
+                    kind: slot.record?.isGecko == true ? "gecko" : (slot.isDog ? "dog" : "cat"),
+                    slot: slotKey(for: slot.slot),
+                    isCustom: slot.record != nil
+                )
+            }
+        }
+        return active.map { buddy in
+            let pet = buddy.sprite.pet
+            let custom = PhotoPet.custom(for: pet)?.record
+            return PawPetDescriptor(
+                id: custom?.id ?? slotKey(for: pet),
+                name: custom?.name ?? pet.name,
+                kind: custom?.isGecko == true ? "gecko" : ((custom?.dog ?? pet.dog) ? "dog" : "cat"),
+                slot: slotKey(for: pet),
+                isCustom: custom != nil
+            )
+        }
+    }
+
+    private func resolveBuddy(for selector: String?) -> Buddy? {
+        guard let raw = selector?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
+            return active.first
+        }
+        let lower = raw.lowercased()
+        for buddy in active {
+            let pet = buddy.sprite.pet
+            if slotKey(for: pet) == lower || displayName(for: pet).lowercased() == lower {
+                return buddy
+            }
+            if let slot = rosterSlots.first(where: { $0.slot == pet }) {
+                if slot.displayName.lowercased() == lower || slot.record?.id.lowercased() == lower {
+                    return buddy
+                }
+            }
+            if let custom = PhotoPet.custom(for: pet)?.record {
+                if custom.id.lowercased() == lower || custom.name.lowercased() == lower {
+                    return buddy
+                }
+            }
+        }
+        return nil
+    }
+
+    @objc private func openPlugins() {
+        MainActor.assumeIsolated {
+            self.popover?.close()
+            self.appState.openPlugins()
+        }
+    }
+
+    @objc private func openAIHub() {
+        MainActor.assumeIsolated {
+            self.popover?.close()
+            self.appState.openAIHub()
+        }
+    }
+
+    private func addAIItems(to menu: NSMenu) {
+        MainActor.assumeIsolated {
+            let plugins = menu.addItem(withTitle: "插件…", action: #selector(openPlugins), keyEquivalent: "")
+            plugins.target = self
+            plugins.image = NSImage(systemSymbolName: "puzzlepiece.extension", accessibilityDescription: nil)
+            let count = self.appState.pendingAskCount
+            let title = count > 0 ? "AI 互联 · \(count) 个问题待回复…" : "AI 互联…"
+            let item = menu.addItem(withTitle: title, action: #selector(openAIHub), keyEquivalent: "")
+            item.target = self
+            item.image = NSImage(systemSymbolName: count > 0 ? "questionmark.bubble.fill" : "bubble.left.and.bubble.right", accessibilityDescription: nil)
+            if !self.appState.bridgeQuiet {
+                for receiver in self.appState.receivers {
+                    let title = (receiver.isDesktopTask ? "补充给 " : "传话给 ") + receiver.displayName + "…"
+                    let reply = menu.addItem(withTitle: title, action: #selector(replyFromMenu(_:)), keyEquivalent: "")
+                    reply.target = self
+                    reply.representedObject = receiver.id
+                    reply.image = NSImage(systemSymbolName: "paperplane", accessibilityDescription: nil)
+                }
+            }
+        }
+    }
+
+    @objc private func replyFromMenu(_ item: NSMenuItem) {
+        guard let id = item.representedObject as? String else { return }
+        MainActor.assumeIsolated { self.composeCommand(id: id) }
+    }
+
+    @MainActor private func composeCommand(id: String) {
+        popover?.close()
+        guard !bridgeHub.quiet, let receiver = bridgeHub.receivers.first(where: { $0.id == id }),
+              receiver.expiresAt > Date(),
+              !petOverlay.commandIsOpen || commandReceiverID == id else {
+            openAIHub()
+            return
+        }
+        commandReceiverID = id
+        petOverlay.setCommandRecipient(receiver.source, expiresAt: receiver.expiresAt)
+        if !petOverlay.commandIsOpen { petOverlay.toggleQuickCommand(receiverID: id) }
+        if !paused { frame() }
+    }
+
+    @discardableResult
+    private func react(_ gesture: PawReaction.Gesture, pet selector: String?) -> Bool {
+        guard !paused, !previewing, !parked, !writing.active, !throwing, mousePlay == nil,
+              pursuit == nil, photoRequest == nil, shiftSession == nil, scene == nil,
+              !deskTime.isFocusing, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+              let buddy = resolveBuddy(for: selector) else { return false }
+        let time = now()
+        guard typing.sample(time).level == 0 else { return false }
+        pluginGestureOwner = nil
+        reaction = PawReaction(pet: buddy.sprite.pet, gesture: gesture, start: time,
+                               duration: gesture.duration * PhotoTempo.current.factor)
+        lastMove = time
+        wakeForAction()
+        return true
+    }
+
+    @MainActor private func refreshTypingScope() {
+        let plugins = bridgeHub.plugins
+        clickInput.trackTyping = keyboardEnabled && plugins.readsTyping(in: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
+        previousCount = keyCount()
+        lastClick = nil
+        clickOwner = 0
+        if pluginBeatOwner == nil {
+            endWriting()
+            typing = KeyMotion()
+        }
+    }
+
+    // A beat is an application event. It never probes the user's keyboard,
+    // starts text-field tracking, ends a game or moves the caret.
+    private func playPluginMotion(_ owner: String, action: PawPlugin.Action) -> Bool {
+        if action == .type {
+            guard !paused, !previewing, !parked, !writing.active, !throwing, mousePlay == nil,
+                  pursuit == nil, photoRequest == nil, shiftSession == nil, scene == nil,
+                  !deskTime.isFocusing, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+                  !active.isEmpty else { return false }
+            let t = now()
+            guard pluginBeatOwner == owner || typing.sample(t).level == 0 else { return false }
+            reaction = nil
+            pluginBeatOwner = owner
+            typing.hit(t + (active.first?.nap ?? 0) * 0.14)
+            lastMove = t
+            wakeForAction()
+            return true
+        }
+        let gesture: PawReaction.Gesture? = action == .think ? .think : PawReaction.Gesture(action: action.rawValue)
+        guard let gesture, react(gesture, pet: nil) else { return false }
+        pluginGestureOwner = owner
+        return true
+    }
+
+    private func handleBridgeAct(_ req: PawActRequest) -> Bool {
+        let action = req.action.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if let gesture = PawReaction.Gesture(action: action) {
+            return react(gesture, pet: req.pet)
+        }
+        switch action {
+
+        case "bubbles":
+            if bubbles == nil { toggleBubbles() }
+            syncAppState()
+            return true
+        case "feather":
+            if mousePlay == nil || bubbles != nil { togglePlay() }
+            syncAppState()
+            return true
+        case "fetch":
+            if !throwing { toggleFetch() }
+            syncAppState()
+            return true
+        case "stop_play":
+            endPlay()
+            syncAppState()
+            return true
+        case "show":
+            if paused { paused = false; show() }
+            return true
+        case "hide":
+            if !paused { paused = true; show() }
+            return true
+        case "corner":
+            let raw = req.value?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+            let tag: Int
+            switch raw {
+            case "follow", "0": tag = 0
+            case "left", "1": tag = 1
+            case "right", "2": tag = 2
+            default: return false
+            }
+            let item = NSMenuItem(); item.tag = tag
+            setCorner(item)
+            return true
+        case "focus_start":
+            guard deskTime.activeFocus == nil,
+                  let minutes = Int(req.value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "25"),
+                  (1...180).contains(minutes) else { return false }
+            endPlay()
+            deskTime.startFocus(minutes: minutes)
+            syncAppState()
+            return deskTime.isFocusing && deskTime.activeFocus?.minutes == minutes
+        case "focus_stop":
+            deskTime.endFocus()
+            syncAppState()
+            return true
+        case "select_pet":
+            let raw = (req.value ?? req.pet)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let lower = raw.lowercased()
+            guard !lower.isEmpty else { return false }
+            switch lower {
+            case "trio", "all", "三只一起":
+                applyRoster(.trio)
+                return true
+            case "bai", "小白":
+                applyRoster(ActiveRoster(members: [.builtin(.bai)]))
+                return true
+            case "liu", "66":
+                applyRoster(ActiveRoster(members: [.builtin(.liu)]))
+                return true
+            case "fan", "饭团":
+                applyRoster(ActiveRoster(members: [.builtin(.fan)]))
+                return true
+            default:
+                if let rec = PetRecord.list().first(where: { $0.id.lowercased() == lower || $0.name.lowercased() == lower }) {
+                    applyRoster(ActiveRoster(members: [.custom(id: rec.id)]))
+                    return true
+                }
+                return false
+            }
+        default:
+            return false
+        }
+    }
+
+    private func setupBridge() {
+        MainActor.assumeIsolated {
+            self.bridgeHub.onSnapshotBase = { [weak self] in
+                guard let self else {
+                    return PawBridgeHub.BaseState(hidden: false, corner: "follow", size: "medium", focusing: false, focusRemaining: nil, roster: [])
+                }
+                return PawBridgeHub.BaseState(
+                    hidden: self.paused,
+                    corner: ["follow", "left", "right"][min(2, max(0, self.corner))],
+                    size: ["medium", "mini", "large"][min(2, max(0, self.size))],
+                    focusing: self.deskTime.isFocusing,
+                    focusRemaining: self.deskTime.activeFocus.map { Int($0.remaining(Date())) },
+                    roster: self.activeRosterDescriptors()
+                )
+            }
+            self.bridgeHub.plugins.onBindingsChanged = { [weak self] in
+                self?.refreshTypingScope()
+            }
+            self.bridgeHub.plugins.onMotion = { [weak self] owner, action in
+                self?.playPluginMotion(owner, action: action) ?? false
+            }
+            self.bridgeHub.plugins.onStopMotion = { [weak self] owner in
+                guard let self else { return }
+                if self.pluginBeatOwner == owner {
+                    self.typing = KeyMotion()
+                    self.pluginBeatOwner = nil
+                }
+                if self.pluginGestureOwner == owner {
+                    self.reaction = nil
+                    self.pluginGestureOwner = nil
+                }
+            }
+            self.bridgeHub.onAct = { [weak self] req in
+                self?.handleBridgeAct(req) ?? false
+            }
+            self.bridgeHub.onPlaySoundForPet = { [weak self] selector in
+                guard let self else { return }
+                let pet = self.resolveBuddy(for: selector)?.sprite.pet ?? self.active.first?.sprite.pet ?? .bai
+                _ = self.playVoice(pet, explicit: true)
+            }
+            self.bridgeHub.onMoodReaction = { [weak self] mood, selector in
+                guard let self, !self.smoke,
+                      let gesture = PawReaction.Gesture(mood: mood, holdingPosition: self.petOverlay.isHoldingPosition)
+                else { return }
+                self.react(gesture, pet: selector)
+            }
+
+            self.bridgeHub.onStateChanged = { [weak self] in
+                self?.syncBridgeToUI()
+            }
+            self.bridgeHub.onUndelivered = { [weak self] source, messages, count in
+                self?.appState.inboxDrafts.restoreUnsent(messages, source: source, unconfirmedCount: count)
+            }
+
+            self.petOverlay.onResolveAsk = { [weak self] id, actionId, actionLabel, text in
+                self?.bridgeHub.resolveAsk(id: id, status: "answered", actionId: actionId, actionLabel: actionLabel, text: text)?.status == "answered"
+            }
+            self.petOverlay.onDismissAsk = { [weak self] id in
+                _ = self?.bridgeHub.resolveAsk(id: id, status: "dismissed")
+            }
+            self.petOverlay.onPickIME = { [weak self] hintId, action in
+                self?.bridgeHub.pickIMESuggestion(hintId: hintId, action: action)
+            }
+            self.petOverlay.onDismissIME = { [weak self] in
+                self?.bridgeHub.dismissIMEHint()
+            }
+            self.petOverlay.onDismissPluginStatus = { [weak self] status in
+                self?.bridgeHub.dismissPluginStatus(status)
+            }
+            self.petOverlay.onComposeCommand = { [weak self] id in
+                self?.composeCommand(id: id)
+            }
+            self.petOverlay.desktopTaskURL = { [weak self] id in self?.bridgeHub.codex.threadURL(for: id) }
+            self.petOverlay.localTaskName = { [weak self] source in self?.bridgeHub.codex.taskName(for: source) }
+            self.petOverlay.onUnsentTaskDraft = { [weak self] source, text in
+                guard let self, self.bridgeHub.isRunning, self.bridgeHub.settings.allowCodexTasks else { return }
+                self.appState.inboxDrafts.restoreUnsent([text], source: source)
+            }
+            self.petOverlay.onSubmitQuickCommand = { [weak self] text in
+                guard let self, let id = self.commandReceiverID,
+                      self.bridgeHub.sendCommand(text, to: id) else { return false }
+                self.commandReceiverID = nil
+                return true
+            }
+
+            self.appState.bridgeHub = self.bridgeHub
+            self.appState.onComposeCommand = { [weak self] id in self?.composeCommand(id: id) }
+
+            self.lastNotifiedFocusing = self.deskTime.isFocusing
+            if !self.smoke {
+                let path = PawBridgePaths.bundledCLIPath
+                if let executable = PawAgentSetup(cliPath: path).desktopCodex {
+                    let setup = PawCodexSetup(cliPath: path)
+                    self.bridgeHub.codex.inspectThread = { id in
+                        await withCheckedContinuation { continuation in
+                            DispatchQueue.global(qos: .utility).async {
+                                let context = setup.threadInfo(id, codex: executable).map {
+                                    PawTaskContext.codex(title: $0.name, model: $0.model, effort: $0.reasoningEffort)
+                                }
+                                continuation.resume(returning: context)
+                            }
+                        }
+                    }
+                }
+                self.bridgeHub.codex.bindLiveTurn = { await PawCodexSteering.bind(threadID: $0) }
+            }
+            self.bridgeHub.start(testing: self.smoke)
+            self.refreshTypingScope()
+            if !self.smoke {
+                let service = PawTextService(hub: self.bridgeHub, openHub: { [weak self] in self?.openAIHub() })
+                self.textService = service
+                NSApp.servicesProvider = service
+            }
+            self.bridgeStarted = true
+            self.syncBridgeToUI()
+        }
+    }
+
+    private func syncBridgeToUI() {
+        MainActor.assumeIsolated {
+            let hub = self.bridgeHub
+            let state = self.appState
+            let quiet = hub.quiet || !hub.settings.enabled
+            // An installed input source rule runs locally even with the AI bridge off.
+            let overlayQuiet = hub.quiet || (!hub.settings.enabled && !hub.hasLocalInputHint)
+            let allowsReplies = hub.settings.enabled && hub.settings.allowInteractiveAsk
+            let progress = hub.displayStatuses
+            if hub.quiet { self.reaction = nil }
+            if quiet || !allowsReplies {
+                self.commandReceiverID = nil
+            } else if let id = self.commandReceiverID {
+                let receiver = hub.receivers.first { $0.id == id }
+                self.petOverlay.setCommandRecipient(receiver?.source, expiresAt: receiver?.expiresAt)
+            }
+            self.petOverlay.sync(
+                bubble: quiet ? nil : hub.activeBubble,
+                statuses: quiet ? [] : progress,
+                ask: hub.pendingAsk,
+                imeHint: overlayQuiet ? nil : hub.activeIMEHint,
+                receivers: hub.receivers,
+                allowsReplies: allowsReplies,
+                allowsCodexTasks: hub.settings.allowCodexTasks,
+                quiet: overlayQuiet,
+                askOutcome: hub.resolvedAskStatus(id:)
+            )
+            if state.bridgeRunning != hub.isRunning { state.bridgeRunning = hub.isRunning }
+            if state.bridgeQuiet != quiet { state.bridgeQuiet = quiet }
+            state.inboxDrafts.sync(hub)
+            let note = quiet ? nil : PawMeadowNote(hub: hub) { self.resolveBuddy(for: $0)?.sprite.pet }
+            if state.meadowNote != note { state.meadowNote = note }
+            if state.activeAgentCount != hub.activeStatuses.count { state.activeAgentCount = hub.activeStatuses.count }
+            let summary = progress.primaryStatus.map { "\(hub.codex.localName(for: $0.source)) · \($0.label)" }
+            if state.activeAgentSummary != summary { state.activeAgentSummary = summary }
+            if state.pendingAskCount != hub.questions.count || state.receivers != hub.receivers {
+                state.pendingAskCount = hub.questions.count
+                state.receivers = hub.receivers
+                self.pendingNotice = state.pendingAskCount > 0 || !hub.receivers.isEmpty ? " · " + state.bridgeNotice : ""
+                let symbol = state.pendingAskCount > 0 ? "questionmark.bubble.fill"
+                    : (!state.receivers.isEmpty ? "paperplane.fill" : "pawprint.fill")
+                self.status.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "爪爪")
+                self.updatePresence()
+            }
+        }
+    }
+
+    private func updatePetOverlayAnchor(screen: CGRect? = nil, isTyping: Bool = false, hidden: Bool? = nil) {
+        let shouldHide = hidden ?? (paused || previewing)
+        MainActor.assumeIsolated {
+            let selector = self.bridgeHub.targetPetSelector(
+                visibleReceivers: self.petOverlay.visibleReceivers,
+                editingReceiverID: self.petOverlay.commandIsOpen ? self.commandReceiverID : nil
+            )
+            guard let buddy = self.resolveBuddy(for: selector) ?? self.active.first else {
+                let fallbackScreen = screen ?? NSScreen.main?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1280, height: 800)
+                self.petOverlay.updateAnchor(
+                    petPoint: CGPoint(x: fallbackScreen.midX, y: fallbackScreen.midY),
+                    petScale: self.zoom,
+                    screen: fallbackScreen,
+                    avoidRects: self.writing.currentAvoidRects,
+                    isTyping: isTyping,
+                    hidden: true
+                )
+                return
+            }
+            let targetScreen = screen
+                ?? NSScreen.screens.first(where: { $0.frame.contains(buddy.pos) })?.visibleFrame
+                ?? NSScreen.main?.visibleFrame
+                ?? CGRect(x: 0, y: 0, width: 1280, height: 800)
+            let track = !shouldHide && self.petOverlay.usesThoughtCloud
+            for companion in self.active {
+                let enabled = track && companion === buddy
+                if companion.sprite.transition.tracksThought != enabled {
+                    companion.sprite.transition.tracksThought = enabled
+                }
+            }
+            self.petOverlay.updateAnchor(
+                petPoint: buddy.pos,
+                petScale: buddy.sprite.factor,
+                screen: targetScreen,
+                avoidRects: self.writing.currentAvoidRects,
+                isTyping: isTyping,
+                hidden: shouldHide,
+                caretRect: self.writing.currentCaret,
+                crownOffset: buddy.sprite.transition.thoughtCrown
+            )
+        }
+    }
     private func addMotionOptions(to place:NSMenu) {
         let fast = place.addItem(withTitle:"高帧率跟随",action:#selector(toggleHighFrameRate),keyEquivalent:"")
         fast.target=self
@@ -1583,6 +2081,8 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
         displayToy(nil,0)
         installDesktopSeats()
         syncAppState()
+        reaction = nil
+        if bridgeStarted { syncBridgeToUI() }
         scene=nil;pendingScene=nil;director.resetDelay();layerOrder=[]
         for b in buddies {
             b.lastSocial=nil;b.returnStart = -10;b.returnDuration=0.35;b.nap=0;b.motion=0;b.speed=0;b.wake = -10;b.raised=0
@@ -1725,7 +2225,10 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
         var activity=DesktopCadence.Activity.animating
         var paint=cadence.shouldPaint(at:clock.targetTime)
         defer { schedule(activity,at:t,on:display) }
-        let (overCard, editing, composing) = (false, false, false)
+        let (overCard, editing, holding, composing) = MainActor.assumeIsolated {
+            (self.petOverlay.contains(cur), self.petOverlay.isEditing,
+             self.petOverlay.isHoldingPosition, self.petOverlay.commandIsOpen)
+        }
         if !overCard && !editing && !composing && overControls(cur) {
             activity = .still
             if !previewing {
@@ -1761,6 +2264,10 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
         }
         let down=NSEvent.pressedMouseButtons & 7
         var hit=clickInput.sample(now:t,point:cur)
+        if overCard || (hit.map { press in MainActor.assumeIsolated { self.petOverlay.contains(press.point) } } ?? false) {
+            clickInput.reset()
+            hit = nil
+        }
         if hit?.correction==true && pursuit==nil && cornerHit==nil {hit=nil}
         let clicked=hit?.correction==false
         if let hit {
@@ -1778,7 +2285,17 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
         if down != 0 {lastMove=t}
         let count=keyCount()
         let localKeys=editing || (NSApp.isActive && (NSApp.keyWindow != nil || NSApp.modalWindow != nil))
-        let keyPressed=tracksKeys && count != previousCount && count != clickInput.controlKeyCount && !localKeys && !clicked
+        var keyPressed=tracksKeys && count != previousCount && count != clickInput.controlKeyCount && !localKeys && !clicked
+        if keyPressed {
+            keyPressed = MainActor.assumeIsolated {
+                let plugins = self.bridgeHub.plugins
+                guard plugins.linkedTypingOnly || plugins.hasTypingBindings else { return true }
+                return plugins.shouldMirrorTyping(in: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
+            }
+            if keyPressed { pluginBeatOwner = nil }
+        } else if pluginBeatOwner != nil && typing.sample(t + 0.18).level == 0 {
+            pluginBeatOwner = nil
+        }
         previousCount=count
         if hit != nil || keyPressed {paint=true}
         if shiftSession != nil {
@@ -1792,6 +2309,9 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
         let scroll=eventTime(.scrollWheel,t)
         if !overCard,!editing,allowPhotoSpin,hit==nil,!keyPressed,scroll>max(clickInput.scrollBaseline,huntStart,tap),
            t-scroll<0.08,t-roll>0.9*timing {roll=t;lastMove=t}
+        if keyPressed || clicked || mousePlay != nil || throwing || shiftSession != nil {
+            reaction = nil
+        }
         if keyPressed {
             endHunt()
             photoRequest=nil
@@ -1815,6 +2335,8 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
                 return
             }
             playPhoto(PhotoActivity.petting.rawValue)
+            let petName = displayName(for: touched.sprite.pet)
+            MainActor.assumeIsolated { self.bridgeHub.notifyUserPetted(petName: petName) }
         }
         if let hit, !keyPressed, writing.active, !writing.pickingCandidate(hit.point) {endWriting()}
         if tracksKeys && !atCorner && writing.update(t,visible:rect,top:screens[0].frame.maxY,point:cur,clicked:clicked) {
@@ -1875,6 +2397,8 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
             lastMove=t
             if (t-start)/photoTiming>action.duration+Double(active.count-1)*0.16 {photoRequest=nil}
         }
+        if let cue = reaction, cue.phase(at: t) >= 1 { reaction = nil }
+        if holding || reaction != nil { lastMove = t }
         let idle=down==0 ? t-lastMove:0
         let dt=cadence.motionStep(frameInterval,idle:idle)
         let quietTime=idle/timing
@@ -1962,6 +2486,11 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
                 target.x+=side*(118*zoom*active[readyIndex].sprite.pet.ratio+1)*readiness
             }
             spacing += f*59+1
+            // Keep a stable target while moving the pointer from a pet to its reply buttons.
+            if holding && b.initialized && !atCorner && screens.contains(where: { $0.visibleFrame.contains(b.pos) }) {
+                target = b.pos
+                b.velocity = .zero
+            }
             let dx=target.x-b.pos.x,dy=target.y-b.pos.y,distance=hypot(dx,dy)
             let age=t-b.returnStart
             if b.returnDuration==0 {
@@ -2063,6 +2592,10 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
                 let flash=1-ease((t-tap)/PawHunt.minimumPress)
                 pose=Pose(t:pose.t,heading:dir*1.49,huntCell:cell,huntSide:dir,huntFlash:flash)
             }
+            if let cue = reaction, cue.pet == pet, photoRequest == nil, cornerHit == nil,
+               b.motion < 0.12, type == 0, !focusing {
+                pose = cue.gesture.pose(phase: cue.phase(at: t), clock: pose.t, heading: aim * 0.62)
+            }
             b.sprite.factor=f;b.sprite.pose=pose
             if paint {b.sprite.needsDisplay=true}
         }
@@ -2086,6 +2619,21 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
     private func testPawCursor() {
         MainActor.assumeIsolated {
             precondition(!self.pawCursorEnabled && !self.appState.pawCursorEnabled)
+            // A window that keeps its arrow gets a click-through paw.
+            let handoff = PawCursor.Handoff()
+            let panel = handoff.viewport.panel
+            precondition(panel.ignoresMouseEvents && !panel.isVisible && !panel.canBecomeKey)
+            precondition(panel.styleMask.contains(.nonactivatingPanel))
+            precondition(handoff.needsWindowCheck(at: .zero, time: 0))
+            for frame in 0..<1440 {
+                precondition(!handoff.needsWindowCheck(at: .zero, time: Double(frame)/120))
+            }
+            var probes = 0
+            for frame in 1...120 {
+                let p = NSPoint(x: frame, y: 0)
+                if handoff.needsWindowCheck(at: p, time: 12 + Double(frame)/120) { probes += 1 }
+            }
+            precondition((15...20).contains(probes))
             for style in PawCursorStyle.allCases {
                 guard let cursor = style.cursor else { preconditionFailure("Missing paw image for \(style)") }
                 precondition(cursor.image.size == style.pointSize && cursor.image.representations.count == 3)
@@ -2105,7 +2653,7 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
             precondition(self.pawCursorEnabled && self.desktopSettings().item(withTitle: "爪爪指针")?.state == .on)
             self.togglePawCursor()
             precondition(!self.appState.pawCursorEnabled && self.desktopSettings().item(withTitle: "爪爪指针")?.state == .off)
-            print("Paw cursor defaults, assets, hotspots, settings and menu sync OK (1x/2x/4x, protected cursors)")
+            print("Paw cursor defaults, assets, hotspots, settings and menu sync OK (1x/2x/4x, protected cursors, stable handoff, same-window recovery, click-through paw)")
         }
     }
     private func testArtwork(_ pet:Pet) {
@@ -2256,8 +2804,16 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
             for b in active {b.sprite.displayIfNeeded()}
         }
         menuNeedsUpdate(menu)
-        precondition(menu.items.allSatisfy { !$0.title.contains("订单") && !$0.title.contains("照片") && !$0.title.contains("档案") && !$0.title.contains("AI") })
+        precondition(menu.items.allSatisfy { !$0.title.contains("订单") && !$0.title.contains("照片") && !$0.title.contains("档案") })
         precondition(menu.item(withTitle:"宠物叫声…") != nil)
+        MainActor.assumeIsolated {
+            let actions = NSMenu()
+            self.addAIItems(to: actions)
+            precondition(actions.items.contains { $0.title.contains("AI 互联") })
+            precondition(self.appState.bridgeHub === self.bridgeHub && !self.bridgeHub.settings.enabled)
+            precondition(SettingsTab.allCases == [.desktop, .ai, .plugins])
+        }
+        print("Free AI hub, plugins and opt-in connection OK")
         print("144 portrait frames + 36 extra poses for all three, trio selection and clean menu OK")
         choose(cast:originalMode)
         for action in PhotoActivity.allCases {
@@ -2301,7 +2857,25 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
                 houseWin.window.contentView?.layoutSubtreeIfNeeded()
             }
             self.appState.selectedTab = .settings
-            houseWin.window.contentView?.layoutSubtreeIfNeeded()
+            for page in SettingsTab.allCases {
+                self.appState.settingsTab = page
+                houseWin.window.contentView?.layoutSubtreeIfNeeded()
+            }
+            self.appState.settingsTab = .desktop
+            self.syncAppState()
+            self.appState.startMeadowDemo()
+            guard let prompt = self.appState.meadowNote?.question, let choice = prompt.actions.first else {
+                preconditionFailure("Missing offline question")
+            }
+            precondition(self.appState.reply(prompt, choice: choice))
+            precondition(self.appState.meadowNote?.question == nil && !self.bridgeHub.isRunning)
+            self.appState.endMeadowDemo()
+            precondition((try? PawPlugin.bundledCodex())?.isCodex == true)
+            for name in ["writer", "notes", "terminal", "preview", "finder", "reminders"] {
+                guard let url = Bundle.main.url(forResource: name, withExtension: "pawplugin", subdirectory: "Integrations/plugins"),
+                      (try? PawPlugin.read(url)) != nil else { preconditionFailure("Invalid bundled plugin: \(name)") }
+            }
+            print("Offline reply, settings pages and 7 bundled plugins OK")
             let pop = MenuBarPopoverController(state:self.appState)
             precondition(!pop.isShown)
             self.applyRoster(.trio, persist:false)

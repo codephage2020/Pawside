@@ -79,11 +79,13 @@ enum StageSkyMode: Int, CaseIterable, Identifiable {
 }
 
 enum SettingsTab: Int, CaseIterable, Identifiable {
-    case desktop
+    case desktop, ai, plugins
     var id: Int { rawValue }
     var title: String {
         switch self {
         case .desktop: return "桌面偏好"
+        case .ai: return "AI 互联"
+        case .plugins: return "插件"
         }
     }
 }
@@ -146,12 +148,42 @@ final class AppState: ObservableObject {
     @Published var todayStats: PawDay = PawDay(id: Calendar.current.startOfDay(for: Date()))
     @Published var weekStats: [PawDay] = []
 
+    // MARK: - AI Bridge Live State
+    @Published var bridgeRunning: Bool = false
+    @Published var activeAgentCount: Int = 0
+    @Published var activeAgentSummary: String? = nil
+    @Published var meadowNote: PawMeadowNote?
+    let inboxDrafts = PawInboxDrafts()
+    @Published var setupHost: PawAgentSetup.Host = .codex
+    @Published var setupResults: [PawAgentSetup.Host: PawAgentSetup.Result] = [:]
+    @Published var codexDesktop: PawCodexSetup.Result?
+    @Published var codexGuidance: PawCodexSetup.Guidance?
+    @Published var registrationPending = false
+    @Published var pendingAskCount = 0
+    @Published var receivers: [PawCommandReceiver] = []
+    @Published var bridgeQuiet = false
+    @Published var inboxVisit = 0
+    @Published var pluginImportURL: URL?
+    @Published var pluginMarketID: String?
+    @Published var pluginSettingsID: String?
+
+    var bridgeNotice: String {
+        if pendingAskCount > 0 { return "\(pendingAskCount) 个问题等你回复" }
+        if !receivers.isEmpty && receivers.allSatisfy(\.isDesktopTask) {
+            return "\(receivers.count) 个 Codex 任务 · 可补充指令"
+        }
+        if !receivers.isEmpty { return "\(receivers.count) 个助手在等你传话" }
+        if let note = meadowNote, !note.isDemo, activeAgentSummary == nil { return "\(note.source) · 有新消息" }
+        return activeAgentSummary ?? (bridgeRunning ? "已开启本机连接" : "连接你的助手和输入法")
+    }
+
     // MARK: - Toast
     @Published var toastText: String? = nil
     @Published var toastError: Bool = false
     private var toastTask: Task<Void, Never>?
 
     // MARK: - Services
+    var bridgeHub: PawBridgeHub?
     var voices: VoiceLibrary?
 
     // MARK: - Callbacks wired by Family
@@ -188,6 +220,7 @@ final class AppState: ObservableObject {
     var onOpenMainWindow: ((PawTab?) -> Void)?
     var onDismissPopover: (() -> Void)?
     var onQuit: (() -> Void)?
+    var onComposeCommand: ((String) -> Void)?
 
     private var focusDisplayTimer: Timer?
 
@@ -453,7 +486,60 @@ final class AppState: ObservableObject {
         onOpenMainWindow?(.wardrobe)
     }
 
-    func endMeadowDemo() {}
+    func openPlugins(file: URL? = nil) {
+        endMeadowDemo()
+        selectedTab = .settings
+        settingsTab = .plugins
+        if let file { pluginImportURL = file }
+        onOpenMainWindow?(.settings)
+    }
+
+    func openAIHub() {
+        endMeadowDemo()
+        inboxVisit &+= 1
+        selectedTab = .settings
+        settingsTab = .ai
+        onOpenMainWindow?(.settings)
+    }
+
+    func startMeadowDemo() {
+        guard !bridgeRunning, !isFocusing else { return }
+        meadowNote = PawMeadowNote(demoPet: assignedSlots.first?.slot)
+        selectedTab = .home
+    }
+
+    func endMeadowDemo() {
+        if meadowNote?.isDemo == true { meadowNote = nil }
+    }
+
+    var canConfirmReply: Bool {
+        // The house can receive a click before it becomes the key window.
+        if houseWindow?.canConfirmReply == false { return false }
+        if let event = NSApp.currentEvent, event.type == .leftMouseUp || event.type == .leftMouseDown {
+            return event.clickCount <= 1 &&
+                event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty
+        }
+        return true
+    }
+
+    /// Keep the short meadow buttons and the full inbox on one local reply path.
+    @discardableResult
+    func reply(_ question: PawAskRequest, choice: PawAskAction? = nil, text: String? = nil) -> Bool {
+        guard canConfirmReply else { return false }
+        if let preview = meadowNote, preview.isDemo, preview.question == question {
+            guard !bridgeRunning, question.expiresAt > Date(),
+                  let choice, question.actions.contains(choice) else { return false }
+            meadowNote = PawMeadowNote(demoPet: preview.pet, selected: choice)
+            return true
+        }
+        guard let hub = bridgeHub, hub.pendingAsk == question else { return false }
+        let ok = hub.resolveAsk(id: question.id, actionId: choice?.id,
+                                actionLabel: choice?.label, text: text)?.status == "answered"
+        let name = hub.questionReceiver(question)?.displayName ?? question.source
+        showToast(ok ? "已回复 \(name)" : "问题已过期，回复未发送", error: !ok)
+        return ok
+    }
+
 
     // MARK: - Data Refresh
     func refreshRecords() {

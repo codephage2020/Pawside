@@ -1,0 +1,166 @@
+{
+  "hooks": {
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "command": "'/Applications/爪爪.app/Contents/MacOS/paw' hook codex-desktop",
+            "timeout": 2,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "async": true,
+            "command": "'/Applications/爪爪.app/Contents/MacOS/paw' hook codex-desktop",
+            "timeout": 2,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "PostCompact": [
+      {
+        "hooks": [
+          {
+            "async": true,
+            "command": "'/Applications/爪爪.app/Contents/MacOS/paw' hook codex-desktop",
+            "timeout": 2,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "PostModelRequest": [
+      {
+        "hooks": [
+          {
+            "async": true,
+            "command": "'/Applications/爪爪.app/Contents/MacOS/paw' hook codex-desktop",
+            "timeout": 2,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "'/Applications/爪爪.app/Contents/MacOS/paw' hook codex-desktop",
+            "timeout": 2,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "async": true,
+            "command": "'/Applications/爪爪.app/Contents/MacOS/paw' hook codex-desktop",
+            "timeout": 2,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "PreModelRequest": [
+      {
+        "hooks": [
+          {
+            "async": true,
+            "command": "'/Applications/爪爪.app/Contents/MacOS/paw' hook codex-desktop",
+            "timeout": 2,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "'/Applications/爪爪.app/Contents/MacOS/paw' hook codex-desktop",
+            "timeout": 2,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "command": "'/Applications/爪爪.app/Contents/MacOS/paw' hook codex-desktop",
+            "timeout": 2,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "async": true,
+            "command": "'/Applications/爪爪.app/Contents/MacOS/paw' hook codex-desktop",
+            "timeout": 2,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "command": "'/Applications/爪爪.app/Contents/MacOS/paw' hook codex-desktop",
+            "timeout": 2,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "async": true,
+            "command": "'/Applications/爪爪.app/Contents/MacOS/paw' hook codex-desktop",
+            "timeout": 2,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "async": true,
+            "command": "'/Applications/爪爪.app/Contents/MacOS/paw' hook codex-desktop",
+            "timeout": 2,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "command": "'/Applications/爪爪.app/Contents/MacOS/paw' hook codex-desktop",
+            "timeout": 2,
+            "type": "command"
+          }
+        ]
+      }
+    ]
+  }
+}

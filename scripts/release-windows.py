@@ -36,7 +36,7 @@ def publish(folder):
     version, tag = version_tag(env["PREVIEW"])
     files = verified_files(folder)
     notes = (
-        "小白、66 和饭团可以一起出场、轮流值班，陪你接球、换装和制作贴纸。三只伙伴的互动均在本机完成。\n\n"
+        "本次更新在 Windows x64 上原生构建安装版和便携版，并逐帧校验三只伙伴的动作和换装素材。可在「设置」查看预览序号和安装类型。\n\nWindows 版保留离线陪伴、接球、换装、表情包和专注计时。高帧率跟随、动作扩帧及 AI 互联本次仅在 Mac 版提供。\n\n"
         "**系统**　Windows 10 / 11 x64。控制台需要 [Microsoft Edge WebView2 运行时]"
         "(https://developer.microsoft.com/microsoft-edge/webview2/)。\n\n"
         f"**安装版**　下载 `{SETUP}`，运行安装程序。更新时会沿用原来的安装目录和设置。\n\n"

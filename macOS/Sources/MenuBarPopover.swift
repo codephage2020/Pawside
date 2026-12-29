@@ -21,6 +21,7 @@ struct MenuBarPopoverView: View {
             .accessibilityLabel("桌面位置")
             playBar
             focus
+            inboxEntry
             footer
         }
         .foregroundStyle(PawTheme.ink)
@@ -223,6 +224,54 @@ struct MenuBarPopoverView: View {
             }
             .padding(4)
             .background(NeuInsetSurface(radius: 21, depth: 2.5))
+        }
+    }
+
+    private var shortBridgeNotice: String {
+        if state.pendingAskCount > 0 { return "\(state.pendingAskCount) 个待回复" }
+        if !state.receivers.isEmpty {
+            return state.receivers.allSatisfy(\.isDesktopTask) ? "Codex · \(state.receivers.count)" : "\(state.receivers.count) 个助手"
+        }
+        if state.activeAgentCount > 0 { return "\(state.activeAgentCount) 个任务" }
+        if let note = state.meadowNote, !note.isDemo { return "有新消息" }
+        return state.bridgeRunning ? "已开启本机连接" : "去连接"
+    }
+
+    private var inboxEntry: some View {
+        HStack(spacing: 4) {
+            Button {
+                state.onDismissPopover?()
+                state.openAIHub()
+            } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: state.pendingAskCount > 0 ? "questionmark.bubble.fill" : "sparkles")
+                        .foregroundStyle(state.pendingAskCount > 0 ? PawTheme.accent : PawTheme.mint)
+                    Text("AI 互联").font(.system(size: 12.5, weight: .semibold)).fixedSize()
+                    Spacer(minLength: 0)
+                    Text(verbatim: shortBridgeNotice)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(state.pendingAskCount > 0 ? PawTheme.accent : PawTheme.muted)
+                        .lineLimit(1)
+                    Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(PawTheme.muted)
+                }
+                .padding(.horizontal, 10).frame(height: 34)
+            }
+            .buttonStyle(PawToolStyle())
+            .help(state.bridgeNotice)
+            .accessibilityValue(state.bridgeNotice)
+            PawTool(icon: "puzzlepiece.extension", label: "插件与打字陪伴", size: 34) {
+                state.onDismissPopover?()
+                state.openPlugins()
+            }
+            if state.receivers.count == 1, let receiver = state.receivers.first, !state.bridgeQuiet {
+                PawTool(icon: "pencil", label: receiver.isDesktopTask ?
+                        "给「\(receiver.displayName)」补充指令" : "让桌宠传话给 \(receiver.displayName)",
+                        size: 34, selected: true) {
+                    state.onDismissPopover?()
+                    state.onComposeCommand?(receiver.id)
+                }
+            }
         }
     }
 

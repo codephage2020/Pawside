@@ -41,7 +41,7 @@ enum PawCursorStyle: Hashable {
     }
 
 
-    private var artwork: CGImage? {
+    fileprivate var artwork: CGImage? {
         switch self {
         case .bai: return Self.asset("bai")
         case .liu: return Self.asset("liu")
@@ -98,7 +98,7 @@ enum PawCursorStyle: Hashable {
 /// tracking and click position, including while another app is frontmost.
 final class PawCursor {
     static let preferenceKey = "pawCursorEnabled"
-    private var installed: NSCursor?
+    private var installed: (cursor: NSCursor, window: Int)?
     private var requested: PawCursorStyle?
     private var lastSeed: Int32?
     private var lastStyle: PawCursorStyle?
@@ -106,6 +106,72 @@ final class PawCursor {
     private var localMonitor: Any?
     private var dragging = false
     private var pending = false
+    private var handoff: Handoff?
+
+    // Some windows continually restore their arrow. Leave that arrow in
+    // charge of hit testing and attach just the paw, with no second tip.
+    // Reuse the desktop's click-through viewport and existing frame clock.
+    final class Handoff {
+        private let icon = NSImageView(frame: NSRect(x: 0, y: 0, width: 19, height: 19))
+        let viewport: MotionViewport
+        private(set) var window: Int?
+        private(set) var following = false
+        private var style: PawCursorStyle?
+        private var lastPoint: NSPoint?
+        private var checkedPoint: NSPoint?
+        private var checkAfter: TimeInterval = 0
+
+        init() {
+            viewport = MotionViewport(icon)
+        }
+
+        func attach(_ style: PawCursorStyle, window: Int, at point: NSPoint) {
+            if self.style != style {
+                guard let paw = style.artwork else { hide(); return }
+                icon.image = NSImage(cgImage: paw, size: icon.bounds.size)
+                self.style = style
+            }
+            self.window = window
+            checkedPoint = point
+            following = true
+            place(at: point)
+        }
+
+        // Crossing a window doesn't always change the arrow's seed. Check
+        // during movement only, at most 20 times per second.
+        func needsWindowCheck(at point: NSPoint, time: TimeInterval) -> Bool {
+            guard point != checkedPoint, time >= checkAfter else { return false }
+            checkedPoint = point
+            checkAfter = time + 0.05
+            return true
+        }
+
+        func place(at point: NSPoint) {
+            let panel = viewport.panel
+            if CursorConnection.visible?() == 0 {
+                if panel.isVisible { panel.orderOut(nil) }
+                return
+            }
+            guard point != lastPoint || !panel.isVisible else { return }
+            lastPoint = point
+            let center = NSPoint(x: point.x + 8 + icon.bounds.midX, y: point.y - 5 - icon.bounds.midY)
+            viewport.place(at: center, centered: !panel.isVisible)
+            if !panel.isVisible { panel.orderFrontRegardless() }
+        }
+
+        func hide() {
+            following = false
+            if viewport.panel.isVisible { viewport.panel.orderOut(nil) }
+        }
+
+        deinit { viewport.panel.close() }
+    }
+
+    private func window(at point: NSPoint) -> Int {
+        let number = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)
+        guard number > 0, number == handoff?.viewport.panel.windowNumber else { return number }
+        return NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: number)
+    }
 
     func update(_ style: PawCursorStyle?) {
         guard style != nil || requested != nil || installed != nil else { return }
@@ -152,6 +218,7 @@ final class PawCursor {
     private func stopObserving() {
         if let globalMonitor { NSEvent.removeMonitor(globalMonitor) }
         if let localMonitor { NSEvent.removeMonitor(localMonitor) }
+        handoff = nil
         globalMonitor = nil
         localMonitor = nil
         dragging = false
@@ -161,21 +228,52 @@ final class PawCursor {
 
     private func refresh() {
         let style = dragging ? nil : requested
+        if style == nil { handoff?.hide() }
         guard style != nil || installed != nil else { lastStyle = nil; return }
         let seed = CursorConnection.seed?()
-        if let seed, seed == lastSeed, style == lastStyle { return }
+        if let seed, seed == lastSeed, style == lastStyle {
+            guard let handoff, handoff.following else { return }
+            let point = NSEvent.mouseLocation
+            if !handoff.needsWindowCheck(at: point, time: ProcessInfo.processInfo.systemUptime)
+                || window(at: point) == handoff.window {
+                handoff.place(at: point)
+                return
+            }
+        }
         lastSeed = seed
         lastStyle = style
         let current = NSCursor.currentSystem ?? (NSApp.isActive ? NSCursor.current : nil)
-        guard let current else { lastSeed = nil; return }
-        let ours = installed.map { Self.matches(current, $0) } ?? false
-        if !ours { installed = nil }
-        guard ours || (style != nil && Self.matches(current, .arrow)) else { return }
+        guard let current else { handoff?.hide(); lastSeed = nil; return }
+        let previous = installed
+        let ours = previous.map { Self.matches(current, $0.cursor) } ?? false
+        if !ours {
+            installed = nil
+            guard style != nil, Self.matches(current, .arrow) else {
+                handoff?.hide()
+                return
+            }
+        }
         let next = style?.cursor
-        guard installed !== next else { return }
+        guard installed?.cursor !== next else { return }
+        let point = NSEvent.mouseLocation
+        let target = next == nil ? 0 : window(at: point)
         // The cursor might have changed while loading the first representation.
-        guard seed == CursorConnection.seed?() else { return }
-        if CursorConnection.set(next ?? .arrow) { installed = next }
+        guard seed == CursorConnection.seed?() else { handoff?.hide(); return }
+        if !ours, let style, previous?.window == target || handoff?.window == target {
+            attach(style, window: target, at: point)
+            return
+        }
+        handoff?.hide()
+        if CursorConnection.set(next ?? .arrow) {
+            installed = next.map { ($0, target) }
+        } else if !ours, let style {
+            attach(style, window: target, at: point)
+        }
+    }
+
+    private func attach(_ style: PawCursorStyle, window: Int, at point: NSPoint) {
+        if handoff == nil { handoff = Handoff() }
+        handoff?.attach(style, window: window, at: point)
     }
 
     // currentSystem returns a fresh object and may change pixel byte order.
@@ -225,6 +323,7 @@ private enum CursorConnection {
 
     // Avoid fetching a cursor bitmap on every frame while the shape is steady.
     static let seed = symbol("CGSCurrentCursorSeed", as: ReadInt.self)
+    static let visible = symbol("CGCursorIsVisible", as: ReadInt.self)
     private static let connection = symbol("CGSMainConnectionID", as: ReadInt.self)
     private static let read = symbol("CGSCopyConnectionProperty", as: Read.self)
     private static let write = symbol("CGSSetConnectionProperty", as: Write.self)

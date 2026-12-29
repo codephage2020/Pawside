@@ -119,6 +119,30 @@ struct PawHouseRootView: View {
 
     private var windowTools: some View {
         HStack(spacing: 2) {
+            Button { state.openAIHub() } label: {
+                Image(systemName: state.pendingAskCount > 0 ? "questionmark.bubble.fill" :
+                        (state.receivers.isEmpty ? "sparkles" : "paperplane.fill"))
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(state.pendingAskCount > 0 ? PawTheme.accent : PawTheme.mint)
+                    .frame(width: 36, height: 36)
+                    .overlay(alignment: .topTrailing) {
+                        if state.pendingAskCount > 0 {
+                            Text(state.pendingAskCount > 9 ? "9+" : "\(state.pendingAskCount)")
+                                .font(.system(size: 10, weight: .bold).monospacedDigit())
+                                .foregroundStyle(PawTheme.onAccent)
+                                .padding(.horizontal, 3).frame(minWidth: 15, minHeight: 15)
+                                .background(PawTheme.accent, in: Capsule())
+                                .offset(x: 2, y: -1)
+                        } else if state.activeAgentCount > 0 {
+                            Circle().fill(PawTheme.mint)
+                                .overlay(Circle().strokeBorder(PawTheme.solid, lineWidth: 1))
+                                .frame(width: 9, height: 9).padding(2)
+                        }
+                    }
+            }
+            .buttonStyle(PawToolStyle())
+            .pawHint("AI 互联 · \(state.bridgeNotice)", shortcut: "⇧⌘A")
+            .accessibilityIdentifier("house.inbox")
             PawTool(icon: state.desktopHidden ? "eye.slash" : "eye",
                     label: state.desktopHidden ? "显示桌宠" : "隐藏桌宠",
                     selected: state.desktopHidden) {
@@ -342,6 +366,7 @@ final class PawHouseWindowController: NSObject, NSWindowDelegate {
         }
         if mods == [.command, .shift] {
             if key == "s" { state.selectTab(.stickers); return true }
+            if key == "a" { state.openAIHub(); return true }
         }
         return false
     }

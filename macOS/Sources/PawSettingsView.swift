@@ -7,6 +7,23 @@ private struct OptionChoice: Identifiable, Hashable {
     let title: String
 }
 
+private extension SettingsTab {
+    var shortTitle: String {
+        switch self {
+        case .desktop: return "桌面"
+        case .ai, .plugins: return title
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .desktop: return "macwindow"
+        case .ai: return "sparkles"
+        case .plugins: return "puzzlepiece.extension"
+        }
+    }
+}
+
 struct PawSettingsView: View {
     @ObservedObject var state: AppState
 
@@ -26,7 +43,11 @@ struct PawSettingsView: View {
     ]
 
     var body: some View {
-        content
+        ScrollViewReader { reader in
+            content
+                .onChange(of: state.settingsTab) { _, _ in reader.scrollTo("settings-top", anchor: .top) }
+                .onChange(of: state.inboxVisit) { _, _ in reader.scrollTo("settings-top", anchor: .top) }
+        }
     }
 
     private var content: some View {
@@ -39,7 +60,26 @@ struct PawSettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 settingsHeader
-                desktopPreferences(height: height)
+                switch state.settingsTab {
+                case .desktop: desktopPreferences(height: height)
+                case .ai:
+                    if let hub = state.bridgeHub {
+                        PawAIHubView(state: state, hub: hub)
+                    } else {
+                        PawCard(padding: 20, radius: 22, inset: true) {
+                            Text("AI 互联服务正在初始化…")
+                                .font(.system(size: 13))
+                                .foregroundStyle(PawTheme.muted)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                case .plugins:
+                    if let hub = state.bridgeHub {
+                        PawPluginsView(state: state, hub: hub, plugins: hub.plugins)
+                    } else {
+                        ProgressView("正在载入插件…")
+                    }
+                }
             }
             .frame(maxWidth: state.settingsTab == .desktop ? 1080 : .infinity)
             .frame(maxWidth: .infinity)
@@ -53,9 +93,12 @@ struct PawSettingsView: View {
 
     private var settingsHeader: some View {
         HStack(spacing: 12) {
-            Text("桌面偏好")
-                .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(PawTheme.ink)
+            NeuSegmentedPicker(
+                items: SettingsTab.allCases, selection: $state.settingsTab,
+                title: { $0.shortTitle }, icon: { $0.icon },
+                floatingGlass: true, labels: .selected, hint: { $0.title }
+            )
+            .frame(width: 396)
             Spacer(minLength: 0)
             if state.settingsTab == .desktop {
                 Label(settingsHint, systemImage: "keyboard")
@@ -71,12 +114,17 @@ struct PawSettingsView: View {
     private var settingsHint: String {
         switch state.settingsTab {
         case .desktop: return "⌥P 玩耍  ·  Esc 收起玩具"
+        case .ai: return "让毛孩子捎来进度、提问和输入提示"
+        case .plugins: return "选择应用，安排毛孩子的小动作"
         }
     }
 
     // MARK: - Desktop
 
     private var typingSubtitle: String {
+        if let plugins = state.bridgeHub?.plugins, plugins.linkedTypingOnly {
+            return plugins.hasTypingBindings ? "仅响应「插件」中设了打字动作的应用" : "在「插件」中选择应用并设置打字动作"
+        }
         return "按键计数与定位仅在本机，输入留在原应用"
     }
 

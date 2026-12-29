@@ -31,6 +31,14 @@
 
 想安静工作时，可以让伙伴待在屏幕角落，开一轮专注计时。休息时，给它们换身衣服，再做一张表情包。三只伙伴的日常互动都在本机完成。
 
+## Mac 免费功能预览
+
+[从主分支构建](macOS/README.md)后，在「设置 → 桌面偏好」打开高帧率跟随或动作扩帧。三只伙伴都能从 48 张原画扩展到 60 张。
+
+在小屋按 **⇧⌘A**，点「到草坪体验」试一次本机问答。打开「设置 → 插件」可以安装 Codex 搭子或输入法搭子。接入 Codex、Claude Code 或其他 MCP 助手后，点宠物旁的气泡看进度、回答提问或补充要求。
+
+本机连接默认关闭。开启后，同一 Mac 账户下的应用可以查看任务状态和气泡。回复会交给所选助手，可能由云端处理。爪爪免费提供互联功能，外部助手按各自的服务条款计费。[查看连接与隐私说明](integrations/README.md)
+
 ## 开发导航
 
 | 想做什么 | 从这里开始 |
@@ -41,6 +49,6 @@
 | 开发插件 | [插件市场](plugin/README.md) · [开发指南](plugin/CONTRIBUTING.md) · [PawKit](plugin/pawkit.py) |
 | 查看测试与发布流程 | [测试](tests/) · [构建脚本](scripts/) · [Mac mini CI](https://github.com/codephage2020/Pawside/actions/workflows/mac-mini.yml) · [Windows x64 CI](https://github.com/codephage2020/Pawside/actions/workflows/windows.yml) |
 
-插件市场独立维护。安装插件需要带有「设置 → 插件」入口的客户端，当前 Mac 预览版仅包含三只内置伙伴的离线功能。
+插件市场独立维护。安装插件需要带有「设置 → 插件」入口的客户端，Mac 预览版 1 仅包含三只内置伙伴的离线功能。
 
 欢迎在 [Issues](https://github.com/codephage2020/Pawside/issues) 反馈问题或提出建议。创建 Pull Request 的权限仅向仓库协作者开放。

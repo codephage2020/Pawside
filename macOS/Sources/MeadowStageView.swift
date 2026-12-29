@@ -54,6 +54,21 @@ enum MeadowBaseAction: Int, CaseIterable, Identifiable {
 }
 
 /// 60fps CoreGraphics meadow backdrop + multi-pet interactive stage hosted cleanly inside SwiftUI.
+/// The overlay alone observes the visible pet's pose. Avoid refreshing the
+/// whole meadow or moving a control under the pointer for a breath or blink.
+@MainActor final class MeadowThoughtAnchor: ObservableObject {
+    @Published private(set) var crown: CGPoint?
+    var pinned = false
+
+    func track(_ point: CGPoint) {
+        guard !pinned else { return }
+        if let crown, hypot(point.x - crown.x, point.y - crown.y) < 2 { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, !self.pinned else { return }
+            self.crown = point
+        }
+    }
+}
 
 final class MeadowStageHost: NSView {
     private static let dayImage = NSImage(named: "Day")
@@ -83,8 +98,12 @@ final class MeadowStageHost: NSView {
     var autoplay: Bool = false
     var voiceLength: Double = 0.82
     var callingPet: Pet? = nil
+    private var reaction: PawReaction?
+    private var previewKeys: KeyMotion?
+    weak var thoughtAnchor: MeadowThoughtAnchor?
+    var thoughtPet: Pet?
     private func showsThought(for pet: Pet) -> Bool {
-        false
+        thoughtAnchor != nil && pet == (thoughtPet ?? pets.first)
     }
     var onDropPhotos: (([URL]) -> Void)?
     var onTapFirefly: (() -> Void)?
@@ -153,6 +172,8 @@ final class MeadowStageHost: NSView {
 
     // MARK: - Interactive Firefly Pounce
     override func mouseDown(with event: NSEvent) {
+        reaction = nil
+        previewKeys = nil
         let local = convert(event.locationInWindow, from: nil)
         let s = worldScale
         let worldPt = CGPoint(x: local.x / s, y: (bounds.height - local.y) / s)
@@ -186,6 +207,7 @@ final class MeadowStageHost: NSView {
     }
 
     func play(photo: PhotoActivity) {
+        reaction = nil
         autoplay = false
         action = .idle
         photoActivity = photo
@@ -193,12 +215,29 @@ final class MeadowStageHost: NSView {
     }
 
     func play(base: MeadowBaseAction, voiceDuration: Double = 0.82, caller: Pet? = nil) {
+        reaction = nil
         autoplay = false
         photoActivity = nil
         action = base
         voiceLength = voiceDuration
         callingPet = caller
         restart()
+    }
+
+    func previewKeyBeat() {
+        guard !reduced && !focusCalm else { return }
+        reaction = nil
+        if previewKeys == nil { previewKeys = KeyMotion() }
+        previewKeys?.hit(ProcessInfo.processInfo.systemUptime)
+    }
+
+    func react(_ mood: PawMood, target: Pet? = nil, preview: PawReaction.Gesture? = nil) {
+        reaction = nil
+        previewKeys = nil
+        guard !reduced, !focusCalm, let pet = target ?? pets.first, pets.contains(pet),
+              let gesture = preview ?? PawReaction.Gesture(mood: mood) else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        reaction = PawReaction(pet: pet, gesture: gesture, start: now, duration: gesture.duration * tempo)
     }
 
     func setAutoplay(_ enabled: Bool) {
@@ -488,6 +527,16 @@ final class MeadowStageHost: NSView {
                         p.photoAction = photoActivity.rawValue
                         p.photoPhase = min(1, t / photoActivity.duration)
                     }
+                    if let keys = previewKeys, !focusCalm, !reduced {
+                        let key = keys.sample(now)
+                        if key.level > 0 {
+                            p = Pose(t: now, typing: key.level, pawL: key.left, pawR: key.right)
+                            p.keySide = key.side
+                        } else if keys.sample(now + 0.18).level == 0 { previewKeys = nil }
+                    }
+                    if let cue = reaction, cue.pet == pet, !focusCalm, !reduced, cue.phase(at: now) < 1 {
+                        p = cue.gesture.pose(phase: cue.phase(at: now), clock: now)
+                    }
                     return (pet, p, arriving(pet, at: home(pet), age: age))
                 }
             }
@@ -495,12 +544,20 @@ final class MeadowStageHost: NSView {
             for (pet, pose, place) in actors {
                 displayed[pet] = place
                 let transition = transitions[pet.rawValue]
+                let tracks = showsThought(for: pet)
+                if tracks != transition.tracksThought { transition.tracksThought = tracks }
                 saved {
                     translate(place.x, Double(world.height) - place.foot - 40 * place.size)
                     scale(place.size, place.size)
                     Effects.behind(pet, pose)
                     drawPet(pet, pose, transition: reduced ? nil : transition, clock: now, builtin: forceBuiltin, night: dusk > 0.5, overrideCustom: overrideCustomPet, previewWardrobe: previewWardrobe)
                     Effects.above(pet, pose)
+                }
+                if tracks, let thoughtAnchor {
+                    let crown = (!reduced ? transition.thoughtCrown : nil) ?? CGPoint(x: 0, y: 55)
+                    let centerY = world.height - place.foot - 40 * place.size
+                    thoughtAnchor.track(CGPoint(x: (place.x + crown.x * place.size) * s,
+                                                y: (centerY - crown.y * place.size) * s))
                 }
             }
 
@@ -566,11 +623,21 @@ struct MeadowStageView: NSViewRepresentable {
     var clipRadius: CGFloat = 20
     var onDropPhotos: (([URL]) -> Void)? = nil
     var onTapFirefly: (() -> Void)? = nil
+    var reaction: PawMood? = nil
+    var reactionNonce = 0
+    var reactionPet: Pet? = nil
+    var previewGesture: PawReaction.Gesture? = nil
+    var previewBeat = 0
+    var thoughtAnchor: MeadowThoughtAnchor? = nil
 
     final class Coordinator {
         var lastActivityNonce = -1
         var lastBaseNonce = -1
         var lastAutoplay = false
+        var lastMood: PawMood?
+        var lastReactionPet: Pet?
+        var lastReactionNonce = 0
+        var lastPreviewBeat = 0
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -601,6 +668,19 @@ struct MeadowStageView: NSViewRepresentable {
         if context.coordinator.lastBaseNonce != baseActionNonce {
             context.coordinator.lastBaseNonce = baseActionNonce
             if let baseAction { nsView.play(base: baseAction) }
+        }
+        nsView.thoughtAnchor = thoughtAnchor
+        nsView.thoughtPet = reactionPet
+        if context.coordinator.lastMood != reaction || context.coordinator.lastReactionNonce != reactionNonce ||
+            context.coordinator.lastReactionPet != reactionPet {
+            context.coordinator.lastMood = reaction
+            context.coordinator.lastReactionNonce = reactionNonce
+            context.coordinator.lastReactionPet = reactionPet
+            nsView.react(reaction ?? .neutral, target: reactionPet, preview: previewGesture)
+        }
+        if previewBeat != context.coordinator.lastPreviewBeat {
+            context.coordinator.lastPreviewBeat = previewBeat
+            if previewBeat != 0 { nsView.previewKeyBeat() }
         }
     }
 }

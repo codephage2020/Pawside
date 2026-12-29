@@ -378,7 +378,7 @@ function renderSettings() {
     b.setAttribute('aria-checked',String(key==='quiet'?!appState.quiet:!!appState[key]));
     if (key==='autostart') b.hidden=appState.portable;
   });
-  $('#profile-label').textContent=appState.portable?'便携版 · 本机独立存储':'';
+  $('#profile-label').textContent=appState.portable?'预览版 2 · 便携版 · 本机独立存储':'预览版 2 · 安装版';
   $('#countdown').textContent=appState.shiftNextText;
 }
 function choosePreference(key) {
