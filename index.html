@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>爪爪 Pawside · 给桌面添点毛茸茸</title>
-  <meta name="description" content="萨摩耶小白、孟加拉豹猫 66 和暹罗猫饭团，住在桌面上的三只小伙伴。陪你专注、敲键盘、玩接球。下载 Mac 或 Windows 预览版。">
+  <meta name="description" content="萨摩耶小白、孟加拉豹猫 66 和暹罗猫饭团，住在桌面上的三只小伙伴。直接在网页里体验换装、表情包、专注、抛接球和 AI 互联，也可以下载 Mac 或 Windows 预览版。">
   <meta name="theme-color" content="#f7efdb">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta property="og:locale" content="zh_CN">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://codephage2020.github.io/Pawside/">
   <meta property="og:title" content="爪爪 Pawside · 给桌面添点毛茸茸">
-  <meta property="og:description" content="小白、66 和饭团，陪你敲键盘，陪你玩，也陪你发呆。">
+  <meta property="og:description" content="小白、66 和饭团，陪你敲键盘，陪你玩，也陪你发呆。现在可以直接在网页里体验全部玩法。">
   <meta property="og:image" content="https://codephage2020.github.io/Pawside/assets/meadow.jpg">
   <meta property="og:image:alt" content="爪爪 Windows 控制台的草坪上坐着小白、66 和饭团">
   <meta property="og:image:width" content="1458">
@@ -20,7 +20,9 @@
   <link rel="canonical" href="https://codephage2020.github.io/Pawside/">
   <link rel="icon" type="image/webp" href="./assets/pawside.webp">
   <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./playground.css">
   <script src="./meadow.js" defer></script>
+  <script src="./playground.js" defer></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -36,6 +38,21 @@
     <symbol id="volume" viewBox="0 0 24 24"><path d="M11.5 4 6 8.5H3a1 1 0 0 0-1 1v5c0 .55.45 1 1 1h3l5.5 4.5Z"/></symbol>
     <symbol id="up" viewBox="0 0 24 24"><path d="M12 21V3M4 11l8-8 8 8"/></symbol>
     <symbol id="sketch" viewBox="0 0 70 42"><path d="M2 4c2 13 20 25 30 17 7-6-3-10-5-1-3 14 25 20 40 10m-10-3 11 2-5 10"/></symbol>
+    <symbol id="home" viewBox="0 0 24 24"><path d="M3.5 11.2 12 4l8.5 7.2M5.5 10v9.5h13V10M9.5 19.5v-5h5v5"/></symbol>
+    <symbol id="shirt" viewBox="0 0 24 24"><path d="M8 4 4.5 5.8 2.5 9.5l4 2.3 1.2-2V20h8.6V9.8l1.2 2 4-2.3-2-3.7L16 4a4 4 0 0 1-8 0Z"/></symbol>
+    <symbol id="smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.2 14.2a4.6 4.6 0 0 0 7.6 0M8.8 9.4h.05M15.2 9.4h.05"/></symbol>
+    <symbol id="timer" viewBox="0 0 24 24"><circle cx="12" cy="13.2" r="7.8"/><path d="M12 9v4.6l3 1.8M9 2.8h6M12 2.8v2.4"/></symbol>
+    <symbol id="sparkles" viewBox="0 0 24 24"><path d="M12 3.2c.5 4.4 2.3 6.2 6.8 6.8-4.5.6-6.3 2.4-6.8 6.8-.5-4.4-2.3-6.2-6.8-6.8 4.5-.6 6.3-2.4 6.8-6.8ZM18.8 15.6c.25 2.2 1.15 3.1 3.4 3.4-2.25.3-3.15 1.2-3.4 3.4-.25-2.2-1.15-3.1-3.4-3.4 2.25-.3 3.15-1.2 3.4-3.4Z"/></symbol>
+    <symbol id="ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5 5.4c3.8 2.7 4.6 7.1 1.9 12.1M19 5.4c-3.8 2.7-4.6 7.1-1.9 12.1"/></symbol>
+    <symbol id="feather" viewBox="0 0 24 24"><path d="M20 4c-5.8-.8-11 2.6-12.8 8.5-.6 2-.4 3.7.1 5.1L4 20M8.5 15c3.4.4 8-1.7 10-7.7M8 15l4.3-1.3"/></symbol>
+    <symbol id="heart" viewBox="0 0 24 24"><path d="M12 20.2C6 16.3 3 13.2 3 9.3A4.8 4.8 0 0 1 12 6.6a4.8 4.8 0 0 1 9 2.7c0 3.9-3 7-9 10.9Z"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M8 5.2 19 12 8 18.8Z"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="reset" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.3-5.4L4.5 8.5M4.5 4v4.5H9"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.6"/><path d="m16 16 4.5 4.5"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11"/></symbol>
+    <symbol id="wand" viewBox="0 0 24 24"><path d="m4 20 11-11M14 4l1 2.2L17.2 7 15 8l-1 2.2L13 8 10.8 7 13 6.2 14 4ZM19 12l.7 1.5 1.5.7-1.5.7L19 16.4l-.7-1.5-1.5-.7 1.5-.7L19 12Z"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v11m0 0 4.2-4.2M12 14l-4.2-4.2M4.5 16.5v3.2h15v-3.2"/></symbol>
   </svg>
   <main>
     <section class="hero" id="top" aria-labelledby="title">
@@ -46,6 +63,7 @@
           爪爪 <span>Pawside</span>
         </a>
         <nav aria-label="网站导航">
+          <a class="play-link" href="#playground">在线体验</a>
           <a class="guide-link" href="#guide">安装指南</a>
           <div class="nav-glass glass">
             <button class="enhance circle theme" type="button" aria-label="切换至夜晚" title="切换至夜晚">
@@ -59,15 +77,15 @@
         <h1 id="title">给桌面添点<span>毛茸茸<svg viewBox="0 0 214 18" preserveAspectRatio="none" aria-hidden="true"><path fill="currentColor" stroke="none" d="M2 12C48 1 132-5 207 6c7 1 5 6 0 6C151 6 95 5 38 12Q6 18 2 16c-2 0-2-3 0-4Z"/></svg></span></h1>
         <p>三只桌宠，陪你敲键盘、玩接球，也陪你发呆。</p>
         <div class="actions">
-          <a class="mac download" href="https://github.com/codephage2020/Pawside/releases/download/v1.0.0-preview.1/Pawside-macOS-arm64.dmg">
+          <a class="mac download" href="https://github.com/codephage2020/Pawside/releases/download/v1.0.0-preview.2/Pawside-macOS-arm64.dmg">
             <svg aria-hidden="true"><use href="#apple"/></svg>下载 Mac 预览版
           </a>
-          <a class="windows glass" href="https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.1/Pawside-Windows-x64-Setup.exe">
+          <a class="windows glass" href="https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.4/Pawside-Windows-x64-Setup.exe">
             <svg aria-hidden="true"><use href="#windows-icon"/></svg>下载 Windows 预览版
           </a>
         </div>
-        <p class="meta" data-os="mac">Apple 芯片 <i>·</i> macOS 14+ <i>·</i> 20.6 MB <i>·</i> <a href="#install">尚未公证</a></p>
-        <p class="meta" data-os="windows" hidden>Windows 10 / 11 x64 <i>·</i> 33.3 MB <i>·</i> <a href="#windows">尚未签名</a></p>
+        <p class="meta" data-os="mac">Apple 芯片 <i>·</i> macOS 14+ <i>·</i> 25 MB <i>·</i> <a href="#install">尚未公证</a></p>
+        <p class="meta" data-os="windows" hidden>Windows 10 / 11 x64 <i>·</i> 42.2 MB <i>·</i> <a href="#windows">尚未签名</a></p>
       </div>
       <div class="stage" role="group" aria-label="认识三只伙伴，点它们打招呼">
         <div class="field">
@@ -97,6 +115,252 @@
         <p class="sr" role="status"></p>
       </div>
     </section>
+    <section class="playground enhance" id="playground" aria-labelledby="playground-title">
+      <div class="playground-head">
+        <p class="eyebrow">在线体验</p>
+        <h2 id="playground-title">整个小屋，先在网页里玩一遍</h2>
+        <p>换装、做表情包、抛接球、开专注，还能看桌宠怎样跟进 AI 任务与插件。操作都在这台设备上完成。</p>
+      </div>
+      <div class="console" id="console">
+        <div class="console-bar">
+          <div class="console-brand">
+            <svg aria-hidden="true"><use href="#paw"/></svg>
+            <b>爪爪小屋</b><span>网页体验</span>
+          </div>
+          <div class="console-tabs" role="tablist" aria-label="体验功能">
+            <button type="button" role="tab" id="tab-meadow" aria-controls="panel-meadow" aria-selected="true" tabindex="0" data-tab="meadow"><svg aria-hidden="true"><use href="#home"/></svg><span>草地</span></button>
+            <button type="button" role="tab" id="tab-wardrobe" aria-controls="panel-wardrobe" aria-selected="false" tabindex="-1" data-tab="wardrobe"><svg aria-hidden="true"><use href="#shirt"/></svg><span>衣橱</span></button>
+            <button type="button" role="tab" id="tab-sticker" aria-controls="panel-sticker" aria-selected="false" tabindex="-1" data-tab="sticker"><svg aria-hidden="true"><use href="#smile"/></svg><span>表情</span></button>
+            <button type="button" role="tab" id="tab-focus" aria-controls="panel-focus" aria-selected="false" tabindex="-1" data-tab="focus"><svg aria-hidden="true"><use href="#timer"/></svg><span>专注</span></button>
+            <button type="button" role="tab" id="tab-ai" aria-controls="panel-ai" aria-selected="false" tabindex="-1" data-tab="ai"><svg aria-hidden="true"><use href="#sparkles"/></svg><span>AI 互联</span></button>
+            <button type="button" role="tab" id="tab-cursor" aria-controls="panel-cursor" aria-selected="false" tabindex="-1" data-tab="cursor"><svg aria-hidden="true"><use href="#paw"/></svg><span>光标</span></button>
+          </div>
+          <button class="sound console-sound" type="button" aria-label="伙伴叫声" title="打开伙伴叫声" aria-pressed="false">
+            <svg aria-hidden="true"><use href="#volume"/><path class="mute" d="m16.5 9 6 6m0-6-6 6"/><path class="audible" d="M16 9a4.3 4.3 0 0 1 0 6m3.2-9.2a8.9 8.9 0 0 1 0 12.4"/></svg>
+          </button>
+        </div>
+        <div class="console-body">
+          <section class="tab-panel" id="panel-meadow" role="tabpanel" aria-labelledby="tab-meadow" tabindex="0">
+            <div class="meadow-scene" id="pg-scene" data-mode="free">
+              <div class="roster" role="group" aria-label="值班伙伴">
+                <span>值班</span>
+                <button type="button" data-roster="all" aria-pressed="true">全队</button>
+                <button type="button" data-roster="bai" aria-pressed="false">小白</button>
+                <button type="button" data-roster="liu" aria-pressed="false">66</button>
+                <button type="button" data-roster="fan" aria-pressed="false">饭团</button>
+              </div>
+              <p class="scene-hint" id="pg-hint">点伙伴打招呼，或者选一个玩具一起玩</p>
+              <div class="pg-field" id="pg-field">
+                <button class="pg-pet bai" type="button" data-pet="bai" aria-label="和萨摩耶小白打招呼">
+                  <span class="pg-portrait" data-pet="bai" aria-hidden="true"></span>
+                </button>
+                <button class="pg-pet liu" type="button" data-pet="liu" aria-label="和孟加拉豹猫 66 打招呼">
+                  <span class="pg-portrait" data-pet="liu" aria-hidden="true"></span>
+                </button>
+                <button class="pg-pet fan" type="button" data-pet="fan" aria-label="和暹罗猫饭团打招呼">
+                  <span class="pg-portrait" data-pet="fan" aria-hidden="true"></span>
+                </button>
+              </div>
+              <div class="pg-feather" id="pg-feather" aria-hidden="true">
+                <svg viewBox="0 0 48 48"><path d="M41 7C28 4 14 10 10 24c-1 4-1 8 1 11L5 42l3 3 7-7c7 2 15-1 20-8 3-5 5-12 6-23Z" fill="#ffb85c" stroke="#9c5b1d" stroke-width="2.4"/><path d="M35 14c-6 5-12 11-20 20M18 24l10 1M24 18l2 9" fill="none" stroke="#9c5b1d" stroke-width="2"/></svg>
+              </div>
+              <button class="pg-ball" id="pg-ball" type="button" aria-label="拖住网球甩出去，或按回车抛球" hidden>
+                <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#d7ea55"/><path d="M8 10c10 6 12 21 5 31M40 10c-10 6-12 21-5 31" fill="none" stroke="#fffbe6" stroke-width="3.2"/><ellipse cx="17" cy="15" rx="6" ry="3" fill="#f4ffa8" opacity=".8" transform="rotate(-30 17 15)"/></svg>
+              </button>
+              <div class="pg-fx" id="pg-fx" aria-hidden="true"></div>
+            </div>
+            <div class="meadow-dock">
+              <div class="tool-group" role="group" aria-label="动作和玩具">
+                <button type="button" data-play="greet"><svg aria-hidden="true"><use href="#paw"/></svg><span>打招呼</span></button>
+                <button type="button" data-play="bubbles" aria-pressed="false"><svg aria-hidden="true"><use href="#bubbles"/></svg><span>吹泡泡</span></button>
+                <button type="button" data-play="feather" aria-pressed="false"><svg aria-hidden="true"><use href="#feather"/></svg><span>逗猫羽毛</span></button>
+                <button type="button" data-play="ball" aria-pressed="false"><svg aria-hidden="true"><use href="#ball"/></svg><span>抛接球</span></button>
+                <button type="button" data-play="rest" aria-pressed="false"><svg aria-hidden="true"><use href="#nap"/></svg><span>打个盹</span></button>
+              </div>
+              <label class="typing-demo" for="pg-typing">
+                <svg aria-hidden="true"><use href="#keyboard"/></svg>
+                <span>敲几个字，它们会跟着拍爪</span>
+                <input id="pg-typing" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60" placeholder="在这里随便敲点字…">
+              </label>
+            </div>
+            <p class="sr" role="status" id="pg-status"></p>
+          </section>
+
+          <section class="tab-panel wardrobe-panel" id="panel-wardrobe" role="tabpanel" aria-labelledby="tab-wardrobe" tabindex="0" hidden>
+            <div class="wd-stage">
+              <div class="pet-picker" role="group" aria-label="试穿伙伴">
+                <button type="button" data-wd-pet="bai" aria-pressed="true">小白</button>
+                <button type="button" data-wd-pet="liu" aria-pressed="false">66</button>
+                <button type="button" data-wd-pet="fan" aria-pressed="false">饭团</button>
+              </div>
+              <div class="wd-pet" id="wd-pet" data-pet="bai">
+                <span class="wd-portrait" id="wd-portrait" data-pet="bai" data-frame="0" aria-hidden="true"></span>
+                <span class="wd-dress" id="wd-dress" aria-hidden="true"></span>
+              </div>
+              <p class="wd-line" id="wd-line" role="status">小白开心摇尾巴：「新衣服真合身，汪！」</p>
+            </div>
+            <div class="wd-controls">
+              <div class="wd-head">
+                <h3>伙伴衣橱</h3>
+                <div class="wd-head-actions">
+                  <button class="mini glass" id="wd-random" type="button"><svg aria-hidden="true"><use href="#wand"/></svg>随机搭配</button>
+                  <button class="mini glass" id="wd-to-sticker" type="button"><svg aria-hidden="true"><use href="#smile"/></svg>做表情包</button>
+                </div>
+              </div>
+              <div class="wd-presets">
+                <span class="control-label">一键套装</span>
+                <div class="chip-row" id="wd-presets" role="group" aria-label="套装搭配"></div>
+              </div>
+              <div class="wd-cats" id="wd-cats"></div>
+              <p class="fineprint">穿搭只在本次网页体验里生效，回到桌面版会保存到你的小屋。</p>
+            </div>
+            <p class="sr" role="status" id="wd-status"></p>
+          </section>
+
+          <section class="tab-panel sticker-panel" id="panel-sticker" role="tabpanel" aria-labelledby="tab-sticker" tabindex="0" hidden>
+            <div class="sticker-stage">
+              <canvas id="sticker-canvas" width="480" height="480" role="img" aria-label="表情包预览：小白，收到！"></canvas>
+              <div class="sticker-actions">
+                <button class="mini glass" id="sticker-shuffle" type="button"><svg aria-hidden="true"><use href="#wand"/></svg>随机一张</button>
+                <button class="primary" id="sticker-generate" type="button"><svg aria-hidden="true"><use href="#sparkles"/></svg>生成表情</button>
+                <a class="mini glass" id="sticker-download" href="#" download="爪爪表情-收到！.png" aria-disabled="true"><svg aria-hidden="true"><use href="#download"/></svg>保存 PNG</a>
+              </div>
+            </div>
+            <div class="sticker-controls">
+              <div class="control-line">
+                <span class="control-label">主角</span>
+                <div class="seg" id="sticker-pets" role="group" aria-label="表情主角"></div>
+              </div>
+              <div class="control-line">
+                <span class="control-label">动作</span>
+                <div class="chip-row" id="sticker-moods" role="group" aria-label="表情动作"></div>
+              </div>
+              <div class="control-line">
+                <span class="control-label">底色</span>
+                <div class="swatches" id="sticker-palettes" role="group" aria-label="表情底色"></div>
+              </div>
+              <div class="control-line">
+                <span class="control-label">配文</span>
+                <div class="caption-row">
+                  <input id="sticker-caption" type="text" maxlength="12" value="收到！" autocomplete="off" aria-label="表情配文，最多 12 个字">
+                </div>
+                <div class="chip-row caption-chips" id="sticker-captions" role="group" aria-label="常用配文"></div>
+              </div>
+              <p class="fineprint">表情由浏览器实时绘制，保存为 480 × 480 PNG。</p>
+              <p class="sr" role="status" id="sticker-status"></p>
+            </div>
+          </section>
+
+          <section class="tab-panel focus-panel" id="panel-focus" role="tabpanel" aria-labelledby="tab-focus" tabindex="0" hidden>
+            <div class="focus-stage">
+              <button class="focus-pet" id="focus-pet" type="button" aria-label="切换陪伴伙伴">
+                <span class="focus-portrait" id="focus-portrait" data-pet="bai" aria-hidden="true"></span>
+                <span class="focus-pet-name" id="focus-pet-name">小白陪你</span>
+              </button>
+              <div class="focus-dial">
+                <svg class="focus-ring" viewBox="0 0 240 240" aria-hidden="true">
+                  <circle class="ring-track" cx="120" cy="120" r="104"></circle>
+                  <circle class="ring-fill" id="focus-ring" cx="120" cy="120" r="104"></circle>
+                </svg>
+                <div class="focus-time"><b id="focus-clock">25:00</b><span id="focus-state">准备开始</span></div>
+              </div>
+              <div class="focus-controls">
+                <div class="seg" id="focus-presets" role="group" aria-label="专注时长">
+                  <button type="button" data-focus-min="15" aria-pressed="false">15 分钟</button>
+                  <button type="button" data-focus-min="25" aria-pressed="true">25 分钟</button>
+                  <button type="button" data-focus-min="45" aria-pressed="false">45 分钟</button>
+                </div>
+                <div class="focus-buttons">
+                  <button id="focus-toggle" class="primary" type="button"><svg aria-hidden="true"><use href="#play"/></svg><span>开始专注</span></button>
+                  <button id="focus-reset" class="mini glass" type="button"><svg aria-hidden="true"><use href="#reset"/></svg>重置</button>
+                </div>
+              </div>
+              <div class="focus-fx" id="focus-fx" aria-hidden="true"></div>
+              <p class="sr" role="status" id="focus-status"></p>
+            </div>
+            <aside class="focus-stats">
+              <div class="stat-cards">
+                <div class="stat-card"><span>今天专注</span><b id="focus-total">0 分钟</b></div>
+                <div class="stat-card"><span>今日互动</span><b id="play-total">0 次</b></div>
+              </div>
+              <div class="chart-head"><b>近 7 天</b><span>专注分钟</span></div>
+              <div class="chart" id="focus-chart" role="img" aria-label="近 7 天专注分钟柱状图"></div>
+              <p class="fineprint">计时在浏览器里进行，切到别的分页也会继续走。</p>
+            </aside>
+          </section>
+
+          <section class="tab-panel ai-panel" id="panel-ai" role="tabpanel" aria-labelledby="tab-ai" tabindex="0" hidden>
+            <div class="ai-stage">
+              <div class="ai-head"><h3>桌宠怎样跟进任务</h3><span class="demo-tag">本地演示</span></div>
+              <div class="ai-scene">
+                <span class="ai-pet paw-sprite" id="ai-pet" data-pet="bai" aria-hidden="true"></span>
+                <p class="ai-placeholder" id="ai-placeholder">点下面的按钮，看任务卡片出现在伙伴旁边</p>
+                <div class="ai-bubble" id="ai-bubble" hidden>
+                  <div class="ai-bubble-head"><span class="dot" aria-hidden="true"></span><b id="ai-title">Codex 搭子</b><span id="ai-meta">活跃会话直投</span></div>
+                  <p id="ai-text">正在整理本周待办…</p>
+                  <div class="ai-progress" id="ai-progress"><i id="ai-progress-bar"></i></div>
+                  <div class="ai-actions" id="ai-actions" hidden></div>
+                </div>
+              </div>
+              <div class="ai-buttons">
+                <button type="button" class="primary" id="ai-start"><svg aria-hidden="true"><use href="#sparkles"/></svg>开始一个任务</button>
+                <button type="button" class="mini glass" id="ai-ask">提问并等我回答</button>
+                <button type="button" class="mini glass" id="ai-done">直接完成</button>
+              </div>
+              <p class="fineprint">这里是任务卡片与回复流程的演示，真实 AI 连接会在桌面版里完成。</p>
+              <p class="sr" role="status" id="ai-status"></p>
+            </div>
+            <div class="market">
+              <div class="market-head"><h3>插件市场</h3><span class="demo-tag">本地演示</span></div>
+              <div class="market-tools">
+                <label class="search"><svg aria-hidden="true"><use href="#search"/></svg><input id="market-search" type="search" placeholder="搜索插件" aria-label="搜索插件"></label>
+                <div class="seg market-filter" id="market-filter" role="group" aria-label="插件分类">
+                  <button type="button" data-market-cat="all" aria-pressed="true">全部</button>
+                  <button type="button" data-market-cat="开发" aria-pressed="false">开发</button>
+                  <button type="button" data-market-cat="输入法" aria-pressed="false">输入法</button>
+                  <button type="button" data-market-cat="效率" aria-pressed="false">效率</button>
+                </div>
+              </div>
+              <div class="market-list" id="market-list"></div>
+              <p class="market-foot" id="market-foot">演示市场不会安装到你的电脑。真实插件会校验来源和包摘要。</p>
+              <p class="sr" role="status" id="market-status"></p>
+            </div>
+          </section>
+
+          <section class="tab-panel cursor-panel" id="panel-cursor" role="tabpanel" aria-labelledby="tab-cursor" tabindex="0" hidden>
+            <div class="cursor-copy">
+              <h3>把爪爪设成指针</h3>
+              <p>选一位伙伴，把鼠标移进右边的草地。它会跟着你，按下时还会轻轻按一下。</p>
+              <div class="seg" id="cursor-picker" role="group" aria-label="光标伙伴">
+                <button type="button" data-cursor="bai" aria-pressed="true">小白</button>
+                <button type="button" data-cursor="liu" aria-pressed="false">66</button>
+                <button type="button" data-cursor="fan" aria-pressed="false">饭团</button>
+              </div>
+              <ul class="cursor-notes">
+                <li>桌面版在文本、链接和调整窗口时切回系统指针。</li>
+                <li>隐藏桌宠时，指针也会一起还原。</li>
+              </ul>
+            </div>
+            <div class="cursor-pad" id="cursor-pad" aria-label="爪爪光标试用区">
+              <div class="cursor-pad-hint" id="cursor-hint">把鼠标移进来试试</div>
+              <div class="cursor-pad-grass" aria-hidden="true"></div>
+              <img id="cursor-paw" src="./assets/bai-paw.png" alt="" width="56" height="56" hidden>
+            </div>
+            <div class="cursor-cta">
+              <p>网页里已经试过一遍，桌面版还有悬浮跟随、全局热键和真实的本机 AI 互联。</p>
+              <div class="actions">
+                <a class="mac download" href="https://github.com/codephage2020/Pawside/releases/download/v1.0.0-preview.2/Pawside-macOS-arm64.dmg">
+                  <svg aria-hidden="true"><use href="#apple"/></svg>下载 Mac 预览版
+                </a>
+                <a class="windows glass" href="https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.4/Pawside-Windows-x64-Setup.exe">
+                  <svg aria-hidden="true"><use href="#windows-icon"/></svg>下载 Windows 预览版
+                </a>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
     <section class="guide" id="guide" aria-labelledby="guide-title">
       <div class="guide-title">
         <h2 id="guide-title">带它们回家</h2>
@@ -106,19 +370,23 @@
       <div class="questions">
         <details id="install" open>
           <summary>怎样在 Mac 上安装爪爪？</summary>
-          <p>Mac 预览版 1 适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。预览版使用临时签名，尚未经过 Apple 公证，系统可能会阻止启动。<a href="https://github.com/codephage2020/Pawside/blob/main/macOS/README.md#校验安装包">查看校验方法</a></p>
+          <p>Mac 预览版 2 适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。预览版使用临时签名，尚未经过 Apple 公证，系统可能会阻止启动。<a href="https://github.com/codephage2020/Pawside/blob/main/macOS/README.md#校验安装包">查看校验方法</a></p>
           <ol>
-            <li><a href="https://github.com/codephage2020/Pawside/releases/download/v1.0.0-preview.1/Pawside-macOS-arm64.dmg">下载 Mac 预览版</a>，打开 DMG，把「爪爪」拖到「应用程序」。</li>
+            <li><a href="https://github.com/codephage2020/Pawside/releases/download/v1.0.0-preview.2/Pawside-macOS-arm64.dmg">下载 Mac 预览版</a>，打开 DMG，把「爪爪」拖到「应用程序」。</li>
             <li>启动「爪爪」。点菜单栏的爪印，再点小屋图标，就能见到它们。</li>
           </ol>
         </details>
         <details id="windows">
           <summary>怎样在 Windows 上安装爪爪？</summary>
-          <p>Windows 预览版 1 适用于 Windows 10 / 11 x64，控制台需要 <a href="https://developer.microsoft.com/microsoft-edge/webview2/">Microsoft Edge WebView2 运行时</a>。预览版尚未签名，系统可能提示发布者未知。<a href="https://github.com/codephage2020/Pawside/blob/main/windows/README.md#安装与校验">查看校验方法</a></p>
+          <p>Windows 预览版 4 适用于 Windows 10 / 11 x64，控制台需要 <a href="https://developer.microsoft.com/microsoft-edge/webview2/">Microsoft Edge WebView2 运行时</a>。预览版尚未签名，系统可能提示发布者未知。<a href="https://github.com/codephage2020/Pawside/blob/main/windows/README.md#安装与校验">查看校验方法</a></p>
           <ol>
-            <li><a href="https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.1/Pawside-Windows-x64-Setup.exe">下载安装版</a>，双击运行，跟随提示完成安装。也可<a href="https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.1/Pawside-Windows-x64-Portable.zip">下载便携版</a>，完整解压后运行 PawTrio-Glass.exe。</li>
+            <li><a href="https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.4/Pawside-Windows-x64-Setup.exe">下载安装版</a>，双击运行，跟随提示完成安装。也可<a href="https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.4/Pawside-Windows-x64-Portable.zip">下载便携版</a>，完整解压后运行 PawTrio-Glass.exe。</li>
             <li>启动「爪爪」，点任务栏通知区域的爪印打开控制台。两个版本分别保存设置和陪伴记录。</li>
           </ol>
+        </details>
+        <details>
+          <summary>网页体验和桌面版有什么区别？</summary>
+          <p>上方的小屋把草地互动、换装、表情包、专注计时、AI 任务和插件市场都做成了可以直接操作的网页演示，所有操作只在这台设备上完成。桌面版还会把伙伴放到桌面上，支持全局热键、爪爪指针、真实的 AI 互联与插件安装。</p>
         </details>
         <details>
           <summary>怎么陪它们玩？</summary>

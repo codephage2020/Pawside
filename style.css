@@ -78,6 +78,14 @@ header {
 nav { gap: 22px; font-size: 15px; font-weight: 600; }
 .guide-link { padding: 12px 0; }
 .guide-link:hover, footer a:not(.circle):hover { text-decoration: underline; text-underline-offset: .35em; }
+.play-link {
+  padding: 10px 16px; border-radius: 99px; color: var(--ink);
+  background: var(--raised);
+  box-shadow: 0 2px 8px rgb(55 50 25 / 12%), inset 0 1px 0 #ffffff99;
+  transition: transform var(--turn), background-color var(--turn);
+}
+:root[data-night] .play-link { color: #21362d; }
+.play-link:hover { transform: translateY(-1px); }
 .nav-glass { padding: 2px; border-radius: 50px; gap: 1px; }
 .nav-glass .circle:last-child { position: relative; }
 .nav-glass .theme + a::before, .sound::before {
@@ -324,6 +332,8 @@ html:not(.ready) .enhance, html:not(.ready) .nav-glass a::before { display: none
 }
 @media (max-width: 520px) {
   :root { --edge: clamp(15px, 5vw, 26px); }
+  .guide-link { display: none; }
+  .play-link { padding: 9px 13px; font-size: 13px; }
   .hero { min-height: max(568px, 100svh); }
   header { padding-top: calc(14px + env(safe-area-inset-top)); }
   .brand { font-size: 20px; }

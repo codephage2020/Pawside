@@ -22,7 +22,7 @@
   const modes = [...document.querySelectorAll('[data-mode]')];
   const status = document.querySelector('[role="status"]');
   const theme = document.querySelector('.theme');
-  const sound = document.querySelector('.sound');
+  const soundButtons = [...document.querySelectorAll('.sound')];
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const dark = matchMedia('(prefers-color-scheme: dark)');
   const clips = new Map();
@@ -50,24 +50,37 @@
   });
 
   // Sounds are fetched only in response to a user gesture.
-  function voice(pet) {
+  function syncSound() {
+    soundButtons.forEach(button => {
+      button.setAttribute('aria-pressed', String(audible));
+      button.title = audible ? '关闭伙伴叫声' : '打开伙伴叫声';
+      button.setAttribute('aria-label', audible ? '关闭伙伴叫声' : '打开伙伴叫声');
+    });
+  }
+  function voice(name) {
     if (!audible) return;
-    if (!clips.has(pet)) clips.set(pet, new Audio('./assets/' + pet.dataset.pet + '.wav'));
+    if (!clips.has(name)) clips.set(name, new Audio('./assets/' + name + '.wav'));
     playing?.pause();
-    playing = clips.get(pet);
+    playing = clips.get(name);
     playing.currentTime = 0;
     playing.volume = 0.42;
     playing.play().catch(error => {
       if (error.name !== 'AbortError') status.textContent = '暂时无法播放叫声。';
     });
   }
-  sound.addEventListener('click', () => {
-    audible = !audible;
-    sound.setAttribute('aria-pressed', String(audible));
-    sound.title = audible ? '关闭伙伴叫声' : '打开伙伴叫声';
-    if (audible) voice(pets[0]);
-    else playing?.pause();
+  soundButtons.forEach(button => {
+    button.addEventListener('click', () => {
+      audible = !audible;
+      syncSound();
+      if (audible) voice(pets[0].dataset.pet);
+      else playing?.pause();
+    });
   });
+  syncSound();
+  window.PawsideSound = {
+    get enabled() { return audible; },
+    play(name) { voice(name); }
+  };
 
   function pose(pet, frame) {
     pet.querySelector('.portrait').dataset.frame = frame;
@@ -99,7 +112,7 @@
   }
   function greet(pet, i, speak = true) {
     brief(pet, mode === 'rest' ? 10 : 3, 1200);
-    if (speak) voice(pet);
+    if (speak) voice(pet.dataset.pet);
     const heart = document.createElement('span');
     heart.className = 'heart';
     heart.textContent = '♥';
