@@ -4,8 +4,8 @@
 
 <p align="center">
   <strong><a href="https://github.com/codephage2020/Pawside/releases/download/v1.0.0-preview.1/Pawside-macOS-arm64.dmg">下载 Mac 预览版</a></strong>
+  · <strong><a href="https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.1/Pawside-Windows-x64-Setup.exe">下载 Windows 预览版</a></strong>
   · <a href="https://github.com/codephage2020/Pawside/releases">版本记录</a>
-  · <a href="windows/README.md">构建 Windows 版</a>
   · <a href="https://github.com/codephage2020/Pawside/issues/new/choose">反馈问题或建议</a>
 </p>
 
@@ -21,7 +21,9 @@
 
 预览版采用临时签名，尚未经过 Apple 公证，系统可能会阻止启动。[查看安装包校验方法](macOS/README.md#校验安装包)
 
-**Windows**　目前提供 [Windows 10 / 11 x64 源码和打包脚本](windows/README.md)。可在 Mac 上生成安装程序和便携版。
+**Windows**　[预览版 1](https://github.com/codephage2020/Pawside/releases/tag/windows-v1.0.0-preview.1) 适用于 Windows 10 / 11 x64。运行安装程序后，点任务栏通知区域的爪印打开控制台。也可以[下载便携版](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.1/Pawside-Windows-x64-Portable.zip)。
+
+控制台需要 Microsoft Edge WebView2 运行时。预览版尚未签名，系统可能提示发布者未知。[查看安装与校验方法](windows/README.md#安装与校验)
 
 ## 和它们玩一会儿
 

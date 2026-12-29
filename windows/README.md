@@ -2,7 +2,23 @@
 
 # 爪爪 Windows 版
 
-本目录提供 Windows 10 / 11 x64 客户端源码。桌面伙伴由 Win32 绘制，控制台使用 Microsoft Edge WebView2。目标电脑需要安装 WebView2 Runtime。
+**[下载安装版 · 33.3 MB](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.1/Pawside-Windows-x64-Setup.exe)**　·　[下载便携版 · 33.1 MB](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.1/Pawside-Windows-x64-Portable.zip)　·　[预览版 1 发布说明](https://github.com/codephage2020/Pawside/releases/tag/windows-v1.0.0-preview.1)
+
+适用于 Windows 10 / 11 x64。桌面伙伴由 Win32 绘制，控制台需要 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。
+
+## 安装与校验
+
+预览版尚未签名，Windows 可能提示发布者未知。在下载目录打开 PowerShell，运行对应文件的命令，将结果与 [SHA256SUMS](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.1/SHA256SUMS) 中同名文件的值核对。仅在校验值一致时运行。
+
+```powershell
+Get-FileHash .\Pawside-Windows-x64-Setup.exe -Algorithm SHA256
+Get-FileHash .\Pawside-Windows-x64-Portable.zip -Algorithm SHA256
+```
+
+- **安装版**　双击安装程序，为当前用户安装。更新时沿用原安装目录和设置。
+- **便携版**　完整解压 ZIP，双击 `PawTrio-Glass.exe`。请保留同目录的 `WebView2Loader.dll`。便携版独立保存设置与陪伴记录。
+
+切换版本前，在任务栏通知区域右键点击爪印，选择「退出爪爪」，避免两套伙伴同时出场。
 
 ## 在 Mac 上构建
 
