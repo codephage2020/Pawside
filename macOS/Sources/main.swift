@@ -1737,7 +1737,7 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
         if down != 0 {lastMove=t}
         let count=keyCount()
         let localKeys=editing || (NSApp.isActive && (NSApp.keyWindow != nil || NSApp.modalWindow != nil))
-        var keyPressed=tracksKeys && count != previousCount && count != clickInput.controlKeyCount && !localKeys && !clicked
+        let keyPressed=tracksKeys && count != previousCount && count != clickInput.controlKeyCount && !localKeys && !clicked
         previousCount=count
         if hit != nil || keyPressed {paint=true}
         if shiftSession != nil {

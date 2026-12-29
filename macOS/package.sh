@@ -83,7 +83,21 @@ paw_lite_verify() {
 
     mkdir "$stage/smoke"
     CFFIXED_USER_HOME="$stage/smoke" TMPDIR="$stage/smoke/" python3 - "$base/MacOS/PawTrio" <<'PYTHON'
-import subprocess, sys
+import os, subprocess, sys
+from pathlib import Path
+
+# Check the final signed bundle, including the native executable and artwork.
+contents = Path(sys.argv[1]).parents[1]
+local_paths = (os.fsencode(Path.home()) + b"/", os.fsencode(Path.cwd()) + b"/")
+for path in contents.rglob("*"):
+    if path.is_symlink():
+        sys.exit("Unexpected link in app bundle: " + str(path.relative_to(contents)))
+    if path.is_file():
+        data = path.read_bytes()
+        if any(prefix in data for prefix in local_paths):
+            sys.exit("Local build path in " + str(path.relative_to(contents)))
+print("App bundle contains no local build paths or symlinks", flush=True)
+
 run = subprocess.run([sys.argv[1], "--check"], check=True, timeout=120, stdout=subprocess.PIPE, text=True)
 print(run.stdout, end="")
 for milestone in ("144 portrait frames", "Trio roster", "mouse passthrough, greeting and pause/resume OK"):
