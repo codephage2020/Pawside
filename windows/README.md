@@ -20,6 +20,24 @@ Get-FileHash .\Pawside-Windows-x64-Portable.zip -Algorithm SHA256
 
 切换版本前，在任务栏通知区域右键点击爪印，选择「退出爪爪」，避免两套伙伴同时出场。
 
+## 在 Windows 上构建
+
+使用 Windows 10 / 11 x64 和 Git for Windows 自带的 Git Bash。把 Zig、NSIS、Python x64 和 Node.js 加入构建进程的 `PATH`。已验证的组合为 Zig 0.17.1、NSIS 3.13、Python 3.14.11 和 Node.js 26。首次构建会从 NuGet 下载固定版本的 WebView2 SDK，并核对 SHA-256。
+
+在仓库根目录执行完整验证和打包。
+
+```bash
+bash scripts/ci-windows.sh
+```
+
+[验证脚本](../scripts/ci-windows.sh) 在 Windows 上运行发布规则、声音处理、接球和窗口避让测试。打包后，Windows 图像组件会直接读取两个程序的资源，解码动作图及换装图，逐帧验证合成效果。测试期间可继续使用桌面上的爪爪。
+
+验证通过的安装程序、便携包和 `SHA256SUMS` 位于 `.desktop-build/windows-release/`。
+
+### 更新换装素材与图标
+
+Windows 直接使用 [预渲染 PNG](assets/)。[素材清单](assets/SHA256SUMS) 会一起校验原画、图标、Swift 渲染源码和导出的 PNG。改动这些输入时，在 Mac 上运行 `python3 -I windows/build/assets.py --refresh`，把更新后的素材和清单随源码一起提交。
+
 ## 在 Mac 上构建
 
 在 macOS 上准备 Xcode 命令行工具、Swift、Zig、NSIS、Python 3、curl 和 unzip。已测试 Zig 0.17.1 和 NSIS 3.13。构建期间会用 Swift 渲染服饰素材，首次运行还会从 NuGet 下载固定版本的 WebView2 SDK 并核对 SHA-256。

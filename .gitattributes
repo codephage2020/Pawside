@@ -1,0 +1,9 @@
+# Git Bash and the embedded WebView must see the same bytes on both platforms.
+*.sh text eol=lf
+*.swift text eol=lf
+windows/src/*.js text eol=lf
+windows/src/*.html text eol=lf
+windows/src/*.css text eol=lf
+windows/assets/SHA256SUMS text eol=lf
+*.png binary
+*.wav binary

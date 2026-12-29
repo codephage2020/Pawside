@@ -1,7 +1,11 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+source windows/build/tools.sh
 export ZIG_LOCAL_CACHE_DIR="${ZIG_LOCAL_CACHE_DIR:-$PWD/.desktop-build/zig-cache}"
+if [[ ${OS:-} == Windows_NT ]]; then
+    ZIG_LOCAL_CACHE_DIR=$(cygpath -m "$ZIG_LOCAL_CACHE_DIR")
+fi
 ZIG="${ZIG:-zig}"
 bash windows/build/prepare.sh
 D=windows/build
@@ -23,8 +27,10 @@ H
 cp -f "$WV2_DLL" "$D/WebView2Loader.dll"
 
 "$ZIG" c++ -target x86_64-windows-gnu -O2 -std=c++17 -c work/Fetch.cpp -o "$D/Fetch.o"
-bash "$D/wardrobe.sh" .desktop-build/win-looks
-python3 -I "$D/resources.py"
+if [[ ${OS:-} != Windows_NT ]]; then
+    bash "$D/wardrobe.sh" .desktop-build/win-looks
+fi
+"${python_cmd[@]}" -I "$D/resources.py"
 compile_windows_app() {
     local output="$1"
     shift

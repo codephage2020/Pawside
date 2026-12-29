@@ -1,9 +1,10 @@
 #!/bin/bash
-# Run from a Mac with the local WebView2 SDK, Swift, Zig and NSIS installed.
+# Run from Git Bash on Windows x64 or Terminal on macOS.
 set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)
 cd "$ROOT"
 D=windows/build
+source "$D/tools.sh"
 mkdir -p .desktop-build
 stage=$(mktemp -d "$ROOT/.desktop-build/glass-windows.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
@@ -13,7 +14,7 @@ bash "$D/build.sh"
 setup="$stage/爪爪-Windows-Setup.exe"
 PAW_WIN_OUTPUT="$setup" bash "$D/package-installer.sh"
 
-python3 -I - "$setup" "$PAW_PORTABLE_EXE" "$D/WebView2Loader.dll" <<'PY'
+"${python_cmd[@]}" -I - "$setup" "$PAW_PORTABLE_EXE" "$D/WebView2Loader.dll" <<'PY'
 from pathlib import Path
 import shutil, sys, zipfile
 
@@ -55,4 +56,4 @@ for artifact in (archive, setup):
 print(f"便携版与 ZIP 已逐字节校验。输出目录为 {out}")
 PY
 
-shasum -a 256 ".desktop-build/Windows/"{爪爪-Windows-Setup.exe,PawTrio-Glass.zip}
+"${sha_cmd[@]}" ".desktop-build/Windows/"{爪爪-Windows-Setup.exe,PawTrio-Glass.zip}

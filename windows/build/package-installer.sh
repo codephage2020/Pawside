@@ -3,6 +3,7 @@ set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)
 BUILD_DIR="$ROOT/windows/build"
+source "$BUILD_DIR/tools.sh"
 EXE="$BUILD_DIR/PawTrio.exe"
 WV2="$BUILD_DIR/WebView2Loader.dll"
 OUTPUT="${PAW_WIN_OUTPUT:-$ROOT/爪爪-Windows-Setup.exe}"
@@ -19,7 +20,7 @@ fi
 
 verify_windows_app() {
     echo "==> 校验 $(basename "$1")、WebView2、离线资源与三只内置宠物"
-    python3 -IB - "$ROOT" "$1" "$WV2" "$2" <<'PY'
+    "${python_cmd[@]}" -IB - "$ROOT" "$1" "$WV2" "$2" <<'PY'
 import pathlib, struct, sys
 
 root = pathlib.Path(sys.argv[1])
@@ -146,13 +147,17 @@ if [[ -n "${PAW_PORTABLE_EXE:-}" ]]; then
 fi
 
 echo "==> 生成安装程序图标 PawTrio.ico"
-python3 -I "$BUILD_DIR/make_ico.py"
+"${python_cmd[@]}" -I "$BUILD_DIR/make_ico.py"
 
 echo "==> 打包 Windows 安装程序 -> $OUTPUT"
-makensis -V2 "-DOUTPUT_FILE=$OUTPUT" "$BUILD_DIR/installer.nsi"
+if [[ ${OS:-} == Windows_NT ]]; then
+    MSYS2_ARG_CONV_EXCL='*' makensis /V2 /INPUTCHARSET UTF8 "/DOUTPUT_FILE=$(cygpath -w "$OUTPUT")" "$(cygpath -w "$BUILD_DIR/installer.nsi")"
+else
+    makensis -V2 "-DOUTPUT_FILE=$OUTPUT" "$BUILD_DIR/installer.nsi"
+fi
 
 echo "==> 校验最终安装包"
-python3 -I - "$OUTPUT" "$EXE" "$WV2" <<'PY'
+"${python_cmd[@]}" -I - "$OUTPUT" "$EXE" "$WV2" <<'PY'
 import lzma, pathlib, struct, sys, zlib
 
 # NSIS /SOLID lzma stores a length-prefixed header followed by file blocks.
@@ -185,4 +190,4 @@ print("安装包校验通过，主程序与 WebView2Loader.dll 内容一致。")
 PY
 file "$OUTPUT"
 ls -lh "$OUTPUT"
-shasum -a 256 "$OUTPUT"
+"${sha_cmd[@]}" "$OUTPUT"

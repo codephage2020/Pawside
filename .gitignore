@@ -1,6 +1,7 @@
 # Public tree. Keep local clients, experiments, services and packages outside Git.
 /*
 !/.gitignore
+!/.gitattributes
 !/README.md
 !/plugin/
 !/macOS/
@@ -21,6 +22,14 @@
 !/macOS/Sources/*.swift
 /windows/*
 !/windows/README.md
+!/windows/assets/
+/windows/assets/*
+!/windows/assets/SHA256SUMS
+!/windows/assets/win-looks/
+!/windows/assets/win-icons/
+/windows/assets/*/*
+!/windows/assets/win-looks/*.png
+!/windows/assets/win-icons/*.png
 !/windows/build/
 !/windows/src/
 /windows/build/*
@@ -94,6 +103,7 @@
 !/voice/Sounds/fan.wav
 /tests/*
 !/tests/VoiceDSP.cpp
+!/tests/WindowsResources.cpp
 !/tests/test_release.py
 
 # Never stage local environments, recordings, signing keys or build output.
