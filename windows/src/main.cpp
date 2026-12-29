@@ -648,8 +648,8 @@ void frame(double t) {
             pawCursorEnabled = false;
             pawCursor.restore();
             preference(true);
-            pushState("爪爪指针启用失败，已关闭。");
         }
+        pushState(pawCursor.message());
     }
     // Native file and voice pickers run nested message loops with a disabled owner.
     if (paused || menuOpen || (console.hwnd && !IsWindowEnabled(console.hwnd))) {
@@ -759,9 +759,10 @@ void frame(double t) {
     bool selecting = anim.scene == Writing && focus.candidate(p);
     if (pressed == 1 && !selecting) { focus.click = p; focus.clickTime = t; focus.clicked = front; }
 
-    HMONITOR m = (anim.corner != 0 && anim.scene == Follow)
-        ? MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY)
-        : monitor(p);
+    const bool fixedCorner = anim.corner != 0 && anim.scene == Follow;
+    HMONITOR pointerScreen = !fixedCorner || pawCursorEnabled ? monitor(p) : nullptr;
+    if (pawCursorEnabled) pawCursor.pointingAt(pointerScreen);
+    HMONITOR m = fixedCorner ? MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY) : pointerScreen;
     if (m != screen) {
         fetch.clear();
         screen = m;
@@ -1323,10 +1324,11 @@ LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (!paused && !menuOpen) listen(reinterpret_cast<HRAWINPUT>(lp));
             break;
         case WM_SETTINGCHANGE:
-            if (wp == SPI_SETCURSORS) pawCursor.forget();
+            if (wp == SPI_SETCURSORS || wp == SPI_SETCLIENTAREAANIMATION) pawCursor.invalidate();
             [[fallthrough]];
         case WM_POWERBROADCAST: cadence.nextCheck=0; break;
         case WM_DISPLAYCHANGE:
+            pawCursor.invalidate();
             cadence.nextCheck=0;
             screen = nullptr;
             break;
@@ -1466,6 +1468,7 @@ int run(bool startMinimized) {
 } // namespace paws
 
 int WINAPI wWinMain(HINSTANCE handle, HINSTANCE, LPWSTR cmdLine, int) {
+    if (int result = paws::PawCursor::runOwner(handle, cmdLine); result >= 0) return result;
     HANDLE lock = CreateMutexW(nullptr, FALSE, paws::portable ? L"Local\\PawTrioGlass" : L"Local\\PawTrioDesktopPet");
     if (lock && GetLastError() == ERROR_ALREADY_EXISTS) {
         HWND existing = FindWindowW(paws::wn, paws::controlTitle());

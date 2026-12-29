@@ -21,7 +21,7 @@ cxx=(zig c++ -target x86_64-windows-gnu -std=c++17 -O2 -UNDEBUG -DUNICODE -D_UNI
 "$temp/voice.exe"
 "${cxx[@]}" windows/src/fetch_check.cpp work/Fetch.cpp -o "$temp/fetch.exe"
 "$temp/fetch.exe"
-"${cxx[@]}" -municode tests/WindowsResources.cpp -lole32 -lwindowscodecs -luuid -o "$temp/resources.exe"
+"${cxx[@]}" -municode tests/WindowsResources.cpp -lole32 -lwindowscodecs -luuid -luser32 -lgdi32 -o "$temp/resources.exe"
 
 bash windows/build/package-glass.sh
 out=.desktop-build/Windows

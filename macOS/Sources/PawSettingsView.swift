@@ -246,7 +246,9 @@ struct PawSettingsView: View {
             Divider()
             toggleRow(
                 "爪爪指针", icon: "pawprint",
-                subtitle: state.desktopHidden && state.pawCursorEnabled ? "显示桌宠时恢复指针" : "用左上尖端点击，拖拽时恢复系统指针",
+                subtitle: state.pawCursorUnavailable && state.pawCursorEnabled ? "光标主题暂时不可用，请关闭后重试" :
+                    state.desktopHidden && state.pawCursorEnabled ? "显示桌宠时恢复整套光标" : "随领队更换箭头、文字、链接、拖放和缩放等光标",
+                hint: "实验功能。系统按操作切换爪爪图案。普通箭头用左上尖端点击，文字和十字光标对准中心。关闭、隐藏桌宠或退出时还原。",
                 preview: PawCursorStyle(lead).cursor?.image,
                 isOn: Binding(get: { state.pawCursorEnabled }, set: { state.onSetPawCursor?($0) })
             )

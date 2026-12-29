@@ -118,6 +118,7 @@ final class AppState: ObservableObject {
     // MARK: - Desktop Preferences & Play
     @Published var desktopHidden: Bool = false
     @Published var pawCursorEnabled: Bool = false
+    @Published var pawCursorUnavailable = false
     @Published var corner: Int = 0 // 0: follow, 1: bottom-left, 2: bottom-right
     @Published var size: Int = 0   // 0: medium, 1: mini, 2: large
     @Published var tempo: PhotoTempo = .calm

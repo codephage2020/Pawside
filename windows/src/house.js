@@ -332,7 +332,7 @@ const choices=[
   ['shiftAutoMinutes','自动换班',[[0,'关闭'],[15,'15 分钟'],[30,'30 分钟'],[60,'1 小时'],[120,'2 小时']]]
 ];
 const switches=[
-  ['pawCursorEnabled','paw','爪爪指针','在桌面上用爪印指向点击位置'],
+  ['pawCursorEnabled','paw','爪爪指针','文字、链接、调整大小等指针随桌宠切换'],
   ['highFrameRate','monitor','高帧率跟随','按屏幕刷新率调节，最高 120 Hz'],
   ['expandedMotion','walk','动作扩帧','步行、奔跑和转身增加 12 张过渡原画'],
   ['outlined','copy','白色描边'],

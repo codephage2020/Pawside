@@ -27,9 +27,12 @@
 !/windows/assets/SHA256SUMS
 !/windows/assets/win-looks/
 !/windows/assets/win-icons/
+!/windows/assets/win-cursors/
 /windows/assets/*/*
 !/windows/assets/win-looks/*.png
 !/windows/assets/win-icons/*.png
+!/windows/assets/win-cursors/*.cur
+!/windows/assets/win-cursors/*.ani
 !/windows/build/
 !/windows/src/
 !/windows/bridge/
@@ -96,6 +99,8 @@
 # Shared code, three built-in pets and their two backgrounds.
 /work/*
 !/work/Fetch.cpp
+!/work/PawCursorArt.swift
+!/work/PawCursorSystem.swift
 !/work/icon.png
 !/work/Meadow/
 /work/Meadow/*

@@ -49,7 +49,8 @@ paw_preview_compile() {
 
     clang++ -target "$target" -O3 -std=c++17 -c work/Fetch.cpp -o "$stage/Fetch.o"
     clang++ -target "$target" -O3 -std=c++17 -c voice/Voice.cpp -o "$stage/Voice.o"
-    swiftc "${flags[@]}" macOS/Sources/*.swift voice/VoicePanel.swift voice/Voices.swift "$stage/Voice.o" "$stage/Fetch.o" -lc++ -o "$base/MacOS/PawTrio"
+    swiftc "${flags[@]}" macOS/Sources/*.swift work/PawCursorArt.swift work/PawCursorSystem.swift \
+        voice/VoicePanel.swift voice/Voices.swift "$stage/Voice.o" "$stage/Fetch.o" -lc++ -o "$base/MacOS/PawTrio"
 
     local file
     mkdir -p "$base/Resources/Integrations/"{plugins,developer}

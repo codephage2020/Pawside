@@ -307,6 +307,12 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
     }
     func applicationDidFinishLaunching(_ notification:Notification){
         guard NSRunningApplication.runningApplications(withBundleIdentifier:Bundle.main.bundleIdentifier ?? "local.pawtrio").count<=1 || smoke else {NSApp.terminate(nil);return}
+        if !smoke {
+            PawCursor.recoverAtLaunch()
+            pawCursor.onAvailabilityChanged = { [weak self] available in
+                MainActor.assumeIsolated { self?.appState.pawCursorUnavailable = !available }
+            }
+        }
         guard Portraits.available else {
             if smoke {
                 fputs("Missing or invalid 2D portrait sheets\n",stderr)
@@ -2067,6 +2073,7 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
         if rosterSlots.isEmpty { active = mode == 0 ? buddies : [buddies[mode - 1]] }
         else { active = rosterSlots.map { buddies[$0.slot.rawValue] } }
         squadScaleLimit = .infinity
+        updatePawCursor()
     }
 
     func show(){
@@ -2207,7 +2214,6 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
         }
     }
     @objc func frame(){
-        if pawCursorEnabled { updatePawCursor() }
         guard !paused, !active.isEmpty else {return}
         let t=now(),frameInterval=max(0.001,min(t-last,0.08));last=t
         let timing=PhotoTempo.current.factor
@@ -2619,41 +2625,12 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
     private func testPawCursor() {
         MainActor.assumeIsolated {
             precondition(!self.pawCursorEnabled && !self.appState.pawCursorEnabled)
-            // A window that keeps its arrow gets a click-through paw.
-            let handoff = PawCursor.Handoff()
-            let panel = handoff.viewport.panel
-            precondition(panel.ignoresMouseEvents && !panel.isVisible && !panel.canBecomeKey)
-            precondition(panel.styleMask.contains(.nonactivatingPanel))
-            precondition(handoff.needsWindowCheck(at: .zero, time: 0))
-            for frame in 0..<1440 {
-                precondition(!handoff.needsWindowCheck(at: .zero, time: Double(frame)/120))
-            }
-            var probes = 0
-            for frame in 1...120 {
-                let p = NSPoint(x: frame, y: 0)
-                if handoff.needsWindowCheck(at: p, time: 12 + Double(frame)/120) { probes += 1 }
-            }
-            precondition((15...20).contains(probes))
-            for style in PawCursorStyle.allCases {
-                guard let cursor = style.cursor else { preconditionFailure("Missing paw image for \(style)") }
-                precondition(cursor.image.size == style.pointSize && cursor.image.representations.count == 3)
-                if [.bai,.liu,.fan].contains(style) { precondition(cursor.hotSpot == NSPoint(x:1,y:1)) }
-                for rep in cursor.image.representations {
-                    let image = NSImage(size:style.pointSize)
-                    image.addRepresentation(rep.copy() as! NSImageRep)
-                    precondition(PawCursor.matches(NSCursor(image:image,hotSpot:style.hotSpot),cursor))
-                }
-                precondition(cursor.hotSpot == style.hotSpot && !PawCursor.matches(cursor, .arrow))
-            }
-            for cursor in [NSCursor.iBeam,.pointingHand,.openHand,.closedHand,.crosshair,
-                           .dragCopy,.dragLink,.operationNotAllowed,.resizeLeftRight,.resizeUpDown] {
-                precondition(!PawCursor.matches(cursor,.arrow))
-            }
+            PawCursor.testImages()
             self.appState.onSetPawCursor?(true)
             precondition(self.pawCursorEnabled && self.desktopSettings().item(withTitle: "爪爪指针")?.state == .on)
             self.togglePawCursor()
             precondition(!self.appState.pawCursorEnabled && self.desktopSettings().item(withTitle: "爪爪指针")?.state == .off)
-            print("Paw cursor defaults, assets, hotspots, settings and menu sync OK (1x/2x/4x, protected cursors, stable handoff, same-window recovery, click-through paw)")
+            print("Paw cursor defaults, assets, hotspots, settings and menu sync OK (43 native roles, animation strips, lossless restore)")
         }
     }
     private func testArtwork(_ pet:Pet) {
@@ -2962,6 +2939,7 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
         }
     }
 }
+PawCursor.runGuardIfNeeded()
 let app=NSApplication.shared
 let family=Family()
 app.setActivationPolicy(.accessory)

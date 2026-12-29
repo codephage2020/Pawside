@@ -122,7 +122,10 @@ for tkey, tis_dir, tval in read_dir(0):
 
 looks = {600 + 32 * pet + item for pet in range(3) for item in range(1, 25)}
 expected = {
-    1: {501, 502, 503}, 3: set(range(1, 6)), 14: {101}, 24: {1}, "WAVE": {102, 103, 104},
+    1: {501, 502, 503} | set(range(2000, 2000 + 3 * 17 * 8)),
+    12: {1000 + 100 * pet + role for pet in range(3) for role in range(17)},
+    21: {1000 + 100 * pet + role for pet in range(3) for role in (2, 12)},
+    3: set(range(1, 6)), 14: {101}, 24: {1}, "WAVE": {102, 103, 104},
     10: set(range(201, 218)) | {301, 302} | set(range(401, 413)) | looks,
 }
 assert {kind: set(items) for kind, items in res_map.items()} == expected, "Unexpected PE resource IDs"
@@ -137,7 +140,7 @@ for ident, name in enumerate(ui_files, 401):
     stripped = ui_text.lower().replace("http://www.w3.org/2000/svg", "").replace("https://paw.local/", "")
     for token in [*forbidden_ascii, b"https://"]:
         assert token.decode().lower() not in stripped, f"Forbidden token in {name}: {token!r}"
-print("校验通过：x64 GUI + WebView2，17 张动作图、3 枚爪印、日夜草坪、3 段叫声、12 个界面文件、72 张换装图及图标和清单。")
+print("校验通过，x64 GUI + WebView2，17 张动作图、3 套各 17 种光标（8 档分辨率）、日夜草坪、3 段叫声、12 个界面文件、72 张换装图及图标和清单。")
 PY
 }
 

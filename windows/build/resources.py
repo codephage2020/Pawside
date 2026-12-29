@@ -1,6 +1,9 @@
-import struct, pathlib
+import struct, pathlib, sys
 
 base = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(base))
+import cursors
+
 root = base.parent.parent
 imgs = root / '.desktop-build/win-icons'
 voices = root / 'voice/Sounds'
@@ -46,11 +49,13 @@ def resources():
         assert image[:8] == b'\x89PNG\r\n\x1a\n' and struct.unpack('>II', image[16:24]) == expected, name
         yield 10, index, image
 
-    # RT_CURSOR holds a 4-byte hotspot followed by the same PNG used by the preview.
+    # Raw paw images for the three WebView previews, then the full cursor sets.
     for index, name in enumerate(('bai', 'liu', 'fan'), 501):
         data = (portraits / (name + '-paw.png')).read_bytes()
         assert data[:8] == b'\x89PNG\r\n\x1a\n' and struct.unpack('>II', data[16:24]) == (128, 128), name
         yield 1, index, struct.pack('<HH', 16, 16) + data
+
+    yield from cursors.resources(root / '.desktop-build/win-cursors')
 
     # Meadow backdrops: 301 = Day.png, 302 = Night.png
     for index, name in enumerate(['Day.png', 'Night.png'], 301):
