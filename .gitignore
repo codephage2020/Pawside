@@ -13,12 +13,14 @@
 
 # Public application sources and build entry points.
 /macOS/*
+!/macOS/README.md
 !/macOS/Info.plist
 !/macOS/package.sh
 !/macOS/Sources/
 /macOS/Sources/*
 !/macOS/Sources/*.swift
 /windows/*
+!/windows/README.md
 !/windows/build/
 !/windows/src/
 /windows/build/*
@@ -37,6 +39,14 @@
 !/scripts/*.py
 /.github/*
 !/.github/actionlint.yaml
+!/.github/images/
+/.github/images/*
+!/.github/images/meadow-day.jpg
+!/.github/images/meadow-night.jpg
+!/.github/ISSUE_TEMPLATE/
+/.github/ISSUE_TEMPLATE/*
+!/.github/ISSUE_TEMPLATE/01-bug.yml
+!/.github/ISSUE_TEMPLATE/02-idea.yml
 !/.github/workflows/
 /.github/workflows/*
 !/.github/workflows/*.yml

@@ -1,61 +1,44 @@
-<p align="center"><img src="work/icon.png" alt="爪爪" width="100"></p>
+<h1 align="center"><img src="work/icon.png" alt="" width="44" align="absmiddle"> 爪爪 · Pawside</h1>
 
-# 爪爪 · Pawside
+<p align="center">小白、66 和饭团住在你的桌面上。让它们一起出场，或者轮流值班。</p>
 
-小白、66 和饭团住在桌面上。点一下爪印，可以让它们一起出场、轮流值班，或陪你玩接球和泡泡。换装、做贴纸、设置叫声和专注计时都在本机完成。
+<p align="center">
+  <strong><a href="https://github.com/codephage2020/Pawside/releases/download/v1.0.0-preview.1/Pawside-macOS-arm64.dmg">下载 Mac 预览版</a></strong>
+  · <a href="https://github.com/codephage2020/Pawside/releases">版本记录</a>
+  · <a href="windows/README.md">构建 Windows 版</a>
+  · <a href="https://github.com/codephage2020/Pawside/issues/new/choose">反馈问题或建议</a>
+</p>
 
-[下载 Mac 预览版](https://github.com/codephage2020/Pawside/releases) · [Mac 构建](#mac-构建) · [Windows 构建](#windows-构建) · [插件开发](plugin/README.md)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/images/meadow-night.jpg">
+  <img src=".github/images/meadow-day.jpg" alt="爪爪 Windows 控制台的草地上，从左到右是萨摩耶小白、孟加拉豹猫 66 和暹罗猫饭团。" width="100%">
+</picture>
+<p align="center"><sub>Windows 控制台 · 小白、66 和饭团</sub></p>
 
 ## 开始使用
 
-Mac 预览版面向搭载 Apple 芯片的 Mac，要求 macOS 14 或更新版本。打开 DMG，将「爪爪」拖进「应用程序」。启动后点菜单栏的爪印打开控制台。关闭控制台后伙伴会留在桌面上。切换版本前先从爪印菜单退出当前版本。
+**Mac**　[预览版 1](https://github.com/codephage2020/Pawside/releases/tag/v1.0.0-preview.1) 适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。打开 DMG，把「爪爪」拖进「应用程序」。启动后点菜单栏的爪印，点小屋图标进入草坪。
 
-预览版使用本地临时签名，尚未经过 Apple 公证。下载后可将安装包和同一版本的 `SHA256SUMS` 放入一个目录，在该目录执行 `shasum -a 256 -c SHA256SUMS` 核对文件。系统可能会阻止启动。
+预览版采用临时签名，尚未经过 Apple 公证，系统可能会阻止启动。[查看安装包校验方法](macOS/README.md#校验安装包)
 
-公开客户端提供三只内置伙伴和离线互动。[插件市场](plugin/) 独立维护，插件安装需要支持插件的客户端。
+**Windows**　目前提供 [Windows 10 / 11 x64 源码和打包脚本](windows/README.md)。可在 Mac 上生成安装程序和便携版。
 
-## Mac 构建
+## 和它们玩一会儿
 
-需要 Apple 芯片的 Mac、Xcode 命令行工具、Swift、Clang 和 Python 3.9 以上版本。在仓库根目录运行以下命令。
+按 **Option + P**（Mac）或 **Alt + P**（Windows）叫出玩耍盘，选泡泡、羽毛或网球。甩动鼠标把球抛出去，按 **Esc** 收起玩具。
 
-```bash
-bash macOS/package.sh
-```
+想安静工作时，可以让伙伴待在屏幕角落，开一轮专注计时。休息时，给它们换身衣服，再做一张表情包。三只伙伴的日常互动都在本机完成。
 
-脚本编译 Swift 和共享 C++ 模块，核对资源、架构与签名，并运行应用自检。安装包保存在 `.desktop-build/macOS/Pawside-macOS-arm64.dmg`。如需保留旧包，可传入新的输出目录。
+## 开发导航
 
-### Mac mini CI 与发布
-
-仓库所有者推送到 `main` 时，[Mac mini 工作流](https://github.com/codephage2020/Pawside/actions/workflows/mac-mini.yml)会运行测试和应用自检。维护者可从同一页面选择 **Run workflow**，选定 `main`，勾选发布选项并填写预览序号。工作流默认只运行验证。
-
-手动发布时，Mac mini 会校验 DMG、上传两个发布文件，再比对 GitHub 返回的文件摘要。只有主分支仍指向这次构建、版本标签可用且两份文件都一致时，草稿才会转为公开预览版。发布步骤单独申请写入权限。
-
-要在已经登录图形界面的 Apple 芯片 Mac mini 上复现检查，请执行以下命令。第一条验证发布规则、插件市场、音频、接球模拟、动作图和应用交互。第二条还会创建并挂载磁盘映像，检查应用签名及安装快捷方式。
-
-```bash
-bash scripts/ci-macos.sh
-bash scripts/ci-macos.sh --release
-```
-
-发布产物为 `.desktop-build/release/Pawside-macOS-arm64.dmg` 和同目录的 `SHA256SUMS`。构建机只运行维护者审核过的提交。
-
-## Windows 构建
-
-在 macOS 上交叉编译 Windows x64 客户端。需要 Swift、Zig、NSIS、Python 3、curl 和 unzip。已测试 Zig 0.17.1 和 NSIS 3.13。构建脚本从 NuGet 获取固定版本的 Microsoft WebView2 SDK 并核对 SHA-256。目标电脑需要 WebView2 Runtime。
-
-```bash
-bash windows/build/package-glass.sh
-```
-
-安装程序与便携 ZIP 位于 `.desktop-build/Windows/`。运行便携版前请完整解压，保留同目录的 `WebView2Loader.dll`。
-
-## 项目结构
-
-| 目录 | 内容 |
+| 想做什么 | 从这里开始 |
 | --- | --- |
-| [macOS](macOS/) | SwiftUI 和 AppKit 客户端、应用配置及打包脚本 |
-| [windows](windows/) | Win32 客户端、WebView2 界面、服装渲染与安装脚本 |
-| [work](work/) | 两端共享的接球模拟、三只伙伴的动作图、草坪与应用图标 |
-| [voice](voice/) | 叫声音频、信号处理与 Mac 导入面板 |
-| [plugin](plugin/) | 插件市场索引、示例、开发工具与测试 |
-| [scripts](scripts/) · [tests](tests/) | Mac mini 验证入口和测试用例 |
+| 构建 Mac 版 | [构建与发布](macOS/README.md) · [SwiftUI 与 AppKit 源码](macOS/Sources/) |
+| 构建 Windows 版 | [构建指南](windows/README.md) · [Win32 与 WebView2 源码](windows/src/) |
+| 查看两端共用的代码和素材 | [接球模拟](work/Fetch.cpp) · [动作图](work/Portraits/) · [草地](work/Meadow/) · [声音](voice/) |
+| 开发插件 | [插件市场](plugin/README.md) · [开发指南](plugin/CONTRIBUTING.md) · [PawKit](plugin/pawkit.py) |
+| 查看测试与发布流程 | [测试](tests/) · [构建脚本](scripts/) · [Mac mini CI](https://github.com/codephage2020/Pawside/actions/workflows/mac-mini.yml) |
+
+插件市场独立维护。安装插件需要带有「设置 → 插件」入口的客户端，当前 Mac 预览版仅包含三只内置伙伴的离线功能。
+
+欢迎在 [Issues](https://github.com/codephage2020/Pawside/issues) 反馈问题或提出建议。创建 Pull Request 的权限仅向仓库协作者开放。

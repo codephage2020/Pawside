@@ -1,6 +1,8 @@
-# 开发与提交爪爪插件
+[爪爪首页](../README.md) · [插件市场](README.md)
 
-在 macOS 或 Linux 上用 Python 3.9 及以上版本运行 `pawkit.py`。工具只依赖 Python 标准库。客户端读取 JSON 规则，由爪爪播放用户允许的动作。
+# 开发与发布爪爪插件
+
+在 macOS 或 Linux 上用 Python 3.9 及以上版本运行 [pawkit.py](pawkit.py)。创建、校验和打包只依赖 Python 标准库。以下涉及安装、预览和本机联动的步骤需要支持插件的客户端。
 
 ## 用输入法插件走一遍
 
@@ -80,19 +82,27 @@ Agent 可通过 `paw_plugins` 查询外部事件，用 `paw_emit` 上报。选�
 
 PawKit 对照审核记录校验官方包的原始 SHA-256、版本和发布资料，改动空格或换行也会改变校验值。客户端另行核对官方来源，只接受默认市场或随客户端分发的审核包。通过本地校验或将文件复制到自建市场都无法授予 Codex 联动权限。
 
-## 提交或更新
+## 发布或更新
 
-1. 在你的 Pawside 仓库副本的 `plugin/` 目录中运行 `python3 pawkit.py init studio.example --name '示例名称' --author '公开署名' --template ime`。换成自己的标识、名称和署名。已有插件直接编辑对应的 `source/<id>` 文件。
-2. 在编辑器中关联 [schema.json](schema.json) 检查字段。运行下面的命令，替换示例标识。更新时先提高版本号，即使只修改了市场资料也要发新版本。
-3. 在合并请求中提交源目录、新版包和工具生成的索引。说明使用场景、复现步骤、预期动作、需要开启的权限和已测试的应用。维护者审核并合并到 `codephage2020/Pawside` 的 `main` 分支后，用户可在客户端刷新发现页。
+在 `plugin/` 下按[创建示例](README.md#开发一个插件)准备好 `my-market/source/demo.language`。发布自己的插件时换成你的标识和公开署名。编辑器可关联 [schema.json](schema.json) 检查字段。更新时先提高版本号，市场资料的变更也需要新版本。
 
 ```sh
-python3 pawkit.py check source/studio.example
-python3 pawkit.py publish source/studio.example --registry .
-python3 pawkit.py verify --sources
-python3 -B -m unittest discover -s tests -v
+python3 pawkit.py check my-market/source/demo.language
+python3 pawkit.py publish my-market/source/demo.language --registry my-market
+python3 pawkit.py verify --registry my-market --sources
 ```
 
 `publish` 写入指定本地目录。它先生成 `packages/<id>/<version>.pawplugin`，再原子替换 `index.json`。包保持源文件原始字节，包含空格和换行。版本与署名在首次发布后固定，更新需要沿用署名并提高版本号。重新发布同一份内容是安全的。索引最多 200 个插件、256 KiB。
 
-**维护者审核** 时，用受信任版本的工具运行 `python3 pawkit.py verify --registry 待审目录 --sources --against 已发布目录`，检查历史包、版本和署名。SHA-256 可验证包与索引一致。作者身份和发布权限由维护者结合仓库记录核实。仅接受公开的规则和资料，密钥、用户输入、私人路径以及个人配置请留在原应用。
+独立发布时，将版本包和索引放到[自己的市场](README.md#发布与分发)。推荐给默认市场时，请在 [Issues](https://github.com/codephage2020/Pawside/issues/new?template=02-idea.yml) 附上公开源文件和版本链接，说明用途、所需权限和测试结果。只有仓库协作者可以创建 Pull Request。
+
+## 维护默认市场
+
+协作者在 `plugin/` 下使用受信任的工具审核源文件、历史包、版本和署名。SHA-256 可验证包与索引一致。作者身份和发布权限由维护者结合仓库记录核实。仅接受公开的规则和资料，密钥、用户输入、私人路径以及个人配置请留在原应用。
+
+```sh
+python3 pawkit.py verify --registry . --sources
+python3 -B -m unittest discover -s tests -v
+```
+
+对比待审目录和已发布版本时，使用 `python3 pawkit.py verify --registry 待审目录 --sources --against 已发布目录`。

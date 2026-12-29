@@ -1,0 +1,36 @@
+[爪爪首页](../README.md) · [Mac 版](../macOS/README.md) · [反馈问题](https://github.com/codephage2020/Pawside/issues/new?template=01-bug.yml)
+
+# 爪爪 Windows 版
+
+本目录提供 Windows 10 / 11 x64 客户端源码。桌面伙伴由 Win32 绘制，控制台使用 Microsoft Edge WebView2。目标电脑需要安装 WebView2 Runtime。
+
+## 在 Mac 上构建
+
+在 macOS 上准备 Xcode 命令行工具、Swift、Zig、NSIS、Python 3、curl 和 unzip。已测试 Zig 0.17.1 和 NSIS 3.13。构建期间会用 Swift 渲染服饰素材，首次运行还会从 NuGet 下载固定版本的 WebView2 SDK 并核对 SHA-256。
+
+在仓库根目录运行以下命令。
+
+```sh
+bash windows/build/package-glass.sh
+```
+
+[打包脚本](build/package-glass.sh) 校验安装程序和便携包，并将文件写入 `.desktop-build/Windows/`。
+
+| 文件 | 用法 |
+| --- | --- |
+| `爪爪-Windows-Setup.exe` | 在 Windows 上运行，为当前用户安装 |
+| `PawTrio-Glass.zip` | 完整解压，保持 `PawTrio-Glass.exe` 与 `WebView2Loader.dll` 同目录，运行 EXE |
+
+## 开始使用
+
+在任务栏通知区域点击爪印打开控制台，右键点击可打开快捷菜单。按 **Alt + P** 叫出玩耍盘，按 **Esc** 收起玩具。控制台中按 **Ctrl + 1** 到 **Ctrl + 6** 切换页面，按 **Ctrl + W** 收起窗口，伙伴会留在桌面上。
+
+## 源码入口
+
+| 模块 | 文件 |
+| --- | --- |
+| 桌面窗口、鼠标和快捷键 | [main.cpp](src/main.cpp) · [quickplay.hpp](src/quickplay.hpp) |
+| 控制台和草地互动 | [console.hpp](src/console.hpp) · [ui.html](src/ui.html) · [house.js](src/house.js) · [stage.js](src/stage.js) |
+| 换装和表情包 | [wardrobe.js](src/wardrobe.js) · [stickers.js](src/stickers.js) |
+| 共用的接球模拟与声音处理 | [Fetch.cpp](../work/Fetch.cpp) · [Voice.cpp](../voice/Voice.cpp) |
+| 素材与安装包 | [resources.py](build/resources.py) · [installer.nsi](build/installer.nsi) |

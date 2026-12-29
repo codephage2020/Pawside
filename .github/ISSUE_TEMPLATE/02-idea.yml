@@ -1,0 +1,23 @@
+name: 提出建议
+description: 分享桌宠玩法、界面改进或插件推荐
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: 和哪一项有关？
+      options:
+        - 桌面陪伴与换班
+        - 玩具与互动
+        - 换装与表情包
+        - 专注与快捷操作
+        - 插件推荐
+        - 安装、文档或其他
+  - type: textarea
+    id: idea
+    attributes:
+      label: 你希望爪爪怎么做？
+      description: 描述一个使用场景即可。推荐插件时，请附上公开源码和版本链接。这里的内容会公开。
+      placeholder: 例如，专注计时结束时，想让饭团伸个懒腰，提醒我站起来走走。
+    validations:
+      required: true
