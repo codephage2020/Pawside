@@ -26,7 +26,11 @@ bash macOS/package.sh
 
 ### Mac mini CI 与发布
 
-在已登录图形界面的 Apple 芯片 Mac mini 上运行。第一条命令验证插件市场、音频、接球模拟、动作图和应用交互。第二条命令还会创建并挂载磁盘映像，检查应用签名及安装快捷方式。
+仓库所有者推送到 `main` 时，[Mac mini 工作流](https://github.com/codephage2020/Pawside/actions/workflows/mac-mini.yml)会运行测试和应用自检。维护者可从同一页面选择 **Run workflow**，选定 `main`，勾选发布选项并填写预览序号。工作流默认只运行验证。
+
+手动发布时，Mac mini 会校验 DMG、上传两个发布文件，再比对 GitHub 返回的文件摘要。只有主分支仍指向这次构建、版本标签可用且两份文件都一致时，草稿才会转为公开预览版。发布步骤单独申请写入权限。
+
+要在已经登录图形界面的 Apple 芯片 Mac mini 上复现检查，请执行以下命令。第一条验证发布规则、插件市场、音频、接球模拟、动作图和应用交互。第二条还会创建并挂载磁盘映像，检查应用签名及安装快捷方式。
 
 ```bash
 bash scripts/ci-macos.sh

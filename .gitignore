@@ -36,6 +36,7 @@
 !/scripts/*.sh
 !/scripts/*.py
 /.github/*
+!/.github/actionlint.yaml
 !/.github/workflows/
 /.github/workflows/*
 !/.github/workflows/*.yml
@@ -80,6 +81,7 @@
 !/voice/Sounds/fan.wav
 /tests/*
 !/tests/VoiceDSP.cpp
+!/tests/test_release.py
 
 # Never stage local environments, recordings, signing keys or build output.
 .DS_Store
