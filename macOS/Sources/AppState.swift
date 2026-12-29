@@ -119,6 +119,9 @@ final class AppState: ObservableObject {
     @Published var corner: Int = 0 // 0: follow, 1: bottom-left, 2: bottom-right
     @Published var size: Int = 0   // 0: medium, 1: mini, 2: large
     @Published var tempo: PhotoTempo = .calm
+    @Published var highFrameRate = true
+    @Published var liu60 = false
+    @Published var canExpandLiu = true
     @Published var outlined: Bool = false
     @Published var allowPhotoSpin: Bool = true
     @Published var keyboardEnabled: Bool = false
@@ -159,6 +162,8 @@ final class AppState: ObservableObject {
     var onSetCorner: ((Int) -> Void)?
     var onSetSize: ((Int) -> Void)?
     var onSetTempo: ((PhotoTempo) -> Void)?
+    var onSetHighFrameRate: ((Bool) -> Void)?
+    var onSetLiu60: ((Bool) -> Void)?
     var onToggleOutline: (() -> Void)?
     var onToggleSpin: (() -> Void)?
     var onToggleKeyboard: (() -> Void)?

@@ -90,7 +90,7 @@ struct DesktopCadence {
         return true
     }
 
-    mutating func update(at t:Double, activity:Activity, ceiling:Double, displayTick:Bool) {
+    mutating func update(at t:Double, activity:Activity, ceiling:Double, displayTick:Bool, highFrameRate:Bool) {
         if activity == .fast {fastUntil=t+0.35}
         if rate>60 && displayTick {
             samples+=1
@@ -107,7 +107,7 @@ struct DesktopCadence {
         switch activity {
         case .asleep: rate=12
         case .still: rate=30
-        case .animating,.fast: rate=(t<fastUntil && t>=limitedUntil) ? 120:60
+        case .animating,.fast: rate=(highFrameRate && t<fastUntil && t>=limitedUntil) ? 120:60
         }
         rate=min(rate,ceiling)
         if prior != rate {windowStart=t;samples=0}
@@ -181,6 +181,8 @@ struct Pose {
     var huntCell:Int = -1, huntSide=1.0, huntFlash=0.0
     var suppressCallBubble = false
     var holdSeatedSide = false
+    // The pet and the separately composited fetch ball share this turn.
+    var carryTurn:Double?
 }
 struct KeyMotion {
     private var left = -100.0, right = -100.0, first = -100.0, latest = -100.0
@@ -239,15 +241,21 @@ enum Portraits {
     static var extra:[[CGImage]] {outlined && rimReady ? stickerMotion:plainMotion}
     static var hunt:[[CGImage]] {outlined && rimReady ? stickerHunt:plainHunt}
     static var flow:[[CGImage]] {outlined && rimReady ? stickerFlow:plainFlow}
-    // Only the standalone 66 trial ships this fifth atlas. Keep the dog's
-    // two extra sleep positions (48/49) and all saved 48-cell pets intact.
+    // IDs 48 and 49 belong to Xiaobai's extra sleeping poses.
     static let firstLiuInbetween = 50
-    static let liu60 = false
+    static private(set) var liu60 = false
+    static private(set) var canExpandLiu = Bundle.main.url(forResource:"liu-between",withExtension:"png",subdirectory:"Portraits") != nil
     private static let liuInbetweens = liuCells(outline:false)
     private static let liuStickers = liuCells(outline:true)
+    private static var liuRimReady = false
     static var hasLiuInbetweens:Bool { liuInbetweens.count == 12 }
+    static func selectLiu60(_ enabled:Bool) {
+        // Keep the additional atlas lazy for the default 48-frame mode.
+        if enabled { canExpandLiu = hasLiuInbetweens }
+        liu60 = enabled && canExpandLiu
+    }
     static func liuImage(_ id:Int, plain:Bool = false) -> CGImage {
-        let cells = !plain && outlined && rimReady ? liuStickers : liuInbetweens
+        let cells = !plain && outlined && liuRimReady ? liuStickers : liuInbetweens
         return cells[id-firstLiuInbetween]
     }
     private static func liuCells(outline:Bool) -> [CGImage] {
@@ -270,13 +278,16 @@ enum Portraits {
     private static let stickerMotion=load("-motion",outline:true)
     private static let context=CIContext(options:[.cacheIntermediates:false])
     static func prepareOutline(refresh:@escaping ()->Void) {
-        guard outlined && !rimReady else {return}
+        let includeLiu = liu60 && !liuRimReady
+        guard outlined && (!rimReady || includeLiu) else {return}
         DispatchQueue.global(qos:.userInitiated).async {
             guard sticker.count==3,stickerMotion.count==3,stickerHunt.count==3,stickerFlow.count==3 else {return}
             _=stickerBackSleep
             _=stickerSideSleep
+            let preparedLiu = includeLiu && liuStickers.count == 12
             DispatchQueue.main.async {
                 rimReady=true
+                if preparedLiu {liuRimReady=true}
                 refresh()
             }
         }

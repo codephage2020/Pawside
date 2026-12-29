@@ -82,7 +82,7 @@ struct PawSettingsView: View {
 
     private func desktopPreferences(height: CGFloat) -> some View {
         // Reserve the two toolbars, glass margins and bottom inset.
-        let columnHeight = max(356, min(480, height - 190))
+        let columnHeight = max(358, min(480, height - 190))
         return HStack(alignment: .top, spacing: 16) {
             PawCard(padding: 16, radius: 26) {
                 desktopChoices
@@ -184,6 +184,22 @@ struct PawSettingsView: View {
         let lead = state.assignedSlots.first
         return VStack(spacing: 0) {
             toggleRow(
+                "高帧率跟随", icon: "speedometer",
+                subtitle: state.highFrameRate ? "快速跟随最高 120 Hz，静止时自动降帧" : "跟随最高 60 Hz，静止时自动降帧",
+                hint: "高刷新率屏幕上快速跟随最高 120 Hz。低电量、设备过热或减少动态效果时最高 60 Hz。宠物绘制最高 60 帧/秒。",
+                isOn: Binding(get: { state.highFrameRate }, set: { state.onSetHighFrameRate?($0) })
+            )
+            toggleRow(
+                "66 动作扩帧", icon: "photo.stack",
+                subtitle: state.canExpandLiu
+                    ? (state.liu60 ? "60 张原画，走路、跑步和转身更细腻" : "48 张原画，开启后增至 60 张")
+                    : "扩帧图集不可用，继续使用 48 张原画",
+                hint: state.canExpandLiu ? "仅影响 66。增加 12 张原画，保持原有步频。60 Hz 屏幕也可使用。" : nil,
+                isOn: Binding(get: { state.liu60 }, set: { state.onSetLiu60?($0) })
+            )
+            .disabled(!state.canExpandLiu)
+            Divider()
+            toggleRow(
                 "爪爪指针", icon: "pawprint",
                 subtitle: state.desktopHidden && state.pawCursorEnabled ? "显示桌宠时恢复指针" : "用左上方的爪尖点击",
                 preview: PawCursorStyle(lead).cursor?.image,
@@ -252,7 +268,7 @@ struct PawSettingsView: View {
                     }
                 }
             }
-            .frame(maxWidth: .infinity, minHeight: 40, maxHeight: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: subtitle == nil ? 30 : 39, maxHeight: .infinity, alignment: .leading)
         }
         .toggleStyle(PawSwitchStyle(showsLabel: true))
         .accessibilityLabel(title)

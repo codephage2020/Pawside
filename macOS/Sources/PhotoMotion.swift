@@ -99,12 +99,35 @@ enum PhotoMotion {
         let dir = sin(p.heading.isNaN ? (p.right ? 0.78 : -0.78) : p.heading) > 0 ? 1.0 : -1.0
         var carrying = p
         carrying.carrier = true
+        if Portraits.liu60 && seat == .liu && PhotoPet.custom(for:seat) == nil {
+            return carried(carrying,p.carryTurn ?? dir*7).mouth
+        }
         let s = gait(pet,carrying,dir,false)
         let snout: [Double] = [[173,168,178,169], [202,195,199,195], [201,198,200,201]][pet.modelIndex]
         let y = snout[s.cell.rawValue-Cell.step0.rawValue]
         let forward: Double = pet.dog ? 1.5 : 5
         let below: Double = pet.dog ? 3.5 : pet == .liu ? 7 : 5
         return CGPoint(x:s.x+dir*(138*s.size/320 + forward), y:40 - s.lift - (302-y)*s.size/320 + below)
+    }
+
+    // Follow a continuous projected arc with the ball. Register each discrete
+    // view against the nose on that arc, with the paws on the same ground line.
+    private static func carried(_ p:Pose,_ angle:Double)->(shot:Shot,mouth:CGPoint) {
+        let rank=min(7,abs(angle))
+        let i=Int(rank.rounded()),lo=min(6,Int(rank))
+        let dir:Double=angle<0 ? -1:1
+        let reach=138.0*126/320+5
+        let walkY=40-2.2*pow(sin(p.stride),2)-(302-199.5)*126/320+7
+        let height:[Double]=[-5.4,-5.6,-6.1,-6.2,-5.3,-1.6,2.4,walkY]
+        let y=height[lo]+(height[lo+1]-height[lo])*(rank-Double(lo))
+        let x=dir*reach*sin(rank * .pi/14)
+        let point=CGPoint(x:x,y:y)
+        if i==7 {return (gait(.liu,p,dir,true),point)}
+        let shot=Shot.turnView(i*Int(dir))
+        let lips:[Double]=[174,210,238,265,282,298,298]
+        let offset=shot.facing*((lips[i]-160)*shot.size/320+5*Double(i)/7)
+        let keyX=dir*reach*sin(Double(i) * .pi/14)
+        return (shot.moving(x:keyX-offset+0.38*(x-keyX)),point)
     }
 
     private static func gait(_ pet: Pet,_ p: Pose,_ dir: Double,_ more:Bool) -> Shot {
@@ -197,6 +220,7 @@ enum PhotoMotion {
         }
         if let a = PhotoActivity(rawValue:p.photoAction) {return action(a,pet,p.photoPhase,dir)}
         if p.carrier {
+            if more,let angle=p.carryTurn {return carried(p,angle).shot}
             return gait(pet,p,dir,more)
         }
         if p.flip > 0 && p.flip < 1 {

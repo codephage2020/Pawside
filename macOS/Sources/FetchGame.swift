@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 @_silgen_name("fetch_create_squad")
 private func newGame(_ count:Int32,_ seed:UInt32,_ xy:UnsafePointer<Double>,_ sizes:UnsafePointer<Double>)->OpaquePointer
@@ -8,11 +8,34 @@ private func releaseGame(_ state:OpaquePointer)
 private func sampleGame(_ game:OpaquePointer,_ dt:Double,_ x:Double,_ y:Double,
                         _ w:Double,_ h:Double,_ zoom:Double,_ out:UnsafeMutablePointer<Double>)
 
+// The fetch engine steers continuously. Use one angle for both windows,
+// including position ticks between two painted poses.
+private struct LiuCarryTurn {
+    private var angle:Double?
+    private var target=0.0
+    mutating func sample(_ pose:Pose,dt:Double)->Pose {
+        guard pose.carrier && Portraits.liu60 && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            angle=nil
+            return pose
+        }
+        let side=sin(pose.heading)
+        if angle==nil || abs(side)>0.08 {target=side>0 ? 7:-7}
+        let prior=angle ?? target
+        let distance=max(0,dt)/(PhotoMotion.turnStep*PhotoTempo.current.factor)
+        let next=prior+max(-distance,min(distance,target-prior))
+        angle=next
+        var result=pose
+        result.carryTurn=next
+        return result
+    }
+}
+
 final class FetchGame {
     let visible:CGRect
     private let state:OpaquePointer
     private let pets:[Pet]
     private var frame: [Double]
+    private var carryTurn=LiuCarryTurn()
     private let ballOffset: Int
     private func participant(_ value: Double) -> Pet? {
         let index = Int(value)
@@ -44,7 +67,7 @@ final class FetchGame {
                           belly:frame[i+16],cuddle:frame[i+17],bat:frame[i+18],duck:frame[i+19],
                           watch:frame[i+20],typing:frame[i+12],pawL:frame[i+13],
                           pawR:frame[i+14],raised:frame[i+15],carrier:carrier==pet)
-            let displayed=pose
+            let displayed=pet == .liu ? carryTurn.sample(pose,dt:dt):pose
             return StagePet(pet:pet,x:visible.minX+frame[row],up:visible.minY+frame[row+1],pose:displayed)
         }
         // ToyFrame is anchored at the shadow. The engine returns the projected ball center.
