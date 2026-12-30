@@ -25,7 +25,7 @@ import SwiftUI
 
 struct MakerAPIFields: View {
     @ObservedObject var form: MakerForm
-    @SwiftUI.State private var confirmRemoval = false
+    @PawViewState private var confirmRemoval = false
     private var keyPrompt: String {
         if form.saved { return "已保存密钥，留空沿用" }
         let local = PetImageEndpoint.isLocal(form.configuration.url?.host?.lowercased() ?? "")

@@ -354,10 +354,10 @@ struct PetDetailSheet: View {
     @PawViewState private var baseAction: MeadowBaseAction = .idle
     @PawViewState private var baseNonce: Int = 0
     @PawViewState private var autoplay: Bool = false
-    @SwiftUI.State private var editingArtwork: PawActionArtwork?
-    @SwiftUI.State private var customActions: [PawCustomAction] = []
-    @SwiftUI.State private var customPreview: PawCustomAction?
-    @SwiftUI.State private var previewNonce = 0
+    @PawViewState private var editingArtwork: PawActionArtwork?
+    @PawViewState private var customActions: [PawCustomAction] = []
+    @PawViewState private var customPreview: PawCustomAction?
+    @PawViewState private var previewNonce = 0
 
     // Voice playback and locally extracted clips.
     @PawViewState private var voiceData: Data? = nil

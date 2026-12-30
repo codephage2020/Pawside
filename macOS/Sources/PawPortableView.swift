@@ -11,11 +11,11 @@ struct PawPortableView: View {
     let actions: [PawCustomAction]
     let editActions: () -> Void
     @Environment(\.dismiss) private var dismiss
-    @SwiftUI.State private var busy = false
-    @SwiftUI.State private var folder: URL?
-    @SwiftUI.State private var error: String?
-    @SwiftUI.State private var copied: String?
-    @SwiftUI.State private var selection = ""
+    @PawViewState private var busy = false
+    @PawViewState private var folder: URL?
+    @PawViewState private var error: String?
+    @PawViewState private var copied: String?
+    @PawViewState private var selection = ""
     private let embed = #"<script src="./paw.js" defer></script>"#
 
     private var playable: [PawCustomAction] {

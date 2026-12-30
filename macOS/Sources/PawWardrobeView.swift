@@ -114,7 +114,7 @@ struct PawWardrobeView: View {
     @PawViewState private var reactionTask: Task<Void, Never>? = nil
     @PawViewState private var shutterFlash: Bool = false
     @PawViewState private var showFineFit = false
-    @SwiftUI.State private var agentPet: RosterMember?
+    @PawViewState private var agentPet: RosterMember?
     @PawViewState private var favorites: [PetWardrobe] = []
 
     private var source: PawPortraitSource? {

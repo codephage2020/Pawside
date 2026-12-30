@@ -8,13 +8,13 @@ struct PawActionComposer: View {
     @Binding var prompt: String
     let close: () -> Void
     let ready: (PawCustomAction, PawActionFrames) -> Void
-    @SwiftUI.State private var name = ""
-    @SwiftUI.State private var agents = [PetAgentRuntime]()
-    @SwiftUI.State private var provider = "api"
-    @SwiftUI.State private var endpoint = PetMakerAPI.actionEndpoint
-    @SwiftUI.State private var settings = false
-    @SwiftUI.State private var failure = ""
-    @SwiftUI.State private var work: Task<Void, Never>?
+    @PawViewState private var name = ""
+    @PawViewState private var agents = [PetAgentRuntime]()
+    @PawViewState private var provider = "api"
+    @PawViewState private var endpoint = PetMakerAPI.actionEndpoint
+    @PawViewState private var settings = false
+    @PawViewState private var failure = ""
+    @PawViewState private var work: Task<Void, Never>?
     @FocusState private var writing: Bool
 
     private static let suggestions = [

@@ -6,10 +6,10 @@ struct PawAgentLooksView: View {
     let member: RosterMember
     let state: AppState
     @Environment(\.dismiss) private var dismiss
-    @SwiftUI.State private var draft: PawAgentLooks
-    @SwiftUI.State private var pointers: Bool
-    @SwiftUI.State private var name = ""
-    @SwiftUI.State private var source: PawPortraitSource?
+    @PawViewState private var draft: PawAgentLooks
+    @PawViewState private var pointers: Bool
+    @PawViewState private var name = ""
+    @PawViewState private var source: PawPortraitSource?
     private let daily: PetWardrobe
     private let favorites: [PetWardrobe]
     private let suggestions: [PawLookTarget]

@@ -35,26 +35,26 @@ struct PawActionEditor: View {
     let petName: String
     let beginDrawing: Bool
     @Environment(\.dismiss) private var dismiss
-    @SwiftUI.State private var original: Action?
-    @SwiftUI.State private var draft: Action = .blank
-    @SwiftUI.State private var baseline: Action = .blank
-    @SwiftUI.State private var selected = 0
-    @SwiftUI.State private var group = 0
-    @SwiftUI.State private var start: Date?
-    @SwiftUI.State private var feedback = ""
-    @SwiftUI.State private var confirmation: Confirmation?
-    @SwiftUI.State private var sheet: PawActionFrames?
-    @SwiftUI.State private var composing = false
-    @SwiftUI.State private var direct = false
-    @SwiftUI.State private var initialized = false
-    @SwiftUI.State private var prompt = ""
+    @PawViewState private var original: Action?
+    @PawViewState private var draft: Action = .blank
+    @PawViewState private var baseline: Action = .blank
+    @PawViewState private var selected = 0
+    @PawViewState private var group = 0
+    @PawViewState private var start: Date?
+    @PawViewState private var feedback = ""
+    @PawViewState private var confirmation: Confirmation?
+    @PawViewState private var sheet: PawActionFrames?
+    @PawViewState private var composing = false
+    @PawViewState private var direct = false
+    @PawViewState private var initialized = false
+    @PawViewState private var prompt = ""
 
     private enum Confirmation: Int, Identifiable {
         case close, delete, replace, draw
         var id: Int { rawValue }
     }
-    @SwiftUI.State private var pending: Action?
-    @SwiftUI.State private var pendingSaved = false
+    @PawViewState private var pending: Action?
+    @PawViewState private var pendingSaved = false
 
     private var current: Action.Beat? {
         draft.beats.indices.contains(selected) ? draft.beats[selected] : nil

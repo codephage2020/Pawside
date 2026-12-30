@@ -32,6 +32,17 @@ struct PawCodexGesture {
     /// mouse-up. Use that path when available, otherwise replay the input.
     mutating func followSurface(_ next: CGPoint, at now: TimeInterval) {
         guard !held, next.x.isFinite, next.y.isFinite, now >= last else { return }
+        // A burst can finish onscreen while the helper is still catching up.
+        // Commit the visible drop before interpreting movement toward the next click.
+        if phase == .pulling {
+            let visible = frame(at: now)
+            if visible.phase == .dropping || visible.phase == .idle {
+                phase = visible.phase
+                point = visible.point
+                since = now - visible.age
+                path.removeAll(keepingCapacity: true)
+            }
+        }
         if (phase == .releasing || phase == .dropping) && now - since < 0.30,
            hypot(next.x - point.x, next.y - point.y) <= 2 { return }
         if phase == .pulling, path.count > 1, let start = path.first, let end = path.last,
@@ -883,11 +894,11 @@ private struct CodexPointerField: NSViewRepresentable {
 struct PawCodexPointerSettings: View {
     @ObservedObject var state: AppState
     private var lead: RosterSlot? { state.primarySlot }
-    @SwiftUI.State private var agentPet: RosterMember?
+    @PawViewState private var agentPet: RosterMember?
     @Binding var style: PawCodexPointerStyle?
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
-    @SwiftUI.State private var precise = CGPreflightListenEventAccess()
+    @PawViewState private var precise = CGPreflightListenEventAccess()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
