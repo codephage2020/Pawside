@@ -481,9 +481,89 @@ extension Family {
         try FileManager.default.removeItem(at: updated.checkedFolder())
         appState.profileChanged(record.id)
         precondition(restored.records[0].paused && restored.missing(existing))
+        precondition(restored.displayName(restored.records[0]) == "Pudding")
+        precondition(restored.records[0].destinationLabel == existing.folder!.path)
         restored.withdraw(existing)
         try await wait { restored.records.isEmpty }
         print("Off-stage personal pet, stable link through rename and safe profile removal OK")
+        try await testPublicWithdrawal(defaults)
+    }
+
+    @MainActor private func testPublicWithdrawal(_ defaults: UserDefaults) async throws {
+        var link = PawLinkRecord(memberID: "custom-" + UUID().uuidString, destination: .pages("owner"))
+        let id = link.id, root = "repos/owner/" + link.id
+        let url = "https://owner.github.io/\(id)/"
+        link.repositoryID = 42
+        link.pagesURL = url
+        link.pagesCommit = "original"
+        link.deployedCommit = "original"
+        link.paused = true
+        var old = PawLinkRecord(memberID: "custom-" + UUID().uuidString, destination: .project("/tmp/example"))
+        old.paused = true
+        old.lastName = "Pudding"
+        defaults.set(try JSONEncoder().encode([link, old]), forKey: "paw.links.v1")
+        func fixture(_ status: String, live: Bool) -> PawPetLinks {
+            var pages = PawPages { method, path, body in
+                switch (method, path) {
+                case ("GET", "user"):
+                    if status == "offline" { throw PawLinkError.remote }
+                    return ["login": "owner"]
+                case ("GET", root): return ["id": 42, "full_name": "owner/\(id)", "has_pages": true,
+                                            "private": false, "default_branch": "main"]
+                case ("GET", root + "/pages"): return ["html_url": url, "source": ["branch": "main", "path": "/"]]
+                case ("GET", root + "/git/ref/heads/main"): return ["object": ["sha": "original"]]
+                case ("GET", root + "/git/commits/original"): return ["tree": ["sha": "old"]]
+                case ("GET", root + "/git/trees/old"): return ["tree": [], "truncated": false]
+                case ("POST", root + "/git/trees"):
+                    let files = body?["tree"] as! [[String: String]]
+                    let marker = files.first { $0["path"] == "version.json" }?["content"]
+                    precondition(marker?.contains("revoked") == true, "Retry republished the pet")
+                    return ["sha": "blank"]
+                case ("POST", root + "/git/commits"): return ["sha": "withdrawn"]
+                case ("PATCH", root + "/git/refs/heads/main"): return [:]
+                case ("GET", root + "/pages/builds/latest"): return ["commit": "withdrawn", "status": status]
+                default: preconditionFailure("Unexpected Pages request")
+                }
+            }
+            pages.readMarker = { address in
+                precondition(address.absoluteString == url + "version.json" && status == "built")
+                return live ? PawLinkPackage.withdrawn(id: id).files["version.json"]! : Data("{}".utf8)
+            }
+            let store = PawPetLinks(defaults: defaults, pages: pages, buildDelays: [.milliseconds(5)])
+            store.start(state: appState)
+            return store
+        }
+        func settled(_ store: PawPetLinks) async throws {
+            for _ in 0..<200 {
+                if store.records.isEmpty || store.issues[id] != nil { return }
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            preconditionFailure("Withdrawal did not settle")
+        }
+        let offline = fixture("offline", live: false)
+        precondition(offline.displayName(link) == PawL10n.tr("已移除的伙伴", "Removed pet"))
+        precondition(offline.displayName(old) == "Pudding" && old.destinationLabel != link.destinationLabel)
+        precondition(link.destinationLabel == url && offline.records == [link, old])
+        offline.withdraw(link)
+        try await settled(offline)
+        precondition(offline.records.first?.withdrawal == .requested && offline.records.last == old)
+        let failed = fixture("errored", live: false)
+        precondition(failed.issues[id] != nil && failed.records.last == old)
+        failed.forget(old)
+        failed.retry(link)
+        try await settled(failed)
+        precondition(failed.records.first?.withdrawal == .submitted && failed.issues[id] != nil)
+        let stale = fixture("built", live: false)
+        try await settled(stale)
+        precondition(stale.records.first?.paused == true && stale.issues[id] != nil)
+        stale.retry(link)
+        try await settled(stale)
+        precondition(stale.records.first?.paused == true && stale.issues[id] != nil)
+        let verified = fixture("built", live: true)
+        try await settled(verified)
+        precondition(verified.records.isEmpty && verified.issues.isEmpty && verified.notice != nil)
+        precondition(fixture("built", live: true).records.isEmpty)
+        print("Offline Pages withdrawal, distinct pets, connection loss, failed build, stale site, retry and relaunch OK")
     }
 
     func test(){

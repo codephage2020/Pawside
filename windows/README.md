@@ -6,7 +6,7 @@
 
 适用于 Windows 10 / 11 x64。桌面伙伴由 Win32 绘制，控制台需要 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。
 
-预览版 4 提供内置桌宠，可体验跟随、换装和专注。用自家猫狗的照片制作桌宠，目前请使用 [Mac 源码版](../macOS/README.md#照片桌宠源码版)。打开「设置」可查看预览序号和安装类型。
+预览版 4 提供内置桌宠，可体验跟随、换装和专注。用自家猫狗的照片制作桌宠，可下载 [Mac 预览版 3](https://github.com/codephage2020/Pawside/releases/tag/v1.0.0-preview.3)。打开「设置」可查看预览序号和安装类型。
 
 ## 安装与校验
 

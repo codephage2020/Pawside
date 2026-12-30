@@ -60,6 +60,10 @@ struct PawLinkRecord: Codable, Identifiable, Equatable, Sendable {
     var pagesURL: String?
     var pagesCommit: String?
     var deployedCommit: String?
+    // Optional for links saved before names and pending withdrawals were recorded.
+    var lastName: String?
+    enum Withdrawal: String, Codable, Sendable { case requested, submitted }
+    var withdrawal: Withdrawal?
 
     init(memberID: String, destination: Destination) {
         id = "paw-" + UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: "")
@@ -75,6 +79,17 @@ struct PawLinkRecord: Codable, Identifiable, Equatable, Sendable {
     var base: String? { isPublic ? pagesURL : "/\(id)/" }
     var script: String? { base.map { #"<script src="\#($0)paw.js" defer></script>"# } }
     var webView: String? { base.map { $0 + "pet.html" } }
+    var destinationLabel: String {
+        if let folder { return folder.path }
+        if let pagesURL { return pagesURL }
+        if case .pages(let owner) = destination { return "github.com/\(owner)/\(id)" }
+        return id
+    }
+    var deploymentURL: URL? {
+        guard case .pages(let owner) = destination, Self.validID(id),
+              owner.range(of: "^[a-zA-Z0-9-]+$", options: .regularExpression) != nil else { return nil }
+        return URL(string: "https://github.com/\(owner)/\(id)/deployments")
+    }
 
     struct PageEdit: Sendable {
         let url: URL

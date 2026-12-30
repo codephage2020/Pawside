@@ -102,26 +102,34 @@ struct PawLinkView: View {
                 }
                 ForEach(links.records.filter { links.missing($0) }) { link in
                     Divider()
-                    Text(PawL10n.tr("档案已移走，连接暂停。", "Profile removed. Sync paused.")).fontWeight(.medium)
+                    Text(PawL10n.tr("\(links.displayName(link)) · 档案已移走，连接暂停。",
+                                    "\(links.displayName(link)) · Profile removed. Sync paused.")).fontWeight(.medium)
                     row(link)
                 }
             }
             .font(.system(size: 13)).foregroundStyle(PawTheme.ink)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .confirmationDialog(PawL10n.tr("断开\(name)的连接？", "Disconnect \(name)?"), isPresented: Binding(
+        .confirmationDialog(disconnectTitle, isPresented: Binding(
             get: { closing != nil }, set: { if !$0 { closing = nil } }
         ), titleVisibility: .visible, presenting: closing) { link in
             Button(PawL10n.tr("断开并停止展示", "Disconnect and hide"), role: .destructive) { links.withdraw(link) }
             Button(PawL10n.tr("仅停止同步，保留当前版本", "Stop syncing, keep this version")) { links.forget(link) }
             Button(PawL10n.tr("取消", "Cancel"), role: .cancel) {}
         } message: { link in
-            Text(link.isPublic ?
-                PawL10n.tr("停止展示会提交空白版本。GitHub 仓库、历史版本和已有副本仍会保留。",
-                            "Hiding submits a blank version. The repository, Git history and existing copies remain.") :
+            let note = link.isPublic ?
+                PawL10n.tr("爪爪会提交空白版本，确认网页停止展示后移除连接。GitHub 仓库、历史版本和已有副本仍会保留。",
+                            "Pawside submits a blank version and checks the site before removing the link. The repository, Git history and existing copies remain.") :
                 PawL10n.tr("停止展示会清空连接目录中的宠物内容。已发布的网站需重新部署，网页中的引用会保留。",
-                            "Hiding clears the generated pet files. The page keeps its reference. Redeploy your site to update it."))
+                            "Hiding clears the generated pet files. The page keeps its reference. Redeploy your site to update it.")
+            Text(verbatim: link.destinationLabel + "\n\n" + note)
         }
+    }
+
+    private var disconnectTitle: String {
+        guard let closing else { return "" }
+        let pet = links.displayName(closing)
+        return PawL10n.tr("断开「\(pet)」的连接？", "Disconnect \(pet)?")
     }
 
     private func title(_ link: PawLinkRecord) -> String {
@@ -145,7 +153,14 @@ struct PawLinkView: View {
             Label(title(link), systemImage: link.isPublic ? "globe" : "folder")
                 .fontWeight(.semibold).lineLimit(1)
             Spacer()
-            if busy {
+            if link.withdrawal != nil {
+                if issue == nil {
+                    ProgressView().controlSize(.small)
+                    Text(PawL10n.tr("正在停止展示…", "Hiding…"))
+                } else {
+                    Text(PawL10n.tr("停止展示待确认", "Hiding unconfirmed")).foregroundStyle(PawTheme.danger)
+                }
+            } else if busy {
                 ProgressView().controlSize(.small)
                 Text(PawL10n.tr("正在同步…", "Syncing…"))
             } else if link.paused {
@@ -161,7 +176,7 @@ struct PawLinkView: View {
                     .help(updated.formatted(date: .abbreviated, time: .standard))
             }
         }
-        if let path = link.folder?.deletingLastPathComponent().path ?? link.pagesURL {
+        if let path = link.folder?.deletingLastPathComponent().path ?? link.pagesURL ?? link.deploymentURL?.absoluteString {
             Text(verbatim: path).font(.system(size: 12, design: .monospaced)).lineLimit(1)
                 .truncationMode(.middle).textSelection(.enabled).foregroundStyle(PawTheme.muted)
                 .help(link.folder?.path ?? path)
@@ -170,6 +185,23 @@ struct PawLinkView: View {
         if link.isPublic && link.updated != nil && !deployed && !link.paused && issue == nil {
             Text(PawL10n.tr("Pages 部署通常需要几分钟。", "Allow a few minutes for Pages to deploy.")).foregroundStyle(PawTheme.muted)
         }
+        if link.withdrawal != nil {
+            HStack {
+                if let url = link.deploymentURL {
+                    Link(PawL10n.tr("查看部署记录", "View deployments"), destination: url)
+                }
+                Spacer()
+                if issue != nil {
+                    Button(PawL10n.tr("重试停止展示", "Retry hiding")) { links.withdraw(link) }
+                        .buttonStyle(PawSoftButtonStyle(compact: true)).disabled(busy)
+                }
+            }
+        } else {
+            connectionActions(link, busy: busy, issue: issue)
+        }
+    }
+
+    private func connectionActions(_ link: PawLinkRecord, busy: Bool, issue: String?) -> some View {
         HStack {
             if link.updated != nil, let script = link.script, let url = link.webView {
                 if let folder = link.folder {

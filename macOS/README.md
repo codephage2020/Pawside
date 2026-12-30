@@ -8,7 +8,7 @@
 
 ## 照片桌宠（源码版）
 
-[Mac 预览版 3](https://github.com/codephage2020/Pawside/releases/tag/v1.0.0-preview.3) 可用自己的生图 API 或助手制作桌宠。按 **⌘N**，选照片、填名字、核对种类和使用权，选择「保存并生成四组动作」或本机助手，最后点「接回家」。预览版 3 的 API 流程会保存密钥并直接请求四组动作，费用由服务商决定。
+[Mac 预览版 3](https://github.com/codephage2020/Pawside/releases/tag/v1.0.0-preview.3) 默认使用中文，可在设置里切换语言。按 **⌘N**，选照片、填名字、核对种类和使用权，选择「保存并生成四组动作」或本机助手，最后点「接回家」。预览版 3 的 API 流程会在本机保存密钥并直接请求四组动作，费用由服务商决定。
 
 以下步骤对应**最新源码版**，支持分组预览和临时密钥。
 
@@ -139,6 +139,8 @@ bash macOS/package.sh --notarize .desktop-build/notarized
 | `bash scripts/ci-macos.sh --release` | 完成上述检查，再生成 DMG，以只读方式挂载并核对签名和安装快捷方式 |
 
 第二条命令把 DMG 和 `SHA256SUMS` 写入 `.desktop-build/release/`，仅用于本机验收。
+
+更新官网下载入口时，将 `PAW_PAGES_DIR` 设为 `gh-pages` 检出目录，`PAW_MAC_DOWNLOAD_DIR` 设为同一公开版本的 DMG 与 `SHA256SUMS` 所在目录，运行 `python3 -IB -m unittest discover -s tests -p 'test_release.py'`。检查会比对中英文说明、官网两个下载入口、文件大小与 SHA-256。
 
 发布到 GitHub 时，仓库所有者在 [Actions → Mac mini](https://github.com/codephage2020/Pawside/actions/workflows/mac-mini.yml) 选择 **Run workflow**，选定 `main`，勾选发布选项，填写当前版本尚未使用的预览序号。
 

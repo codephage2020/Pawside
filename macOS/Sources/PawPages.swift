@@ -6,6 +6,7 @@ struct PawPages {
     typealias Object = [String: Any]
     typealias Request = (_ method: String, _ path: String, _ body: Object?) throws -> Object
     let request: Request
+    var readMarker: (URL) async throws -> Data = Self.fetchMarker
 
     init(request: @escaping Request = Self.github) { self.request = request }
 
@@ -46,6 +47,42 @@ struct PawPages {
         }
     }
 
+    // A successful build may precede the public site. Only accept the blank
+    // package's own marker, never an error page or a marker for another link.
+    func withdrawalIsLive(_ record: PawLinkRecord) async throws -> Bool {
+        guard record.withdrawal == .submitted, let address = record.pagesURL,
+              let url = URL(string: address), let host = url.host, url.scheme == "https",
+              address == "https://\(host)/\(record.id)/", PawLinkRecord.validID(record.id)
+        else { throw PawLinkError.changed }
+        let data = try await readMarker(url.appendingPathComponent("version.json"))
+        return data == PawLinkPackage.withdrawn(id: record.id).files["version.json"]
+    }
+
+    private final class DirectRequest: NSObject, URLSessionTaskDelegate {
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+            completionHandler(nil)
+        }
+    }
+
+    private static func fetchMarker(_ url: URL) async throws -> Data {
+        let config = URLSessionConfiguration.ephemeral
+        config.urlCredentialStorage = nil
+        config.httpCookieStorage = nil
+        let session = URLSession(configuration: config, delegate: DirectRequest(), delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData, timeoutInterval: 12)
+        request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+        let (bytes, response) = try await session.bytes(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200, response.url == url else { throw PawLinkError.remote }
+        var data = Data()
+        for try await byte in bytes {
+            guard data.count < 1024 else { throw PawLinkError.remote }
+            data.append(byte)
+        }
+        return data
+    }
+
     func publish(_ package: PawLinkPackage, for record: PawLinkRecord) throws -> Submission {
         guard case .pages(let owner) = record.destination, try account() == owner,
               PawLinkRecord.validID(record.id), package.id == record.id,
@@ -59,12 +96,21 @@ struct PawPages {
         else { throw PawLinkError.changed }
 
         let pages = root + "/pages"
-        let enabled = repo["has_pages"] as? Bool == true
+        guard let enabled = repo["has_pages"] as? Bool else { throw PawLinkError.remote }
         let site = enabled ? try request("GET", pages, nil) : [:]
         if enabled {
             guard let source = site["source"] as? Object, source["branch"] as? String == branch,
                   source["path"] as? String == "/", site["build_type"] as? String != "workflow"
             else { throw PawLinkError.changed }
+        }
+        if package.revision.isEmpty {
+            // A previously published address must still identify the site the user chose.
+            if enabled {
+                let current = try siteAddress(site, id: record.id)
+                if let previous = record.pagesURL, current != previous { throw PawLinkError.changed }
+            } else if record.pagesURL != nil || record.pagesCommit != nil {
+                throw PawLinkError.changed
+            }
         }
         // Use a fast-forward commit on the observed branch. GitHub rejects a concurrent write.
         let ref = try request("GET", root + "/git/ref/heads/" + branch, nil)
@@ -94,16 +140,20 @@ struct PawPages {
             _ = try request("POST", pages + "/builds", nil)
         }
         // Never enable hosting when withdrawing a link.
-        if package.revision.isEmpty { return Submission(url: "", commit: published) }
+        if package.revision.isEmpty && !enabled { return Submission(url: "", commit: published) }
         let result = enabled ? site : try request("POST", pages, [
             "source": ["branch": branch, "path": "/"], "build_type": "legacy"
         ])
-        guard let address = result["html_url"] as? String, let url = URL(string: address),
+        return Submission(url: try siteAddress(result, id: record.id), commit: published)
+    }
+
+    private func siteAddress(_ site: Object, id: String) throws -> String {
+        guard let address = site["html_url"] as? String, let url = URL(string: address),
               url.scheme == "https", let host = url.host, address.hasPrefix("https://\(host)/"),
-              url.query == nil, url.fragment == nil, url.port == nil, url.path == "/" + record.id,
+              url.query == nil, url.fragment == nil, url.port == nil, url.path == "/" + id,
               host.range(of: "^[A-Za-z0-9.-]+$", options: .regularExpression) != nil
         else { throw PawLinkError.remote }
-        return Submission(url: "https://\(host)/\(record.id)/", commit: published)
+        return "https://\(host)/\(id)/"
     }
 
     private static func github(_ method: String, _ path: String, _ body: Object?) throws -> Object {

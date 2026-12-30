@@ -3,6 +3,7 @@
 import hashlib
 import importlib.util
 import os
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -20,6 +21,36 @@ def load_release(platform):
 mac = load_release("macos")
 windows = load_release("windows")
 import release_common as common
+
+
+class DownloadTest(unittest.TestCase):
+    def test_mac_preview_links(self):
+        prefix = f"https://github.com/{common.REPO}/releases/"
+        readme = (common.ROOT / "README.md").read_text(encoding="utf-8")
+        tags = re.findall(re.escape(prefix + "download/") + r"(v[\d.]+-preview\.\d+)/" + re.escape(mac.DMG), readme)
+        self.assertEqual(len(set(tags)), 1, "Expected one Mac preview in README.md")
+        tag = tags[0]
+        download = prefix + "download/" + tag + "/"
+        self.assertIn(download + mac.DMG, (common.ROOT / "README_EN.md").read_text(encoding="utf-8"))
+        for platform in ("macOS", "windows"):
+            self.assertIn(prefix + "tag/" + tag, (common.ROOT / platform / "README.md").read_text(encoding="utf-8"))
+
+        # A separate gh-pages checkout and the matching public release can be
+        # supplied for a full offline check, without fetching assets during CI.
+        if "PAW_PAGES_DIR" in os.environ:
+            pages = Path(os.environ["PAW_PAGES_DIR"])
+            for name in ("index.html", "try.html"):
+                html = (pages / name).read_text(encoding="utf-8")
+                links = re.findall(r'href="([^"]+\.dmg)"', html)
+                self.assertEqual(links, [download + mac.DMG], name)
+                self.assertIn("Mac 预览版 " + tag.split(".")[-1], html)
+                self.assertIn(f'href="{download}{common.SUMS}"', html)
+                if "PAW_MAC_DOWNLOAD_DIR" in os.environ:
+                    folder = Path(os.environ["PAW_MAC_DOWNLOAD_DIR"])
+                    data = (folder / mac.DMG).read_bytes()
+                    self.assertIn(f"{len(data) / 1_000_000:.1f} MB", html)
+                    self.assertEqual((folder / common.SUMS).read_text().split(),
+                                     [hashlib.sha256(data).hexdigest(), mac.DMG])
 
 
 class ReleaseTest(unittest.TestCase):

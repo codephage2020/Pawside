@@ -181,6 +181,7 @@ final class PawLinkCheck: NSObject, WKNavigationDelegate {
         let url = "https://owner.github.io/\(id)/"
         var account = "owner", repoID = 42, enabled = false, creates = 0, pushes = 0
         var latest = "previous", status = "built"
+        var address = url, omitHosting = false, rebuilds = 0
         var uploaded = [String: String]()
         let pages = PawPages { method, path, body in
             switch (method, path) {
@@ -190,7 +191,9 @@ final class PawLinkCheck: NSObject, WKNavigationDelegate {
                 creates += 1
                 return ["id": repoID, "full_name": "owner/\(id)"]
             case ("GET", root):
-                return ["id": repoID, "full_name": "owner/\(id)", "private": false, "has_pages": enabled, "default_branch": "main"]
+                var repo: Object = ["id": repoID, "full_name": "owner/\(id)", "private": false, "default_branch": "main"]
+                if !omitHosting { repo["has_pages"] = enabled }
+                return repo
             case ("GET", root + "/git/ref/heads/main"): return ["object": ["sha": "abc"]]
             case ("GET", root + "/git/commits/abc"): return ["tree": ["sha": "initial"]]
             case ("GET", root + "/git/trees/initial"): return ["tree": [["type": "blob", "path": "README.md"]], "truncated": false]
@@ -214,7 +217,10 @@ final class PawLinkCheck: NSObject, WKNavigationDelegate {
                 enabled = true
                 return ["html_url": url]
             case ("GET", root + "/pages"):
-                return ["html_url": url, "source": ["branch": "main", "path": "/"], "build_type": "legacy"]
+                return ["html_url": address, "source": ["branch": "main", "path": "/"], "build_type": "legacy", "status": status]
+            case ("POST", root + "/pages/builds"):
+                rebuilds += 1
+                return [:]
             case ("GET", root + "/pages/builds/latest"):
                 return ["commit": latest, "status": status]
             default: fatalError("Unexpected request \(method) \(path)")
@@ -240,7 +246,22 @@ final class PawLinkCheck: NSObject, WKNavigationDelegate {
         repoID += 1
         do { _ = try pages.publish(package, for: record); fatalError("changed repository") } catch PawLinkError.changed {}
         repoID -= 1
-        _ = try pages.publish(.withdrawn(id: id), for: record)
+        let blank = PawLinkPackage.withdrawn(id: id)
+        omitHosting = true
+        do { _ = try pages.publish(blank, for: record); fatalError("unknown hosting") } catch PawLinkError.remote {}
+        omitHosting = false
+        enabled = false
+        do { _ = try pages.publish(blank, for: record); fatalError("missing site") } catch PawLinkError.changed {}
+        enabled = true
+        address = "https://other.github.io/\(id)/"
+        do { _ = try pages.publish(blank, for: record); fatalError("changed site") } catch PawLinkError.changed {}
+        precondition(pushes == 1 && uploaded["paw.js"]!.contains("base64"))
+        address = url
+        let withdrawn = try pages.publish(blank, for: record)
+        precondition(withdrawn.url == url && withdrawn.commit == "new")
+        let beforeRetry = rebuilds
+        _ = try pages.publish(blank, for: record)
+        precondition(rebuilds == beforeRetry + 1)
         precondition(pushes == 2 && !uploaded["paw.js"]!.contains("base64") && uploaded["version.json"]!.contains("revoked"))
         print("Offline Pages API fixture · provision, publish, retry, identity checks and withdrawal OK")
     }
