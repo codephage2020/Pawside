@@ -74,7 +74,7 @@ struct PawSettingsView: View {
                         PawAIHubView(state: state, hub: hub)
                     } else {
                         PawCard(padding: 20, radius: 22, inset: true) {
-                            Text("AI 互联服务正在初始化…")
+                            Text(PawL10n.tr("AI 互联服务正在初始化…", "Starting AI Hub…"))
                                 .font(.system(size: 13))
                                 .foregroundStyle(PawTheme.muted)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -85,7 +85,7 @@ struct PawSettingsView: View {
                     if let hub = state.bridgeHub {
                         PawPluginsView(state: state, hub: hub, plugins: hub.plugins)
                     } else {
-                        ProgressView("正在载入插件…")
+                        ProgressView(PawL10n.tr("正在载入插件…", "Loading plugins…"))
                     }
                 }
             }
@@ -132,9 +132,11 @@ struct PawSettingsView: View {
 
     private var typingSubtitle: String {
         if let plugins = state.bridgeHub?.plugins, plugins.linkedTypingOnly {
-            return plugins.hasTypingBindings ? "仅响应「插件」中设了打字动作的应用" : "在「插件」中选择应用并设置打字动作"
+            return plugins.hasTypingBindings
+                ? PawL10n.tr("仅响应「插件」中设了打字动作的应用", "Only in apps with typing actions")
+                : PawL10n.tr("在「插件」中选择应用并设置打字动作", "Set typing actions in Plugins")
         }
-        return "按键计数与定位仅在本机，输入留在原应用"
+        return PawL10n.tr("按键计数与定位仅在本机，输入留在原应用", "Key counts and positions stay on this Mac")
     }
 
     private func desktopPreferences(height: CGFloat) -> some View {
@@ -256,8 +258,8 @@ struct PawSettingsView: View {
             toggleRow(
                 PawL10n.tr("高帧率跟随", "High-Refresh Follow"), icon: "speedometer",
                 subtitle: state.highFrameRate
-                    ? PawL10n.tr("快速跟随最高 120 Hz，静止时自动降帧", "Up to 120 Hz active follow, throttles when idle")
-                    : PawL10n.tr("跟随最高 60 Hz，静止时自动降帧", "Up to 60 Hz follow, throttles when idle"),
+                    ? PawL10n.tr("快速跟随最高 120 Hz，静止时自动降帧", "Up to 120 Hz, slower when idle")
+                    : PawL10n.tr("跟随最高 60 Hz，静止时自动降帧", "Up to 60 Hz, slower when idle"),
                 hint: PawL10n.tr("高刷新率屏幕上快速跟随最高 120 Hz。低电量、设备过热或减少动态效果时最高 60 Hz。宠物绘制最高 60 帧/秒。",
                                  "Updates position up to 120 Hz on ProMotion displays, throttles to 60 Hz in Low Power Mode or Reduce Motion."),
                 isOn: Binding(get: { state.highFrameRate }, set: { state.onSetHighFrameRate?($0) })
@@ -265,8 +267,8 @@ struct PawSettingsView: View {
             toggleRow(
                 PawL10n.tr("动作扩帧", "60-Frame Artwork"), icon: "photo.stack",
                 subtitle: state.expandedMotion
-                    ? PawL10n.tr("三只伙伴各 60 张，走跑转身更细腻", "60 frames each for smoother walks, runs, and turns")
-                    : PawL10n.tr("每只 48 张，开启后增加 12 张原画", "48 frames default; adds 12 transition poses when enabled"),
+                    ? PawL10n.tr("三只伙伴各 60 张，走跑转身更细腻", "60 frames for smoother movement")
+                    : PawL10n.tr("每只 48 张，开启后增加 12 张原画", "Add 12 frames to the original 48"),
                 hint: PawL10n.tr("小白、66、饭团各增加 4 张走路、4 张跑步和 4 张转身原画。保持原有步频，60 Hz 屏幕也可用。",
                                  "Adds 4 walk, 4 run, and 4 turn frames for Bai, 66, and Fantuan. Works on 60 Hz displays too."),
                 isOn: Binding(get: { state.expandedMotion }, set: { state.onSetExpandedMotion?($0) })
@@ -275,7 +277,7 @@ struct PawSettingsView: View {
             toggleRow(
                 PawL10n.tr("爪爪指针", "Paw Cursor"), icon: "pawprint",
                 subtitle: state.pawCursorUnavailable && state.pawCursorEnabled
-                    ? PawL10n.tr("光标主题暂时不可用，请关闭后重试", "Cursor theme unavailable; toggle off and retry")
+                    ? PawL10n.tr("光标主题暂时不可用，请关闭后重试", "Turn the cursor theme off and try again")
                     : state.desktopHidden && state.pawCursorEnabled
                         ? PawL10n.tr("显示桌宠时恢复整套光标", "Restores custom cursor when pets are visible")
                         : PawL10n.tr("随领队更换箭头、文字、链接、拖放和缩放等光标", "Replaces system cursors to match the lead pet"),
@@ -292,7 +294,7 @@ struct PawSettingsView: View {
             toggleRow(
                 PawL10n.tr("打字时拍键盘", "Typing Companion"), icon: "keyboard", subtitle: typingSubtitle,
                 hint: PawL10n.tr("按键次数与点击位置只在本机内存中使用。授权辅助功能后，还会读取输入区域和光标位置。输入内容留在原应用。",
-                                 "Key counts stay in local memory only; keystrokes remain in the foreground app."),
+                                 "Key counts and click positions stay in memory on this Mac. Accessibility access also lets Pawside locate the text field and caret. Your text stays in the app you use."),
                 isOn: Binding(get: { state.keyboardEnabled }, set: { _ in state.onToggleKeyboard?() })
             )
             toggleRow(

@@ -10,11 +10,11 @@ enum PawPortablePet {
         case frames, actions, resources, encode, destination
         var errorDescription: String? {
             switch self {
-            case .frames: return "需要完整的 48 帧或 60 帧动作。请重新打开档案再试。"
-            case .actions: return "请检查自定义动作的名字、原画和时长。"
-            case .resources: return "缺少嵌入组件，请重新构建或安装爪爪。"
-            case .encode: return "动作打包失败，请重新导出。"
-            case .destination: return "无法保存，请检查文件夹权限和磁盘空间。"
+            case .frames: return PawL10n.tr("需要完整的 48 帧或 60 帧动作。请重新打开档案再试。", "Reopen the profile to load all 48 or 60 frames.")
+            case .actions: return PawL10n.tr("请检查自定义动作的名字、原画和时长。", "Check the names, frames and timing of your custom actions.")
+            case .resources: return PawL10n.tr("缺少嵌入组件，请重新构建或安装爪爪。", "Rebuild or reinstall Pawside to restore the web player.")
+            case .encode: return PawL10n.tr("动作打包失败，请重新导出。", "Could not package the frames. Try exporting again.")
+            case .destination: return PawL10n.tr("无法保存，请检查文件夹权限和磁盘空间。", "Check the folder permissions and available space.")
             }
         }
     }
@@ -41,7 +41,7 @@ enum PawPortablePet {
             // Never serialize a disk ID, generation prompt or agent workspace.
             var pictures = frames
             var labels = Array(PawCustomAction.poses.prefix(baseCount))
-            var titles = Array(["日常","跑跳","互动","转身","扩帧"].prefix(baseCount / 12))
+            var titles = Array(PawCustomAction.groups.prefix(baseCount / 12))
             var offsets: [UUID: Int] = [:]
             var exported = actions
             for i in exported.indices {

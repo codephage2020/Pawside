@@ -13,7 +13,8 @@ struct PawMakerButton: View {
                 .frame(width: 36, height: 36)
         }
         .buttonStyle(PawToolStyle())
-        .pawHint(maker.job == nil ? "用照片制作桌宠" : "查看制作进度", shortcut: "⌘N")
+        .pawHint(maker.job == nil ? PawL10n.tr("用照片制作桌宠", "Create a pet from photos")
+                                 : PawL10n.tr("查看制作进度", "View progress"), shortcut: "⌘N")
         .accessibilityIdentifier("house.create")
     }
 }
@@ -27,24 +28,28 @@ struct PawMakerSettings: View {
         PawCard(padding: 20) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Label(maker.job.map { "\($0.record.name) · \(maker.frames.count)/4 组" } ?? "用照片制作桌宠",
-                          systemImage: "pawprint.fill").font(.headline)
+                    Label(maker.job.map { "\($0.record.name) · \(maker.frames.count)/4" }
+                          ?? PawL10n.tr("用照片制作桌宠", "Create a pet from photos"), systemImage: "pawprint.fill").font(.headline)
                     Spacer()
-                    Button(maker.job == nil ? "选择照片…" : "查看制作进度") { state.chooseCreatorPhotos() }
-                        .buttonStyle(PawPrimaryButtonStyle())
+                    Button(maker.job == nil ? PawL10n.tr("选择照片…", "Choose photos…") : PawL10n.tr("查看制作进度", "View progress")) {
+                        state.chooseCreatorPhotos()
+                    }.buttonStyle(PawPrimaryButtonStyle())
                 }
-                Text("选好自家猫咪或狗狗的照片，用下方接口或本机的 Codex、Claude Code 制作四组动作。")
+                Text(PawL10n.tr("选好自家猫咪或狗狗的照片，用下方接口或本机的 Codex、Claude Code 制作四组动作。",
+                                "Choose photos of your cat or dog. Use the image API below, Codex or Claude Code to draw four groups of poses."))
                     .foregroundStyle(PawTheme.muted)
                 Divider()
+                Label(PawL10n.tr("生图 API（可选）", "Image API (optional)"), systemImage: "photo.on.rectangle.angled").font(.headline)
                 MakerAPIFields(form: form)
                 HStack(spacing: 16) {
-                    Text("密钥按接口地址存放在当前账户的本机文件中。保存配置仅检查格式。")
+                    Text(PawL10n.tr("密钥按接口地址以明文保存在仅当前账户可读写的文件中。保存时只检查格式。",
+                                    "Each endpoint’s key is saved in a plain-text file restricted to your account. Saving checks the format only."))
                         .foregroundStyle(PawTheme.muted).font(.callout)
                     Spacer()
-                    Button("保存配置") {
+                    Button(PawL10n.tr("保存配置", "Save settings")) {
                         do {
                             _ = try form.save()
-                            form.feedback = "已保存。开始制作时会使用这套配置。"
+                            form.feedback = PawL10n.tr("已保存，下次制作时可直接使用。", "Saved for your next project.")
                         } catch { form.feedback = error.localizedDescription }
                     }
                     .buttonStyle(PawSoftButtonStyle())
@@ -56,7 +61,7 @@ struct PawMakerSettings: View {
         .onChange(of: state.showMaker) { _, visible in
             if !visible {
                 form.configuration = .load()
-                form.saved = !PetMakerSecret.read(form.configuration).isEmpty
+                form.checkSavedKey()
                 form.key = ""
             }
         }
@@ -70,13 +75,20 @@ struct PawMakerView: View {
     @PawViewState private var name = ""
     @PawViewState private var authorized = false
     @PawViewState private var runtimes = [PetAgentRuntime]()
+    @PawViewState private var previewFirst = false
     @PawViewState private var confirmStop = false
+    @PawViewState private var confirmEndpoint = false
     @PawViewState private var selected: Int?
     @PawViewState private var copied = false
+    @FocusState private var naming: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private var previewReady: Bool {
+        maker.job?.previewFirst == true && maker.frames[0] != nil && maker.frames.count == 1 &&
+            !maker.running && !maker.installed && maker.problem == nil
+    }
     private var ready: Bool {
-        !maker.running && !maker.photos.isEmpty && authorized &&
+        !maker.running && !maker.stopping && !maker.photos.isEmpty && authorized &&
             PetRecord.validName(name.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
@@ -84,34 +96,58 @@ struct PawMakerView: View {
         ZStack {
             PawAtmosphericCanvas()
             VStack(alignment: .leading, spacing: 14) {
-                HStack {
-                    Text(maker.job.map { "本机创作 · \($0.record.name)" } ?? "把你的毛孩子带回桌面")
-                        .font(.system(size: 21, weight: .bold)).lineLimit(1)
-                    Spacer()
-                    if maker.job != nil {
-                        Text(maker.installed ? "已安装 48 帧" : "已完成 \(maker.frames.count) / 4 组")
-                            .foregroundStyle(PawTheme.mint).font(.headline)
-                    }
-                }
+                header
                 if let job = maker.job { progress(job) }
                 else { setup }
                 if let problem = maker.problem {
                     Label(problem, systemImage: "exclamationmark.circle.fill")
                         .foregroundStyle(PawTheme.danger).font(.callout)
-                        .lineLimit(3).textSelection(.enabled)
+                        .lineLimit(3).textSelection(.enabled).help(problem)
                 }
-                footer
+                if let job = maker.job { jobActions(job) }
+                else { setupActions }
             }
             .foregroundStyle(PawTheme.ink)
             .padding(22)
         }
         .frame(width: 772, height: 538)
-        .onAppear { runtimes = PetAgentRuntime.discover() }
-        .alert("取消制作？", isPresented: $confirmStop) {
-            Button("取消制作", role: .destructive) { close() }
-            Button("继续制作", role: .cancel) {}
+        .onAppear {
+            if let settings = maker.job?.apiSettings { form.configuration = settings }
+            if maker.job == nil {
+                runtimes = PetAgentRuntime.discover()
+                naming = true
+            }
+        }
+        .alert(PawL10n.tr("改用新的生图服务？", "Switch image services?"), isPresented: $confirmEndpoint) {
+            Button(PawL10n.tr("取消", "Cancel"), role: .cancel) {}
+            Button(PawL10n.tr("确认并继续", "Switch and resume")) { useAPI(confirmed: true) }
         } message: {
-            Text("爪爪将停止处理并保留本机工作区。已提交的远程任务可能仍会完成并计费。")
+            let host = form.configuration.url?.host ?? ""
+            Text(PawL10n.tr("接下来会把工作区中的参考照片发给 \(host)，新请求可能收费。",
+                            "The reference photos in this project will be sent to \(host). New requests may incur charges."))
+        }
+        .alert(PawL10n.tr("取消制作？", "Cancel this project?"), isPresented: $confirmStop) {
+            Button(PawL10n.tr("取消制作", "Cancel project"), role: .destructive) { close() }
+            Button(PawL10n.tr("继续制作", "Keep project"), role: .cancel) {}
+        } message: {
+            Text(PawL10n.tr("爪爪将停止处理并保留文稿中的工作区。已提交的远程任务可能仍会完成并计费。",
+                            "Pawside will stop and keep the workspace in Documents. Requests already submitted may still finish and incur charges."))
+        }
+    }
+
+    private var header: some View {
+        HStack {
+            if let job = maker.job {
+                Text(PawL10n.tr("本机创作 · \(job.record.name)", "Project · \(job.record.name)")).font(.system(size: 21, weight: .bold)).lineLimit(1)
+                Spacer()
+                Text(maker.installed ? PawL10n.tr("已安装 48 帧", "48 poses installed")
+                     : PawL10n.tr("已完成 \(maker.frames.count) / 4 组", "\(maker.frames.count) of 4 groups ready"))
+                    .foregroundStyle(PawTheme.mint).font(.headline)
+            } else {
+                Text(PawL10n.tr("把你的毛孩子带回桌面", "Bring your pet to your desktop"))
+                    .font(.system(size: 21, weight: .bold)).accessibilityAddTraits(.isHeader)
+                Spacer()
+            }
         }
     }
 
@@ -120,14 +156,15 @@ struct PawMakerView: View {
             PawCard(padding: 14) {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
-                        Text("参考照片 · \(maker.photos.count)").font(.headline)
+                        Text(PawL10n.tr("参考照片 · \(maker.photos.count)", "Photos · \(maker.photos.count)")).font(.headline)
                         Spacer()
-                        Button("重新选择") {
+                        Button(PawL10n.tr("重新选择", "Change…")) {
                             let urls = PawPhotoDrop.choose()
                             if !urls.isEmpty { authorized = false; maker.choose(urls) }
                         }
                         .buttonStyle(PawSoftButtonStyle(compact: true))
-                        .disabled(maker.running)
+                        .accessibilityIdentifier("maker.choose")
+                        .disabled(maker.running || maker.stopping)
                     }
                     photoPreview.frame(maxWidth: .infinity, maxHeight: .infinity)
                     if maker.photos.count > 1 {
@@ -139,14 +176,17 @@ struct PawMakerView: View {
                             }
                         }
                     }
-                    TextField("它的名字（1–16 个字）", text: $name)
-                        .textFieldStyle(.roundedBorder).controlSize(.large).accessibilityIdentifier("maker.name")
-                    Picker("种类", selection: $maker.dog) {
-                        Text("狗狗").tag(true)
-                        Text("猫咪").tag(false)
+                    TextField(PawL10n.tr("它的名字（1–16 个字）", "Name (1–16 characters)"), text: $name)
+                        .textFieldStyle(.roundedBorder).controlSize(.large).accessibilityIdentifier("maker.name").focused($naming)
+                    Picker(PawL10n.tr("种类", "Species"), selection: $maker.dog) {
+                        Text(PawL10n.tr("狗狗", "Dog")).tag(true)
+                        Text(PawL10n.tr("猫咪", "Cat")).tag(false)
                     }.pickerStyle(.segmented).disabled(maker.running)
-                    Toggle("我有权使用这些照片", isOn: $authorized)
-                        .toggleStyle(.checkbox).accessibilityIdentifier("maker.consent")
+                    Toggle(isOn: $authorized) {
+                        Text(PawL10n.tr("我有权使用这些照片", "I have permission to use these photos"))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .toggleStyle(.checkbox).accessibilityIdentifier("maker.consent")
                 }
             }
             .frame(width: 252)
@@ -154,37 +194,40 @@ struct PawMakerView: View {
                 VStack(spacing: 12) {
                     PawCard(padding: 14) {
                         VStack(alignment: .leading, spacing: 10) {
-                            MakerAPIFields(form: form)
-                            Button("保存并生成四组动作") { useAPI() }
-                                .buttonStyle(PawPrimaryButtonStyle(fullWidth: true)).disabled(!ready)
+                            MakerAPIFields(form: form, forJob: true)
+                            Toggle(PawL10n.tr("先画 1 组，预览 12 个姿态后再决定", "Preview 12 poses before generating the rest"), isOn: $previewFirst)
+                                .toggleStyle(.checkbox).accessibilityIdentifier("maker.previewFirst")
+                            Button(previewFirst ? PawL10n.tr("生成 12 帧预览", "Generate 12 poses")
+                                   : PawL10n.tr("生成四组动作", "Generate all 4 groups")) { useAPI() }
+                                .buttonStyle(PawPrimaryButtonStyle(fullWidth: true)).disabled(!ready || form.needsKey)
                                 .accessibilityIdentifier("maker.generate")
                         }
                     }
                     PawCard(padding: 14) {
                         VStack(alignment: .leading, spacing: 10) {
                             HStack {
-                                Label("本机 Agent", systemImage: "terminal").font(.headline)
+                                Label(PawL10n.tr("本机 Agent", "Local agent"), systemImage: "terminal").font(.headline)
                                 Spacer()
-                                Button("重新检测") { runtimes = PetAgentRuntime.discover() }
+                                Button(PawL10n.tr("重新检测", "Scan again")) { runtimes = PetAgentRuntime.discover() }
                                     .buttonStyle(.plain).foregroundStyle(PawTheme.accent)
                             }
                             if runtimes.isEmpty {
-                                Text("未检测到 Codex 或 Claude Code。可把工作区交给其他生图 Agent。")
+                                Text(PawL10n.tr("未检测到 Codex 或 Claude Code。可把工作区交给其他生图 Agent。", "Use the workspace with any image-capable agent, or install Codex or Claude Code."))
                                     .font(.callout).foregroundStyle(PawTheme.muted)
                             }
-                            HStack {
+                            HStack(spacing: 8) {
                                 ForEach(runtimes) { runtime in
-                                    Button("打开 " + runtime.name) {
+                                    Button(PawL10n.tr("打开 ", "Open ") + runtime.name) {
                                         maker.start(name: name, dog: maker.dog, runtime: runtime)
                                     }
-                                    .buttonStyle(PawSoftButtonStyle(active: true))
+                                    .buttonStyle(PawSoftButtonStyle(active: true, compact: true))
                                     .help(runtime.executable.path)
                                 }
-                                Button("创建工作区") { maker.start(name: name, dog: maker.dog) }
-                                    .buttonStyle(PawSoftButtonStyle())
+                                Button(PawL10n.tr("创建工作区", "Create workspace")) { maker.start(name: name, dog: maker.dog) }
+                                    .buttonStyle(PawSoftButtonStyle(compact: true))
                             }
                             .disabled(!ready)
-                            Text("自动创建工作区，将提示词传给终端中的 Agent 并复制到剪贴板。")
+                            Text(PawL10n.tr("自动创建工作区，将提示词传给终端中的 Agent 并复制到剪贴板。", "Pawside creates a workspace, sends a prompt to your terminal agent and copies it to the clipboard."))
                                 .font(.caption).foregroundStyle(PawTheme.muted)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -201,17 +244,30 @@ struct PawMakerView: View {
         if let image = maker.photos.first?.thumbnail {
             Image(decorative: image, scale: 1).resizable().scaledToFit()
                 .clipShape(RoundedRectangle(cornerRadius: 14))
-                .accessibilityLabel("已选宠物的参考照片")
+                .accessibilityLabel(PawL10n.tr("已选宠物的参考照片", "Reference photo"))
         } else if maker.running {
-            ProgressView("正在读取照片…")
+            ProgressView(PawL10n.tr("正在读取照片…", "Reading photos…"))
         } else {
             Image(systemName: "photo").font(.largeTitle).foregroundStyle(PawTheme.muted)
         }
     }
 
-    @ViewBuilder private func progress(_ job: PetMakerJob) -> some View {
+    private var setupActions: some View {
+        HStack(spacing: 10) {
+            Text(PawL10n.tr("参考照片副本保存在「文稿」。所选服务或 Agent 可能将照片上传云端，预览和生成都可能计费。",
+                            "Reference copies are saved in Documents. Your provider or agent may upload the photos and charge for previews and generation."))
+                .foregroundStyle(PawTheme.muted).font(.callout).fixedSize(horizontal: false, vertical: true)
+            Spacer()
+            if maker.running { ProgressView().controlSize(.small) }
+            Button(PawL10n.tr("取消", "Cancel")) { close() }
+                .buttonStyle(PawSoftButtonStyle()).keyboardShortcut(.cancelAction)
+        }
+        .disabled(maker.stopping)
+    }
+
+    private func progress(_ job: PetMakerJob) -> some View {
         let active = selected.flatMap { maker.frames[$0] == nil ? nil : $0 } ?? maker.frames.keys.max()
-        HStack(spacing: 16) {
+        return HStack(spacing: 16) {
             PawCard(padding: 16) {
                 VStack(alignment: .leading, spacing: 12) {
                     if let active, let frames = maker.frames[active], !frames.isEmpty {
@@ -222,42 +278,57 @@ struct PawMakerView: View {
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else {
-                        Label("参考照片", systemImage: "photo").font(.headline)
+                        Label(PawL10n.tr("参考照片", "Reference photo"), systemImage: "photo").font(.headline)
                         photoPreview.frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                 }
             }
             .frame(width: 276)
             ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
-                    if !maker.installed && !maker.running && !job.isAgent {
-                        MakerAPIFields(form: form)
-                        Text("核对配置后继续。已完成的动作会保留。").font(.callout)
-                    }
+                VStack(alignment: .leading, spacing: 12) {
+                    progressNote(job)
                     ForEach(PetMakerJob.titles.indices, id: \.self) { index in
                         group(index, active: active)
                     }
-                    if maker.installed {
-                        Text("点上方任一组预览动作，点「接回家」让它出现在桌面上。")
-                    } else if job.isAgent {
-                        Text("在 \(job.agent ?? "Agent") 中完成动作图后，爪爪会自动检查 output 文件夹。")
-                        Button(copied ? "已复制" : "复制提示词") { maker.copyPrompt(); copied = true }
-                            .buttonStyle(PawSoftButtonStyle(compact: true))
-                    } else if maker.running {
-                        Text("每组包含 12 个姿态。收起后，爪爪会在后台继续制作。")
+                    if !maker.installed && !maker.running && !job.isAgent {
+                        PawCard(padding: 12) {
+                            MakerAPIFields(form: form, forJob: true, resuming: true)
+                        }
                     }
                 }
-                .foregroundStyle(PawTheme.muted)
-                .padding(6)
+                .foregroundStyle(PawTheme.muted).padding(6)
             }
             .scrollBounceBehavior(.basedOnSize)
         }
         .frame(maxHeight: .infinity)
     }
 
+    @ViewBuilder private func progressNote(_ job: PetMakerJob) -> some View {
+        if maker.installed {
+            Text(PawL10n.tr("点任一组预览，再点「接回家」让它出现在桌面上。", "Select a group to preview it, then bring your pet home."))
+        } else if job.isAgent {
+            Text(PawL10n.tr("用 \(job.agent ?? "Agent") 画好四组动作。爪爪会自动检查工作区里的 output 文件夹。",
+                            "Use \(job.agent ?? "your agent") to draw four groups. Pawside watches the output folder."))
+            Button(copied ? PawL10n.tr("已复制", "Copied") : PawL10n.tr("复制提示词", "Copy prompt")) {
+                maker.copyPrompt()
+                copied = true
+            }.buttonStyle(PawSoftButtonStyle(compact: true))
+        } else if maker.running {
+            Text(PawL10n.tr("每组 12 个姿态，收起窗口后会继续处理。", "Each group has 12 poses. Processing continues while this window is hidden."))
+        } else if previewReady {
+            Text(PawL10n.tr("第一组已完成。满意后再生成剩下的三组，服务商可能继续计费。",
+                            "Review the first group before generating the other three. Additional charges may apply."))
+        } else {
+            Text(PawL10n.tr("核对下方接口再继续。会保留已完成的动作，新请求可能计费。",
+                            "Check the endpoint below before resuming. Completed groups are kept. New requests may incur charges."))
+        }
+    }
+
     private func group(_ index: Int, active: Int?) -> some View {
         let complete = maker.frames[index] != nil
         let current = maker.drawing == index
+        let status = complete ? PawL10n.tr("12 帧 · 预览", "12 poses · Preview")
+            : current ? PawL10n.tr("正在生成", "Generating") : PawL10n.tr("等待处理", "Pending")
         return Button { selected = index } label: {
             HStack(spacing: 10) {
                 if current { ProgressView().controlSize(.small) }
@@ -265,58 +336,67 @@ struct PawMakerView: View {
                     Image(systemName: complete ? "checkmark.circle.fill" : "circle")
                         .foregroundStyle(complete ? PawTheme.mint : PawTheme.muted)
                 }
-                Text(PetMakerJob.titles[index]).font(.headline).foregroundStyle(PawTheme.ink)
+                Text(PetMakerJob.titles[index]).font(.headline).foregroundStyle(PawTheme.ink).fixedSize()
                 Spacer()
-                Text(maker.issues[index] ?? (complete ? "12 帧 · 预览" : current ? "正在生成" : "等待处理"))
+                Text(maker.issues[index] ?? status)
                     .foregroundStyle(maker.issues[index] == nil ? PawTheme.muted : PawTheme.danger)
-                    .font(.callout)
+                    .font(.callout).fixedSize(horizontal: false, vertical: true)
             }
-            .padding(14).frame(maxWidth: .infinity)
+            .padding(12).frame(maxWidth: .infinity)
             .background(LiquidGlassSurface(radius: 16, tint: active == index ? PawTheme.accentSoft : nil))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain).disabled(!complete)
     }
 
-    private var footer: some View {
+    private func resumeTitle(_ job: PetMakerJob) -> String {
+        if job.isAgent { return PawL10n.tr("重新检查工作区", "Check workspace") }
+        if job.previewFirst == true && maker.frames[0] == nil {
+            return PawL10n.tr("继续生成预览", "Resume preview")
+        }
+        return PawL10n.tr("继续生成 \(4 - maker.frames.count) 组", "Generate \(4 - maker.frames.count) more")
+    }
+
+    private func jobActions(_ job: PetMakerJob) -> some View {
         HStack(spacing: 10) {
-            if let job = maker.job {
-                if !maker.installed {
-                    Button("取消制作") { confirmStop = true }
-                        .buttonStyle(PawSoftButtonStyle(tint: PawTheme.danger))
-                        .accessibilityIdentifier("maker.cancel")
-                }
-                Button("打开工作区") { NSWorkspace.shared.open(job.folder) }
-                    .buttonStyle(PawSoftButtonStyle())
-                Spacer()
-                Button(maker.installed ? "完成" : "收起窗口") {
-                    if maker.installed { close() } else { state.showMaker = false }
-                }
-                .buttonStyle(PawSoftButtonStyle()).keyboardShortcut(.cancelAction)
-                if maker.installed {
-                    Button("接回家") { close(adopt: job.record) }
-                        .buttonStyle(PawPrimaryButtonStyle())
-                        .accessibilityIdentifier("maker.adopt")
-                } else if !maker.running {
-                    Button(job.isAgent ? "重新检查工作区" : "继续未完成动作") {
-                        if job.isAgent { maker.resume() } else { useAPI() }
-                    }
-                    .buttonStyle(PawPrimaryButtonStyle())
-                }
-            } else {
-                Text("照片将交给所选服务或 Agent 处理，可能上传云端并产生费用。")
-                    .foregroundStyle(PawTheme.muted).font(.callout)
-                Spacer()
-                if maker.running { ProgressView().controlSize(.small) }
-                Button("取消") { close() }.buttonStyle(PawSoftButtonStyle()).keyboardShortcut(.cancelAction)
+            if !maker.installed {
+                Button(PawL10n.tr("取消制作", "Cancel project")) { confirmStop = true }
+                    .buttonStyle(PawSoftButtonStyle(tint: PawTheme.danger))
+                    .accessibilityIdentifier("maker.cancel")
+            }
+            Button(PawL10n.tr("打开工作区", "Open folder")) { NSWorkspace.shared.open(job.folder) }
+                .buttonStyle(PawSoftButtonStyle())
+            Spacer()
+            Button(maker.installed ? PawL10n.tr("完成", "Done") : PawL10n.tr("收起窗口", "Hide")) {
+                if maker.installed { close() } else { state.showMaker = false }
+            }
+            .buttonStyle(PawSoftButtonStyle()).keyboardShortcut(.cancelAction)
+            if maker.installed {
+                Button(PawL10n.tr("接回家", "Bring home")) { close(adopt: job.record) }
+                    .buttonStyle(PawPrimaryButtonStyle()).keyboardShortcut(.defaultAction)
+                    .accessibilityIdentifier("maker.adopt")
+            } else if !maker.running {
+                Button(resumeTitle(job)) {
+                    if job.isAgent { maker.resume() } else { useAPI() }
+                }.buttonStyle(PawPrimaryButtonStyle()).disabled(!job.isAgent && form.needsKey)
+                    .accessibilityIdentifier("maker.resume")
             }
         }
         .disabled(maker.stopping)
     }
 
-    private func useAPI() {
+    private func useAPI(confirmed: Bool = false) {
         do {
-            let api = try form.save()
-            if maker.job == nil { maker.start(name: name, dog: maker.dog, api: api) }
+            let destination = try form.configuration.validated()
+            if let job = maker.job {
+                try job.checkTaskEndpoint(destination.endpoint)
+                if !confirmed && job.apiSettings?.endpoint != destination.endpoint {
+                    confirmEndpoint = true
+                    return
+                }
+            }
+            let api = try form.remember ? form.save() : form.configuration.client(newKey: form.key)
+            if maker.job == nil { maker.start(name: name, dog: maker.dog, api: api, previewFirst: previewFirst) }
             else { maker.resume(api: api) }
         } catch { maker.problem = error.localizedDescription }
     }

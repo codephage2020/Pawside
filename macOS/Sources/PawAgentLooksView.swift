@@ -39,7 +39,7 @@ struct PawAgentLooksView: View {
     }
 
     private var record: PetRecord? { member.customID.flatMap { state.record(for: $0) } }
-    private var petName: String { record?.name ?? member.builtinPet?.name ?? "伙伴" }
+    private var petName: String { record?.name ?? member.builtinPet?.name ?? PawL10n.tr("伙伴", "Pet") }
     private var newAgent: PawLookTarget? {
         guard let target = PawLookTarget.named(name),
               !draft.agents.contains(where: { $0.id == target.id }) else { return nil }
@@ -52,18 +52,18 @@ struct PawAgentLooksView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("\(petName) 的 Agent 穿搭").font(.title2.weight(.semibold)).lineLimit(1)
+                Text(PawL10n.tr("\(petName) 的 Agent 穿搭", "Agent outfits for \(petName)")).font(.title2.weight(.semibold)).lineLimit(1)
                 Spacer()
-                Toggle("分别穿搭", isOn: $draft.enabled).toggleStyle(.switch).controlSize(.small)
+                Toggle(PawL10n.tr("分别穿搭", "Use different outfits"), isOn: $draft.enabled).toggleStyle(.switch).controlSize(.small)
             }
-            Picker("穿搭对象", selection: $pointers) {
-                Text("按 Agent").tag(false)
-                Text("Codex 任务与指针").tag(true)
+            Picker(PawL10n.tr("穿搭对象", "Assign outfits"), selection: $pointers) {
+                Text(PawL10n.tr("按 Agent", "By agent")).tag(false)
+                Text(PawL10n.tr("Codex 任务与指针", "Codex tasks and cursors")).tag(true)
             }
             .pickerStyle(.segmented).labelsHidden()
-            Text(!draft.enabled ? "所有 Agent 和宠物鼠标都跟随日常穿搭。已选的搭配会保留。"
-                 : pointers ? "任务和指针各自按出现顺序编号。两边的第 1 套都沿用 Codex 穿搭。"
-                 : "按 Agent 名称匹配。互动结束后，\(petName) 会换回日常穿搭。")
+            Text(!draft.enabled ? PawL10n.tr("所有 Agent 和宠物鼠标都跟随日常穿搭。已选的搭配会保留。", "All agents and cursors use the everyday outfit. Your choices are saved.")
+                 : pointers ? PawL10n.tr("任务和指针各自按出现顺序编号。两边的第 1 套都沿用 Codex 穿搭。", "Tasks and cursors are numbered separately in order of appearance. Both start with the Codex outfit.")
+                 : PawL10n.tr("按 Agent 名称匹配。互动结束后，\(petName) 会换回日常穿搭。", "Outfits match the agent’s name. When the task ends, \(petName) changes back to the everyday outfit."))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             ScrollViewReader { proxy in
                 ScrollView {
@@ -84,14 +84,14 @@ struct PawAgentLooksView: View {
             if !pointers { addAgent.disabled(!draft.enabled) }
             Divider()
             HStack {
-                Button("恢复自动搭配") {
+                Button(PawL10n.tr("恢复自动搭配", "Reset outfits")) {
                     for target in rows { draft[target] = .automatic }
                     draft.enabled = true
                 }
-                .help("将当前列表恢复为自动搭配，保留已添加的 Agent")
+                .help(PawL10n.tr("将当前列表恢复为自动搭配，保留已添加的 Agent", "Reset this list to automatic outfits and keep the agents you added"))
                 Spacer()
-                Button("取消") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("保存") {
+                Button(PawL10n.tr("取消", "Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(PawL10n.tr("保存", "Save")) {
                     if !pointers && draft.enabled { add() }
                     draft.save(member)
                     state.wardrobeRevision &+= 1
@@ -114,19 +114,19 @@ struct PawAgentLooksView: View {
 
     private var addAgent: some View {
         HStack {
-            TextField("输入 Agent 名称，例如「写作助手」", text: $name)
+            TextField(PawL10n.tr("输入 Agent 名称，例如「写作助手」", "Agent name, e.g. Writing assistant"), text: $name)
                 .textFieldStyle(.roundedBorder)
                 .onSubmit { add() }
                 .accessibilityIdentifier("agent.looks.source")
             let fresh = suggestions.filter { agent in !draft.agents.contains { $0.id == agent.id } }
             if !fresh.isEmpty {
-                Menu("正在使用") {
+                Menu(PawL10n.tr("正在使用", "Active")) {
                     ForEach(fresh) { agent in Button(agent.title) { draft.add(agent) } }
                 }.fixedSize()
             }
-            Button("添加") { add() }.disabled(newAgent == nil)
+            Button(PawL10n.tr("添加", "Add")) { add() }.disabled(newAgent == nil)
             if !name.isEmpty && newAgent == nil {
-                let hint = PawLookTarget.named(name) == nil ? "请填写 1 到 48 字的单行名称" : "已在列表中"
+                let hint = PawLookTarget.named(name) == nil ? PawL10n.tr("请填写 1 到 48 字的单行名称", "Enter a name of 1–48 characters on one line") : PawL10n.tr("已在列表中", "Already listed")
                 Text(hint).font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -140,7 +140,7 @@ struct PawAgentLooksView: View {
 
     private func row(_ target: PawLookTarget) -> some View {
         let look = draft.wardrobe(for: target, daily: daily)
-        let title = pointers && target == .codex ? "第 1 套 · Codex" : target.title
+        let title = pointers && target == .codex ? PawL10n.tr("第 1 套 · Codex", "Outfit 1 · Codex") : target.title
         return HStack(spacing: 12) {
             WardrobeThumbnail(source: source, look: look).frame(width: 60, height: 60)
             VStack(alignment: .leading, spacing: 5) {
@@ -153,7 +153,7 @@ struct PawAgentLooksView: View {
                 Button { draft.remove(target) } label: {
                     Image(systemName: "minus.circle").foregroundStyle(.secondary)
                 }
-                .buttonStyle(.plain).help("移除 " + title).accessibilityLabel("移除 " + title)
+                .buttonStyle(.plain).help(PawL10n.tr("移除 ", "Remove ") + title).accessibilityLabel(PawL10n.tr("移除 ", "Remove ") + title)
                 .opacity(target == .codex || target == .claude ? 0 : 1)
                 .disabled(target == .codex || target == .claude)
                 .accessibilityHidden(target == .codex || target == .claude)
@@ -170,27 +170,27 @@ struct PawAgentLooksView: View {
         let selection = Binding<Int>(
             get: { items.firstIndex { $0.choice == draft[target] } ?? 0 },
             set: { index in if items.indices.contains(index) { draft[target] = items[index].choice } })
-        return Picker(title + " 的穿搭", selection: selection) {
+        return Picker(title + PawL10n.tr(" 的穿搭", "’s outfit"), selection: selection) {
             ForEach(items.indices, id: \.self) { index in Text(items[index].title).tag(index) }
         }.labelsHidden().frame(width: 157)
             .accessibilityIdentifier("agent.looks." + target.id)
     }
 
     private func options(for target: PawLookTarget) -> [Item] {
-        var items: [Item] = [("自动搭配", .automatic), ("跟随日常", .daily)]
+        var items: [Item] = [(PawL10n.tr("自动搭配", "Automatic"), .automatic), (PawL10n.tr("跟随日常", "Everyday"), .daily)]
         items += WardrobePreset.all.map { ($0.title, .fixed($0.wardrobe)) }
         for (index, look) in favorites.enumerated() {
             let choice = PawAgentLooks.Choice.fixed(look.defaultFit)
             if !items.contains(where: { $0.choice == choice }) {
-                items.append(("收藏 \(index + 1) · " + look.summary, choice))
+                items.append((PawL10n.tr("收藏 \(index + 1) · ", "Favorite \(index + 1) · ") + look.summary, choice))
             }
         }
         let snapshot = PawAgentLooks.Choice.fixed(daily.defaultFit)
         if !items.contains(where: { $0.choice == snapshot }) {
-            items.append(("固定当前穿搭", snapshot))
+            items.append((PawL10n.tr("固定当前穿搭", "Current outfit"), snapshot))
         }
         let current = draft[target]
-        if !items.contains(where: { $0.choice == current }) { items.append(("已保存的穿搭", current)) }
+        if !items.contains(where: { $0.choice == current }) { items.append((PawL10n.tr("已保存的穿搭", "Saved outfit"), current)) }
         return items
     }
 }

@@ -32,13 +32,13 @@ struct PetImageEndpoint: Equatable, Codable, Sendable {
     }
 
     func validated() throws -> Self {
-        guard let url else { throw PetFailure("请填写完整的 HTTPS 接口地址。本机服务可使用 HTTP。") }
+        guard let url else { throw PetFailure(PawL10n.tr("请填写完整的 HTTPS 接口地址。本机服务可使用 HTTP。", "Enter a full HTTPS endpoint. Local services can use HTTP.")) }
         let model = model.trimmingCharacters(in: .whitespacesAndNewlines)
         let size = size.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !model.isEmpty, model.utf8.count <= 160,
-              model.rangeOfCharacter(from: .controlCharacters) == nil else { throw PetFailure("请填写模型名。") }
+              model.rangeOfCharacter(from: .controlCharacters) == nil else { throw PetFailure(PawL10n.tr("请填写模型名。", "Enter the image model name.")) }
         guard size == "auto" || size.range(of: #"^[0-9]{3,4}x[0-9]{3,4}$"#, options: .regularExpression) != nil
-        else { throw PetFailure("尺寸请填写 1536x1152 这样的宽高值或 auto。") }
+        else { throw PetFailure(PawL10n.tr("尺寸请填写 1536x1152 这样的宽高值或 auto。", "Use a size such as 1536x1152 or auto.")) }
         return Self(endpoint: url.absoluteString, model: model, size: size)
     }
 
@@ -59,12 +59,12 @@ struct PetMakerAPI: Sendable {
 
     init(settings: PetImageEndpoint, key: String, protocols: [AnyClass] = []) throws {
         self.settings = try settings.validated()
-        guard let url = self.settings.url else { throw PetFailure("请检查生图接口地址。") }
+        guard let url = self.settings.url else { throw PetFailure(PawL10n.tr("请检查生图接口地址。", "Check the image API endpoint.")) }
         guard !key.isEmpty || PetImageEndpoint.isLocal(url.host?.lowercased() ?? "") else {
-            throw PetFailure("这个接口还没有保存密钥，请填写 API 密钥。")
+            throw PetFailure(PawL10n.tr("这个接口还没有保存密钥，请填写 API 密钥。", "Enter an API key for this endpoint."))
         }
         guard key.utf8.count <= 4096, key.utf8.allSatisfy({ (33...126).contains($0) }) else {
-            throw PetFailure("请粘贴完整密钥，去掉空格和换行。")
+            throw PetFailure(PawL10n.tr("请粘贴完整密钥，去掉空格和换行。", "Paste the complete key without spaces or line breaks."))
         }
         self.endpoint = url
         self.key = key
@@ -75,19 +75,19 @@ struct PetMakerAPI: Sendable {
 
     private func failure(_ status: Int) -> PetFailure {
         switch status {
-        case 401: return PetFailure("接口认证失败（401）。请更新密钥后重试。")
-        case 403: return PetFailure("服务商拒绝访问（403）。请检查账号和模型权限。")
-        case 402: return PetFailure("生图账户余额不足，请在服务商处确认余额。")
-        case 404: return PetFailure("找不到接口或任务（404）。请检查接口路径。")
-        case 429: return PetFailure("服务商限流或额度已用完，请稍后重试。")
-        case 400, 413, 415, 422: return PetFailure("服务商拒绝了请求（\(status)）。请核对模型、尺寸和照片。")
-        default: return PetFailure("生图服务返回错误（\(status)）。请稍后重试。")
+        case 401: return PetFailure(PawL10n.tr("接口认证失败（401）。请更新密钥后重试。", "Authentication failed (401). Check the API key."))
+        case 403: return PetFailure(PawL10n.tr("服务商拒绝访问（403）。请检查账号和模型权限。", "Access denied (403). Check your account and model permissions."))
+        case 402: return PetFailure(PawL10n.tr("生图账户余额不足，请在服务商处确认余额。", "Check your balance with the image provider."))
+        case 404: return PetFailure(PawL10n.tr("找不到接口或任务（404）。请检查接口路径。", "Endpoint or task not found (404). Check the API path."))
+        case 429: return PetFailure(PawL10n.tr("服务商限流或额度已用完，请稍后重试。", "The provider rate limit or quota was reached. Try again later."))
+        case 400, 413, 415, 422: return PetFailure(PawL10n.tr("服务商拒绝了请求（\(status)）。请核对模型、尺寸和照片。", "The provider declined this request (\(status)). Check the model, size and photos."))
+        default: return PetFailure(PawL10n.tr("生图服务返回错误（\(status)）。请稍后重试。", "The image service returned an error (\(status)). Try again later."))
         }
     }
 
     private func call(_ session: URLSession, url: URL, body: Data? = nil, mime: String = "application/json") async throws -> [String: Any] {
         try Task.checkCancellation()
-        guard (body?.count ?? 0) <= 24 * 1024 * 1024 else { throw PetFailure("照片过大，请减少照片数量。") }
+        guard (body?.count ?? 0) <= 24 * 1024 * 1024 else { throw PetFailure(PawL10n.tr("照片过大，请减少照片数量。", "The photos are too large. Select fewer photos.")) }
         var request = URLRequest(url: url)
         request.httpMethod = body == nil ? "GET" : "POST"
         request.httpBody = body
@@ -96,12 +96,12 @@ struct PetMakerAPI: Sendable {
         if !key.isEmpty { request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization") }
         let (data, response) = try await session.data(for: request)
         try Task.checkCancellation()
-        guard let http = response as? HTTPURLResponse, http.url == url else { throw PetFailure("无法确认生图接口地址。") }
+        guard let http = response as? HTTPURLResponse, http.url == url else { throw PetFailure(PawL10n.tr("无法确认生图接口地址。", "Check the image API address.")) }
         if body == nil && [404, 410].contains(http.statusCode) { throw TaskUnavailable() }
         guard (200...299).contains(http.statusCode) else { throw failure(http.statusCode) }
         guard data.count <= 24 * 1024 * 1024,
               let value = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw PetFailure("接口返回的内容无法解析，请检查服务协议。")
+            throw PetFailure(PawL10n.tr("接口返回的内容无法解析，请检查服务协议。", "Unexpected response. Check the image API format."))
         }
         if let code = value["code"] as? Int, code != 0 && code != 200 {
             if body == nil && [404, 410].contains(code) { throw TaskUnavailable() }
@@ -119,17 +119,17 @@ struct PetMakerAPI: Sendable {
               url.user == nil, url.password == nil, url.fragment == nil,
               url.scheme == "https" || (url.scheme == "http" && PetImageEndpoint.isLocal(host) &&
                 host == endpoint.host?.lowercased() && url.port == endpoint.port) else {
-            throw PetFailure("图片下载地址不受支持，请使用 HTTPS 或返回 PNG 的 Base64 数据。")
+            throw PetFailure(PawL10n.tr("图片下载地址不受支持，请使用 HTTPS 或返回 PNG 的 Base64 数据。", "Use an HTTPS download link or Base64 PNG data."))
         }
         if settings.isAPIMart {
             guard url.port == nil, host == "getapib.org" || host == "apimart.ai" || host.hasSuffix(".apimart.ai")
-            else { throw PetFailure("请核对 APIMart 返回的图片域名。") }
+            else { throw PetFailure(PawL10n.tr("请核对 APIMart 返回的图片域名。", "Check the image domain returned by APIMart.")) }
         }
         var download = URLRequest(url: url, timeoutInterval: 90)
         download.setValue("image/png", forHTTPHeaderField: "Accept")
         let (data, response) = try await session.data(for: download)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200,
-              http.url == url, data.count <= limit else { throw PetFailure("下载图片失败，请稍后重试。") }
+              http.url == url, data.count <= limit else { throw PetFailure(PawL10n.tr("下载图片失败，请稍后重试。", "The image download failed. Try again later.")) }
         return data
     }
 
@@ -182,7 +182,7 @@ struct PetMakerAPI: Sendable {
         }
         body.append(Data("--\(boundary)--\r\n".utf8))
         let result = try await call(session, url: endpoint, body: body, mime: "multipart/form-data; boundary=\(boundary)")
-        guard let value = source(result["data"]) ?? source(result) else { throw PetFailure("生图接口没有返回图片。") }
+        guard let value = source(result["data"]) ?? source(result) else { throw PetFailure(PawL10n.tr("生图接口没有返回图片。", "The image API returned no image.")) }
         return try await image(value, session: session)
     }
 
@@ -203,11 +203,11 @@ struct PetMakerAPI: Sendable {
         }
         guard let taskID, taskID.range(of: #"^[A-Za-z0-9_-]{1,256}$"#, options: .regularExpression) != nil,
               var parts = URLComponents(url: endpoint, resolvingAgainstBaseURL: false) else {
-            throw PetFailure("APIMart 返回了无效的任务编号。")
+            throw PetFailure(PawL10n.tr("APIMart 返回了无效的任务编号。", "APIMart returned an invalid task ID."))
         }
         parts.path = endpoint.deletingLastPathComponent().deletingLastPathComponent().path + "/tasks/" + taskID
         parts.queryItems = [URLQueryItem(name: "language", value: "zh")]
-        guard let taskURL = parts.url else { throw PetFailure("请检查 APIMart 任务地址。") }
+        guard let taskURL = parts.url else { throw PetFailure(PawL10n.tr("请检查 APIMart 任务地址。", "Check the APIMart task URL.")) }
         try saveTask(taskID)
         let deadline = ContinuousClock.now.advanced(by: .seconds(1800))
         while ContinuousClock.now < deadline {
@@ -215,22 +215,22 @@ struct PetMakerAPI: Sendable {
             do { response = try await call(session, url: taskURL) }
             catch is TaskUnavailable {
                 try saveTask(nil)
-                throw PetFailure("APIMart 已找不到这项任务。重试会重新提交这一组。")
+                throw PetFailure(PawL10n.tr("APIMart 已找不到这项任务。重试会重新提交这一组。", "APIMart task not found. Retrying will submit this group again."))
             }
             let value = (response["data"] as? [String: Any]) ?? response
             switch (value["status"] as? String)?.lowercased() {
             case "queued", "pending", "processing", "rendering", "running":
                 try await Task.sleep(for: .seconds(3))
             case "completed":
-                guard let address = source(value["result"]) else { throw PetFailure("APIMart 已完成任务，但缺少图片地址。") }
+                guard let address = source(value["result"]) else { throw PetFailure(PawL10n.tr("APIMart 已完成任务，但缺少图片地址。", "APIMart finished the task but returned no image URL.")) }
                 return try await image(address, session: session)
             case "failed", "cancelled", "canceled", "expired":
                 try saveTask(nil)
-                throw PetFailure("APIMart 任务失败或已取消。重试会重新提交这一组。")
+                throw PetFailure(PawL10n.tr("APIMart 任务失败或已取消。重试会重新提交这一组。", "The APIMart task failed or was cancelled. Retrying will submit this group again."))
             default:
-                throw PetFailure("无法识别 APIMart 任务状态，请稍后重试。")
+                throw PetFailure(PawL10n.tr("无法识别 APIMart 任务状态，请稍后重试。", "Unknown APIMart task status. Try again later."))
             }
         }
-        throw PetFailure("APIMart 仍在处理。重试会继续查询同一任务。")
+        throw PetFailure(PawL10n.tr("APIMart 仍在处理。重试会继续查询同一任务。", "APIMart is still processing. Retry to check the same task."))
     }
 }

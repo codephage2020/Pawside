@@ -80,7 +80,7 @@ struct PawHouseRootView: View {
                 .buttonStyle(PawToolStyle())
                 .pawHint(tab.title, shortcut: "⌘\(index + 1)", style: .floating)
                 .accessibilityIdentifier("house.tab.\(tab.rawValue)")
-                .accessibilityValue(timing ? (state.isFocusing ? "剩余 " : "已暂停，剩余 ") + state.focusClockText : "")
+                .accessibilityValue(timing ? (state.isFocusing ? PawL10n.tr("剩余 ", "Remaining ") : PawL10n.tr("已暂停，剩余 ", "Paused, remaining ")) + state.focusClockText : "")
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
@@ -249,8 +249,8 @@ struct SquadPickerPopoverView: View {
     private func squadRow(member: RosterMember, record: PetRecord?, title: String, subtitle: String) -> some View {
         let joined = state.isInRoster(member)
         let only = joined && !state.hasSquad
-        let label = only ? (state.desktopHidden ? "显示\(title)" : "\(title)正在出场") :
-            (joined ? "将\(title)移出小队" : "将\(title)加入小队")
+        let label = only ? (state.desktopHidden ? PawL10n.tr("显示\(title)", "Show \(title)") : PawL10n.tr("\(title)正在出场", "\(title) is on the desktop")) :
+            (joined ? PawL10n.tr("将\(title)移出小队", "Remove \(title) from the squad") : PawL10n.tr("将\(title)加入小队", "Add \(title) to the squad"))
         let row = HStack(spacing: 10) {
             PetAvatarView(member: member, record: record, size: 38)
             VStack(alignment: .leading, spacing: 2) {
@@ -279,7 +279,7 @@ struct SquadPickerPopoverView: View {
                 .pawHint(label)
             }
             NeuGrooveDivider(vertical: true).frame(height: 22)
-            PawTool(icon: "desktopcomputer", label: "只让\(title)出场", size: 34, selected: only) {
+            PawTool(icon: "desktopcomputer", label: PawL10n.tr("只让\(title)出场", "Show only \(title)"), size: 34, selected: only) {
                 if !only || state.desktopHidden { state.shiftTo(member) }
                 dismiss()
             }
@@ -306,7 +306,7 @@ final class PawHouseWindowController: NSObject, NSWindowDelegate {
         )
         super.init()
         state.houseWindow = window
-        window.title = "爪爪"
+        window.title = PawL10n.tr("爪爪", "Pawside")
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.titlebarSeparatorStyle = .none

@@ -3,7 +3,9 @@ import CryptoKit
 
 struct PetMakerJob: Codable, Sendable {
     static let outputNames = ["companion.png", "motion.png", "hunt.png", "flow.png"]
-    static let titles = ["日常陪伴", "跑跳伸展", "互动扑抓", "转身休息"]
+    static var titles: [String] {
+        PawL10n.isEnglish ? ["Everyday", "Run & stretch", "Play & pounce", "Turn & rest"] : ["日常陪伴", "跑跳伸展", "互动扑抓", "转身休息"]
+    }
     static var root: URL {
         let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
         let base = PetRecord.testing ? PetRecord.library : documents ?? PetRecord.library
@@ -14,6 +16,9 @@ struct PetMakerJob: Codable, Sendable {
     let record: PetRecord
     let photoCount: Int
     let agent: String?
+    // Save the destination and preview choice with the job, never its key.
+    var apiSettings: PetImageEndpoint?
+    var previewFirst: Bool?
     var folder: URL { Self.root.appendingPathComponent(record.id, isDirectory: true) }
     var isAgent: Bool { agent != nil }
     var output: URL { folder.appendingPathComponent("output", isDirectory: true) }
@@ -55,7 +60,7 @@ struct PetMakerJob: Codable, Sendable {
 
     static func checkDirectory(_ url: URL) throws {
         let values = try url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
-        guard values.isDirectory == true, values.isSymbolicLink == false else { throw PetFailure("请检查任务目录。") }
+        guard values.isDirectory == true, values.isSymbolicLink == false else { throw PetFailure(PawL10n.tr("请检查任务目录。", "Check the workspace folder.")) }
     }
 
     static func ensure(_ url: URL) throws {
@@ -70,10 +75,23 @@ struct PetMakerJob: Codable, Sendable {
     }
     private var taskFile: URL { PetMakerSecret.directory.appendingPathComponent(record.id + ".json") }
 
-    func taskID(index: Int, endpoint: String) throws -> String? {
+    private func pendingTask() throws -> Pending? {
         guard FileManager.default.fileExists(atPath: taskFile.path) else { return nil }
-        let pending = try JSONDecoder().decode(Pending.self, from: PetRecord.readFile(taskFile, limit: 4096))
-        guard pending.index == index, pending.endpoint == endpoint else { return nil }
+        return try JSONDecoder().decode(Pending.self, from: PetRecord.readFile(taskFile, limit: 4096))
+    }
+
+    @discardableResult
+    func checkTaskEndpoint(_ endpoint: String) throws -> Int? {
+        guard let pending = try pendingTask() else { return nil }
+        guard pending.endpoint == endpoint, Self.outputNames.indices.contains(pending.index) else {
+            throw PetFailure(PawL10n.tr("原接口还有待取回的作品。请用原接口继续，换服务商请取消后新建任务。",
+                                        "A request is pending at the previous endpoint. Resume there, or cancel this project before switching services."))
+        }
+        return pending.index
+    }
+
+    func taskID(index: Int, endpoint: String) throws -> String? {
+        guard let pending = try pendingTask(), pending.index == index, pending.endpoint == endpoint else { return nil }
         return pending.task
     }
 
@@ -105,7 +123,7 @@ struct OpenPetMaker: Sendable {
     func prepare(photos: [Data]) async throws {
         guard UUID(uuidString: job.record.id) != nil, PetRecord.validName(job.record.name),
               PhotoSource.photoCount.contains(photos.count), job.photoCount == photos.count else {
-            throw PetFailure("请填写名字。\(PhotoSource.selectionHint)")
+            throw PetFailure(PawL10n.tr("请填写名字。\(PhotoSource.selectionHint)", "Enter a name. \(PhotoSource.selectionHint)"))
         }
         try Task.checkCancellation()
         try PetMakerJob.ensure(PetMakerJob.root)
@@ -141,7 +159,7 @@ struct OpenPetMaker: Sendable {
         try PetMakerJob.checkDirectory(job.folder.appendingPathComponent("reference"))
         return try job.references.map { path in
             let data = try PetRecord.readFile(job.folder.appendingPathComponent(path), limit: 3 * 1024 * 1024)
-            guard data.starts(with: [0xff, 0xd8]) else { throw PetFailure("参考照片损坏，请重新选择。") }
+            guard data.starts(with: [0xff, 0xd8]) else { throw PetFailure(PawL10n.tr("参考照片损坏，请重新选择。", "The reference is damaged. Choose a different photo.")) }
             return data
         }
     }
@@ -149,25 +167,10 @@ struct OpenPetMaker: Sendable {
     private func fingerprint(_ frames: [CGImage]) throws -> SHA256.Digest {
         var digest = SHA256()
         for frame in frames {
-            guard let pixels = frame.dataProvider?.data as Data? else { throw PetFailure("无法读取动作图。") }
+            guard let pixels = frame.dataProvider?.data as Data? else { throw PetFailure(PawL10n.tr("无法读取动作图。", "Could not read the artwork.")) }
             digest.update(data: pixels)
         }
         return digest.finalize()
-    }
-
-    private func install(_ sheets: [Data]) throws {
-        try Task.checkCancellation()
-        let manager = FileManager.default
-        try PetMakerJob.ensure(PetRecord.root)
-        let stage = PetRecord.root.appendingPathComponent(".install-" + UUID().uuidString, isDirectory: true)
-        try PetMakerJob.ensure(stage)
-        defer { try? manager.removeItem(at: stage) }
-        for (suffix, sheet) in zip(Atlas.suffixes, sheets) {
-            try sheet.write(to: stage.appendingPathComponent("pet" + suffix + ".png"))
-        }
-        try JSONEncoder().encode(job.record).write(to: stage.appendingPathComponent("pet.json"))
-        try Task.checkCancellation()
-        try manager.moveItem(at: stage, to: job.record.folder)
     }
 
     enum Update: Sendable {
@@ -176,10 +179,18 @@ struct OpenPetMaker: Sendable {
         case invalid(Int, String)
     }
 
-    func render(api: PetMakerAPI?, progress: @MainActor @Sendable (Update) -> Void) async throws -> Bool {
+    func render(api: PetMakerAPI?, previewOnly: Bool = false, preserving completed: Set<Int> = [],
+                progress: @MainActor @Sendable (Update) -> Void) async throws -> Bool {
         try PetMakerJob.checkDirectory(job.folder)
+        let pendingIndex = try api.flatMap { try job.checkTaskEndpoint($0.settings.endpoint) }
         let references = api == nil ? [] : try await loadPhotos()
         let indices = PetMakerJob.outputNames.indices
+        // Verify every group shown as complete before making any paid request.
+        var order = indices.filter { completed.contains($0) }
+        // An interrupted async job owns the single saved polling ticket.
+        // Collect it before a replacement submission could overwrite it.
+        if let pendingIndex, !completed.contains(pendingIndex) { order.append(pendingIndex) }
+        order += indices.filter { !completed.contains($0) && $0 != pendingIndex }
         var seen = Set<SHA256.Digest>()
         for name in ["bai", "liu", "fan"] {
             for suffix in Atlas.suffixes {
@@ -194,7 +205,7 @@ struct OpenPetMaker: Sendable {
             let frames = try Atlas.validatedFrames(data)
             let digest = try fingerprint(frames)
             guard seen.insert(digest).inserted else {
-                throw PetFailure("动作图与模板或已有动作重复，请按参考照片重新生成。")
+                throw PetFailure(PawL10n.tr("动作图与模板或已有动作重复，请按参考照片重新生成。", "This group repeats a template or existing poses. Generate it again using the reference photos."))
             }
             return frames
         }
@@ -202,7 +213,7 @@ struct OpenPetMaker: Sendable {
         repeat {
             try Task.checkCancellation()
             try PetMakerJob.checkDirectory(job.output)
-            for index in indices where sheets[index] == nil {
+            for index in order where sheets[index] == nil {
                 try Task.checkCancellation()
                 let target = job.output.appendingPathComponent(PetMakerJob.outputNames[index])
                 if let date = try? target.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
@@ -219,6 +230,13 @@ struct OpenPetMaker: Sendable {
                     }
                 }
                 guard let api, !job.isAgent else { continue }
+                if completed.contains(index) {
+                    let note = PawL10n.tr("已完成的动作文件丢失或损坏。请还原文件，或再次点击继续以重新生成，可能产生费用。",
+                                          "A completed group is missing or damaged. Restore the file or resume again to regenerate it. Charges may apply.")
+                    await progress(.invalid(index, PawL10n.tr("请检查文件", "Check file")))
+                    throw PetFailure(note)
+                }
+                if previewOnly && index > 0 && index != pendingIndex { continue }
                 await progress(.drawing(index))
                 let endpoint = api.settings.endpoint
                 let pending = try job.taskID(index: index, endpoint: endpoint)
@@ -241,11 +259,32 @@ struct OpenPetMaker: Sendable {
                 await progress(.ready(index, frames))
             }
             if sheets.count == indices.count {
-                try install(indices.compactMap { sheets[$0] })
+                try job.record.install(indices.compactMap { sheets[$0] })
                 return true
             }
             guard job.isAgent else { return false }
             try await Task.sleep(for: .seconds(1))
         } while true
+    }
+}
+
+extension PetRecord {
+    // Publish all files in one move. A cancelled or failed import never
+    // exposes a partial pet to the gallery or the active roster.
+    func install(_ images: [Data]) throws {
+        try Task.checkCancellation()
+        guard UUID(uuidString: id) != nil, Self.validName(name), images.count == Atlas.suffixes.count
+        else { throw PetFailure(PawL10n.tr("请检查名字和动作图。", "Check the pet name and artwork.")) }
+        let manager = FileManager.default
+        try PetMakerJob.ensure(Self.root)
+        let stage = Self.root.appendingPathComponent(".install-" + UUID().uuidString, isDirectory: true)
+        try PetMakerJob.ensure(stage)
+        defer { try? manager.removeItem(at: stage) }
+        for (suffix, image) in zip(Atlas.suffixes, images) {
+            try image.write(to: stage.appendingPathComponent("pet" + suffix + ".png"))
+        }
+        try JSONEncoder().encode(self).write(to: stage.appendingPathComponent("pet.json"))
+        try Task.checkCancellation()
+        try manager.moveItem(at: stage, to: folder)
     }
 }

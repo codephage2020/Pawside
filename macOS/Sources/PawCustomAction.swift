@@ -12,9 +12,9 @@ struct PawCustomAction: Codable, Equatable, Identifiable {
         // the optional 12 inbetweens. The web exporter remaps them to its atlas.
         var paintedIndex: Int? { (61...72).contains(frame) ? frame - 61 : nil }
         var cell: Int { paintedIndex == nil ? frame - 1 + (frame > 48 ? 2 : 0) : 0 }
-        var label: String {
-            if let paintedIndex { return "新画 · \(paintedIndex + 1)" }
-            return (1...60).contains(frame) ? PawCustomAction.poses[frame - 1] : "缺少原画"
+        func label(in poses: [String]) -> String {
+            if let paintedIndex { return PawL10n.tr("新画 · \(paintedIndex + 1)", "New · \(paintedIndex + 1)") }
+            return frame > 0 && frame <= poses.count ? poses[frame - 1] : PawL10n.tr("缺少原画", "Missing frame")
         }
     }
 
@@ -40,22 +40,22 @@ struct PawCustomAction: Codable, Equatable, Identifiable {
     ]
 
     static func nameIssue(_ name: String) -> String? {
-        guard !name.isEmpty else { return "给动作起个名字" }
+        guard !name.isEmpty else { return PawL10n.tr("给动作起个名字", "Name the action") }
         guard name.unicodeScalars.count <= 16, name == name.trimmingCharacters(in: .whitespaces),
               name.first?.isLetter == true,
               name.unicodeScalars.allSatisfy({ CharacterSet.alphanumerics.contains($0) || " -_".unicodeScalars.contains($0) })
-        else { return "名字用文字开头，限 16 个字，可加数字、空格、- 和 _" }
-        guard !Self.reserved.contains(name.lowercased()) else { return "这个名字已被占用，换一个试试" }
+        else { return PawL10n.tr("名字用文字开头，限 16 个字，可加数字、空格、- 和 _", "Start with a letter. Use up to 16 letters, digits, spaces, hyphens or underscores.") }
+        guard !Self.reserved.contains(name.lowercased()) else { return PawL10n.tr("这个名字已被占用，换一个试试", "This name is taken. Try another.") }
         return nil
     }
 
     func issue(frameCount: Int) -> String? {
         if let reason = Self.nameIssue(name) { return reason }
-        guard (1...Self.beatLimit).contains(beats.count) else { return "从原画里选 1–60 帧" }
+        guard (1...Self.beatLimit).contains(beats.count) else { return PawL10n.tr("从原画里选 1–60 帧", "Choose 1–60 frames") }
         guard beats.allSatisfy({ ($0.frame >= 1 && $0.frame <= min(60, frameCount)) ||
-            (sheet != nil && $0.paintedIndex != nil) }) else { return "缺少原画，请移除缺失的帧或恢复扩帧" }
-        guard beats.allSatisfy({ (50...3000).contains($0.ms) }) else { return "每帧停留 50–3000 毫秒" }
-        guard (400...10000).contains(duration) else { return "请把总时长调到 0.4–10 秒" }
+            (sheet != nil && $0.paintedIndex != nil) }) else { return PawL10n.tr("缺少原画，请移除缺失的帧或恢复扩帧", "Remove missing frames or turn on 60-Frame Artwork") }
+        guard beats.allSatisfy({ (50...3000).contains($0.ms) }) else { return PawL10n.tr("每帧停留 50–3000 毫秒", "Hold each frame for 50–3000 ms") }
+        guard (400...10000).contains(duration) else { return PawL10n.tr("请把总时长调到 0.4–10 秒", "Keep the total between 0.4 and 10 seconds") }
         return nil
     }
 
@@ -75,7 +75,19 @@ struct PawCustomAction: Codable, Equatable, Identifiable {
         Set(actions.map { $0.name.lowercased() }).count == actions.count
     }
 
-    static let poses = [
+    static var groups: [String] {
+        return PawL10n.isEnglish ? ["Daily", "Move", "Play", "Turn", "Extra", "New"] : ["日常", "跑跳", "互动", "转身", "扩帧", "新画"]
+    }
+
+    static var poses: [String] { PawL10n.isEnglish ? posesEN : posesZH }
+    private static let posesEN = [
+        "Sit","Blink","Paw up","Wave","Walk 1","Walk 2","Walk 3","Walk 4","Type left","Type right","Lie down","Sleep",
+        "Look back","Stand","Open mouth","Lick nose","Run 1","Run 2","Run 3","Run 4","Stretch","Squat","Jump","Belly up",
+        "Crouch","Stalk","Reach","Tap","Wind up","Pounce","Hold","Sniff","Rear up","Bat","Reach high","Leap",
+        "Face front","Half turn","Turn","Side view","Bend","Push off","Land","Stand tall","Swipe","Paw in","Lie low","Sit back",
+        "Walk 1–2","Walk 2–3","Walk 3–4","Walk 4–1","Run 1–2","Run 2–3","Run 3–4","Run 4–1","Stop","Pivot","Lean","Face front"
+    ]
+    private static let posesZH = [
         "坐好","眨眼","抬爪","挥爪","迈步一","迈步二","迈步三","迈步四","左爪打字","右爪打字","趴下","睡觉",
         "回头","站起","张嘴","舔鼻子","跑步一","跑步二","跑步三","跑步四","伸腰","下蹲","腾空","翻肚皮",
         "压低身子","潜行","伸爪","拍打","蓄力","扑出","按住","低头闻","立起","拨弄","够高处","跃起",
@@ -84,11 +96,19 @@ struct PawCustomAction: Codable, Equatable, Identifiable {
         "跑步三四之间","跑步四一之间","刹步","转向","斜身","转回正面"
     ]
 
-    static func prompt(frameCount: Int) -> String {
-        let list = poses.prefix(frameCount).enumerated().map { "\($0.offset + 1)\($0.element)" }.joined(separator: "、")
+    static func prompt(poses: [String]) -> String {
+        let list = poses.enumerated().map { "\($0.offset + 1) \($0.element)" }.joined(separator: PawL10n.tr("、", ", "))
+        if PawL10n.isEnglish {
+            return """
+            Use the Pawside frames below to create an action matching my next description. Reply with JSON only.
+            {"name":"Hello","beats":[{"frame":1,"ms":200},{"frame":2,"ms":100},{"frame":1,"ms":250}]}
+            Start the name with a letter and use up to 16 letters or digits. Choose 1–60 beats in order. Use the listed frame numbers and integer ms values from 50 to 3000. The total duration must be 400–10000 ms. Set mirror to true to flip a frame horizontally. Hold frames longer for pauses.
+            Available frames are \(list).
+            """
+        }
         return """
         请根据我接下来的描述，用爪爪的原画编排一个动作。只返回 JSON，格式示例为
-        {"name":"眨眨眼","beats":[{"frame":1,"ms":200},{"frame":2,"ms":100},{"frame":1,"ms":250}]}
+        {"name":"打招呼","beats":[{"frame":1,"ms":200},{"frame":2,"ms":100},{"frame":1,"ms":250}]}
         name 是 1–16 字的动作名，文字开头，可用中英文和数字。按顺序使用 1–60 帧，frame 为下面的原画编号，ms 为 50–3000 的整数毫秒，总时长 400–10000 毫秒。可选 mirror 为 true 表示左右翻转这一帧。让起落自然，需要停顿时增加 ms。
         可用原画为 \(list)。
         """
@@ -98,7 +118,7 @@ struct PawCustomAction: Codable, Equatable, Identifiable {
         case format, invalid(String)
         var errorDescription: String? {
             switch self {
-            case .format: return "请复制完整的动作 JSON，包含 name 和 beats"
+            case .format: return PawL10n.tr("请复制完整的动作 JSON，包含 name 和 beats", "Copy the complete action JSON with name and beats")
             case .invalid(let reason): return reason
             }
         }

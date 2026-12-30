@@ -73,7 +73,7 @@ private struct PawPlayDockView: View {
         HStack(spacing: 3) {
             ForEach(ActiveToy.choices, id: \.self) { toy in
                 let active = model.activeToy == toy
-                PawTool(icon: toy.icon, label: active ? "停止\(toy.title)" : toy.title,
+                PawTool(icon: toy.icon, label: active ? PawL10n.tr("停止\(toy.title)", "Stop \(toy.title)") : toy.title,
                         size: 38, selected: active, tint: PawTheme.mint) {
                     PawHaptics.tick()
                     if active { model.onStop?() }
@@ -82,7 +82,7 @@ private struct PawPlayDockView: View {
                 .accessibilityIdentifier("dock.toy.\(toy)")
             }
             NeuGrooveDivider(vertical: true).frame(height: 18).padding(.horizontal, 3)
-            PawTool(icon: "xmark", label: "收起玩具 · 按 Esc 或右键点桌面", size: 38) {
+            PawTool(icon: "xmark", label: PawL10n.tr("收起玩具 · 按 Esc 或右键点桌面", "Put toys away with Esc or a right-click on the desktop"), size: 38) {
                 PawHaptics.tick()
                 model.onStop?()
             }
@@ -194,7 +194,7 @@ private enum QuickPlayAction: Hashable {
         switch self {
         case .toy(let toy): return toy.title
         case .gesture(let gesture): return gesture.title
-        case .shift: return "换班或编辑桌面小队"
+        case .shift: return PawL10n.tr("换班或编辑桌面小队", "Switch pets or edit the squad")
         }
     }
 }
@@ -227,7 +227,7 @@ private struct PawQuickPlayView: View {
                 Image(systemName: "pawprint.fill")
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(PawTheme.accent)
-                Text(hovered.map { title($0) } ?? "快捷玩耍")
+                Text(hovered.map { title($0) } ?? PawL10n.tr("快捷玩耍", "Quick play"))
                     .font(.system(size: 13, weight: .semibold))
                     .lineLimit(1)
                 Spacer(minLength: 0)
@@ -240,7 +240,7 @@ private struct PawQuickPlayView: View {
                     .padding(.horizontal, 9).frame(height: 28)
                 }
                 .buttonStyle(PawToolStyle())
-                .pawHint("收起玩耍盘", shortcut: "Esc")
+                .pawHint(PawL10n.tr("收起玩耍盘", "Close quick play"), shortcut: "Esc")
             }
             .padding(.leading, 12).padding(.trailing, 3)
 
@@ -264,7 +264,7 @@ private struct PawQuickPlayView: View {
     }
 
     private func title(_ action: QuickPlayAction) -> String {
-        action == .toy(model.activeToy) ? "停止\(action.title)" : action.title
+        action == .toy(model.activeToy) ? PawL10n.tr("停止\(action.title)", "Stop \(action.title)") : action.title
     }
 
     private func key(_ action: QuickPlayAction, number: Int) -> some View {

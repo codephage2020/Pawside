@@ -2,7 +2,7 @@
 
 # Pawside (爪爪)
 
-> **Your desktop pet × AI Agent companion** — Turn photos of your own cat or dog into a 48-frame native desktop companion that follows your work, plays fetch, relays progress & prompts from Codex, Claude Code, and MCP agents, and exports into your websites or apps.
+**Bring your pet to your desktop.** Turn one photo into a companion that follows your pointer, types along with you and dozes off by your keyboard. Connect Codex or Claude Code to get progress updates from the same pet.
 
 <p align="center">
   <a href="README.md">简体中文</a>
@@ -13,31 +13,28 @@
   · <a href="LICENSE">License</a>
 </p>
 
-## See It in Action
+## Make a pet from photos on Mac
 
-| Pet Cursor for Codex Computer Use | Per-Agent Outfits | Paint New Actions with One Prompt |
-| :---: | :---: | :---: |
-| <img src=".github/images/demo-codex-pointer.gif" alt="Pet following Codex Computer Use cursor on macOS" width="280"> | <img src=".github/images/demo-agent-looks.gif" alt="Pet automatically switching outfits per AI agent" width="280"> | <img src=".github/images/demo-ai-action.gif" alt="Custom AI-generated pet action playback" width="280"> |
-| [Codex Pet Cursor](integrations/README.md#让宠物跟随-codex-指针) | [Agent Outfits](integrations/README.md#给同一只宠物设置不同的-agent-穿搭) | [AI Actions & Web Embed](integrations/portable/README.md) |
+[Download Mac Preview 3](https://github.com/codephage2020/Pawside/releases/tag/v1.0.0-preview.3) and open the Pawside window.
 
-## Why Pawside
+1. Press **⌘N** or drag one to four photos of the same cat or dog into **My pets**.
+2. Enter a name, check the species and confirm you have permission to use the photos. Use your image API or an agent with image generation tools to draw four groups of 12 poses.
+3. Select a finished group to preview the animation. Once all 48 poses are ready, click **接回家** to bring your pet home.
 
-- **Native & Lightweight (No Electron)** — Built natively in **SwiftUI + AppKit** on macOS (Apple Silicon, macOS 14+, up to 120 Hz follow, throttles to 30 Hz idle / 12 Hz sleep) and **Win32 + WebView2 + Go** on Windows 10/11 x64, sharing C++17 fetch physics (`work/Fetch.cpp`) and voice DSP (`voice/Voice.cpp`).
-- **Embodied AI Agent Companion (Free & Local-First)** — Local HTTP/Unix-socket bridge, `paw` CLI, and native stdio **MCP server** (`paw mcp`). Connect **Codex**, **Claude Code**, or any MCP agent to show multi-task thought bubbles, answer choice prompts, steer active turns, switch outfits per agent, or follow Codex Computer Use cursors. Local connection is **opt-in and off by default**.
-- **Bring Your Own Pet from Photos (macOS Preview 3+)** — Drop 1–4 photos of your cat or dog (EXIF & GPS stripped locally) and generate a 48-frame desktop companion using your own image API key (APIMart / OpenAI `/images/edits` compatible) or a local **Codex / Claude Code** workspace.
-- **Custom Actions, Stickers & Web/WebView Embed** — Compose custom frame sequences, generate new 12-frame motions from a prompt, export animated GIF/JPG stickers, or export a standalone `paw.js` bundle with [WebMCP](integrations/portable/README.md) support for websites and apps.
-- **Bilingual Ready** — Switch between **中文 / English / System** in macOS `Settings → Desktop`, or launch with `PAW_LANG=en`.
+[Build from source](#build-from-source) for the English creation screen, optional key storage and the option to preview the first 12 poses before generating the rest.
+
+AI projects store copies of up to four photos in Documents, which may sync through iCloud. Your provider may process the photos in the cloud and charge for previews and final artwork. Preview 3 saves API keys locally. In a source build, keys stay in memory unless you choose to save them in a private, plain-text file. Reopening a project checks existing artwork before you resume. [Photo settings and privacy](macOS/README.md#照片桌宠源码版)
 
 ## Try the Built-in Companions
 
-The [interactive web demo](https://codephage2020.github.io/Pawside/#meadow) and preview installers include three built-in companions (**Bai** the Samoyed, **66** the Bengal, and **Fantuan** the Siamese) with 48/60-frame artwork, outfits, toys (`Option + P` on macOS / `Alt + P` on Windows), focus timer, and local AI bridge.
+[Play with Bai, 66 and Fantuan in your browser](https://codephage2020.github.io/Pawside/#meadow) or install a preview to meet them on your desktop.
 
 | Preview | Requirements | Download |
 | --- | --- | --- |
 | macOS Preview 3 | Apple Silicon, macOS 14+ | [DMG](https://github.com/codephage2020/Pawside/releases/download/v1.0.0-preview.3/Pawside-macOS-arm64.dmg) · [Install & Verify](macOS/README.md#安装与使用) |
 | Windows Preview 4 | Windows 10/11 x64, WebView2 | [Installer](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.4/Pawside-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.4/Pawside-Windows-x64-Portable.zip) · [Install & Verify](windows/README.md#安装与校验) |
 
-> **Note:** Preview binaries are currently ad-hoc signed / unsigned (not yet Apple-notarized or Authenticode-signed). Verify the downloaded files against `SHA256SUMS` before running. macOS Preview 3 includes photo-to-pet, AI action painting, Agent outfits, Codex pet cursor, bilingual UI, and Web/WebView export out of the box.
+The Mac preview uses an ad hoc signature and has yet to be notarized by Apple. The Windows preview is unsigned. Check the downloads against the matching release’s `SHA256SUMS` before opening them.
 
 <details>
 <summary>Preview the Windows console meadow (Day / Night)</summary>
@@ -48,21 +45,37 @@ The [interactive web demo](https://codephage2020.github.io/Pawside/#meadow) and 
 </picture>
 </details>
 
+## See It in Action
+
+| Pet Cursor for Codex Computer Use | Per-Agent Outfits | Paint New Actions with One Prompt |
+| :---: | :---: | :---: |
+| <img src=".github/images/demo-codex-pointer.gif" alt="Pet following Codex Computer Use cursor on macOS" width="280"> | <img src=".github/images/demo-agent-looks.gif" alt="Pet automatically switching outfits per AI agent" width="280"> | <img src=".github/images/demo-ai-action.gif" alt="Custom AI-generated pet action playback" width="280"> |
+| [Codex Pet Cursor](integrations/README.md#让宠物跟随-codex-指针) | [Agent Outfits](integrations/README.md#给同一只宠物设置不同的-agent-穿搭) | [AI Actions & Web Embed](integrations/portable/README.md) |
+
+## Spend a day together
+
+- **At work** — [Connect an agent](integrations/README.md) to see progress, answer questions and add instructions. The local bridge is off by default. You can pick a different outfit for each agent.
+- **On a break** — Press **Option + P** on Mac or **Alt + P** on Windows to play with bubbles, a feather or a tennis ball. Press **Esc** to put the toys away.
+- **When sharing** — Make stickers, draw an action or [export a pet for the web](integrations/portable/README.md).
+
+When built from source on Mac, Pawside follows the system language by default. It uses Chinese on Chinese-language systems and English otherwise. To keep using a specific language, choose Chinese or English in **Settings → Desktop**. The photo editor, meadow, pet profiles, wardrobe, sticker and action editors, and focus timer are available in English. Some advanced controls are still in Chinese.
+
 ## Build from Source
 
 ### macOS (Apple Silicon, macOS 14+)
 
-Requires Xcode Command Line Tools (`swiftc`, `clang++`) and Python 3.9+:
+Install the Xcode Command Line Tools and Python 3.9 or later. Run the following commands in Terminal.
 
 ```bash
-# Build, sign (ad-hoc), verify bundle & run headless self-checks
+git clone https://github.com/codephage2020/Pawside.git
+cd Pawside
 bash macOS/package.sh
-
-# Or run the full local verification suite (any Apple Silicon Mac)
-bash scripts/ci-macos.sh
+open .desktop-build/macOS/Pawside-macOS-arm64.dmg
 ```
 
-To build only the standalone `paw` CLI / MCP server via SwiftPM:
+Quit any running copy of Pawside before installing the new one. The local build uses an ad hoc signature. See the [distribution guide](macOS/README.md#开发者签名与公证) for Developer ID signing and notarization. Run `bash scripts/ci-macos.sh --release` on an Apple silicon Mac to test the mounted image.
+
+To build the standalone `paw` CLI and MCP server with SwiftPM, run the following command.
 
 ```bash
 swift build --product paw

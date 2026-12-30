@@ -5,6 +5,11 @@ import SwiftUI
 // The build target links the production fitter and fabric renderer directly.
 // These are the only app types it needs. It must never load a user's wardrobe.
 enum PawTheme { static let muted = Color.gray }
+// Atlas cells contain pixels only. Resolve shared UI labels deterministically
+// without linking the app's language preference store into this renderer.
+enum PawL10n {
+    static func tr(_ zh: String, _ en: String) -> String { zh }
+}
 enum Pet: Int, CaseIterable { case bai, liu, fan }
 struct PetRecord {
     let id: String

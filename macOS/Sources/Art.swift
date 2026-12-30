@@ -138,12 +138,14 @@ enum Pet: Hashable, CaseIterable {
     }
     var dog: Bool { modelIndex == 0 }
     var name: String { ["小白", "66", "饭团"][modelIndex] }
-    var breed: String { ["萨摩耶", "孟加拉豹猫", "暹罗猫"][modelIndex] }
+    var breed: String {
+        PawL10n.isEnglish ? ["Samoyed", "Bengal", "Siamese"][modelIndex] : ["萨摩耶", "孟加拉豹猫", "暹罗猫"][modelIndex]
+    }
     var ratio: Double { [1.34, 0.94, 0.96][modelIndex] }
 }
 enum PhotoTempo:Int,CaseIterable {
     case calm, slow, original
-    var title:String {["舒缓","悠闲","原速"][rawValue]}
+    var title:String { PawL10n.isEnglish ? ["Calm", "Relaxed", "Original"][rawValue] : ["舒缓","悠闲","原速"][rawValue] }
     // Multipliers stretch the animation timeline, never the input or display clock.
     var factor:Double {[1.6,2.0,1.0][rawValue]}
     static var current=PhotoTempo(rawValue:prefs.integer(forKey:"photoTempo")) ?? .calm
@@ -166,7 +168,10 @@ struct PhotoRest {
 }
 enum PhotoActivity:Int,CaseIterable {
     case lick=1,stretch,jump,belly,snack,petting
-    var title:String {["舔鼻子","伸懒腰","跳扑","露肚皮","喂零食","摸摸头"][rawValue-1]}
+    var title:String {
+        PawL10n.isEnglish ? ["Lick nose", "Stretch", "Pounce", "Roll over", "Give a treat", "Pet"][rawValue-1]
+            : ["舔鼻子","伸懒腰","跳扑","露肚皮","喂零食","摸摸头"][rawValue-1]
+    }
     var duration:Double {[1.4,2.05,1.5,2.6,2.3,2.3][rawValue-1]}
     var icon:String {["face.smiling","sun.max","arrow.up.forward","arrow.uturn.left","fork.knife","heart"][rawValue-1]}
 }

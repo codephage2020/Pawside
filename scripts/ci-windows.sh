@@ -11,6 +11,7 @@ MSYS2_ARG_CONV_EXCL='*' makensis /VERSION
 echo
 "${python_cmd[@]}" -IB -m unittest discover -s tests -p test_release.py
 for script in windows/src/*.js; do node.exe --check "$script"; done
+node.exe tests/windows-wardrobe.js
 
 mkdir -p .desktop-build
 temp=$(mktemp -d .desktop-build/windows-ci.XXXXXXXX)

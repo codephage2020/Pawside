@@ -112,17 +112,17 @@ extension Family {
 
     func addAIItems(to menu: NSMenu) {
         MainActor.assumeIsolated {
-            let plugins = menu.addItem(withTitle: "插件…", action: #selector(openPlugins), keyEquivalent: "")
+            let plugins = menu.addItem(withTitle: PawL10n.tr("插件…", "Plugins…"), action: #selector(openPlugins), keyEquivalent: "")
             plugins.target = self
             plugins.image = NSImage(systemSymbolName: "puzzlepiece.extension", accessibilityDescription: nil)
             let count = self.appState.pendingAskCount
-            let title = count > 0 ? "AI 互联 · \(count) 个问题待回复…" : "AI 互联…"
+            let title = count > 0 ? PawL10n.tr("AI 互联 · \(count) 个问题待回复…", "AI Hub · Pending questions (\(count))…") : PawL10n.tr("AI 互联…", "AI Hub…")
             let item = menu.addItem(withTitle: title, action: #selector(openAIHub), keyEquivalent: "")
             item.target = self
             item.image = NSImage(systemSymbolName: count > 0 ? "questionmark.bubble.fill" : "bubble.left.and.bubble.right", accessibilityDescription: nil)
             if !self.appState.bridgeQuiet {
                 for receiver in self.appState.receivers {
-                    let title = (receiver.isDesktopTask ? "补充给 " : "传话给 ") + receiver.displayName + "…"
+                    let title = (receiver.isDesktopTask ? PawL10n.tr("补充给 ", "Add instructions for ") : PawL10n.tr("传话给 ", "Send a message to ")) + receiver.displayName + "…"
                     let reply = menu.addItem(withTitle: title, action: #selector(replyFromMenu(_:)), keyEquivalent: "")
                     reply.target = self
                     reply.representedObject = receiver.id
@@ -344,12 +344,13 @@ extension Family {
                     let member = self.actionMember(for: slot)
                     guard target == (member.customID ?? self.slotKey(for: slot)),
                           let art = PawActionArtwork(member: member, photo: PhotoPet.custom(for: slot)) else { continue }
-                    return PawDrawingInbox.Target(owner: member.id, displayName: self.displayName(for: slot), poses: art.frames)
+                    return PawDrawingInbox.Target(owner: member.id, displayName: self.displayName(for: slot),
+                                                  poses: art.frames)
                 }
                 return nil
             }, installed: { [weak self] _, owner, name in
                 guard let self else { return false }
-                self.appState.showToast("已保存新动作「\(name)」")
+                self.appState.showToast(PawL10n.tr("已保存新动作「\(name)」", "Saved the new action “\(name)”"))
                 guard !self.paused, !(self.bridgeHub.settings.quietDuringFocus && self.deskTime.isFocusing),
                       let buddy = self.active.first(where: { self.actionMember(for: $0.sprite.pet).id == owner })
                 else { return false }

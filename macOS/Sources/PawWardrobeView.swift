@@ -7,13 +7,13 @@ private enum WardrobeCategory: Int, CaseIterable, Identifiable {
     var icon: String { ["square.grid.2x2", "person.2", "tshirt", "crown", "eyeglasses", "medal", "heart"][rawValue] }
     var title: String {
         switch self {
-        case .presets: return "套装"
-        case .squad: return "全队"
-        case .outfits: return "衣服"
-        case .hats: return "头饰"
-        case .eyewear: return "眼镜"
-        case .neck: return "颈饰"
-        case .favorites: return "收藏"
+        case .presets: return PawL10n.tr("套装", "Outfits")
+        case .squad: return PawL10n.tr("全队", "Squad")
+        case .outfits: return PawL10n.tr("衣服", "Clothes")
+        case .hats: return PawL10n.tr("头饰", "Hats")
+        case .eyewear: return PawL10n.tr("眼镜", "Glasses")
+        case .neck: return PawL10n.tr("颈饰", "Neckwear")
+        case .favorites: return PawL10n.tr("收藏", "Favorites")
         }
     }
 }
@@ -26,7 +26,7 @@ struct PawLookPicker: View {
 
     var body: some View {
         let members = state.companionMembers
-        let current = selection.customID.flatMap { state.record(for: $0) }?.name ?? selection.builtinPet?.name ?? "伙伴"
+        let current = selection.customID.flatMap { state.record(for: $0) }?.name ?? selection.builtinPet?.name ?? PawL10n.tr("伙伴", "Pet")
         // Keep the avatars anchored, even when a long pet name is selected.
         HStack(spacing: 9) {
             ScrollViewReader { proxy in
@@ -60,7 +60,7 @@ struct PawLookPicker: View {
     private func avatar(_ member: RosterMember) -> some View {
         let selected = member == selection
         let record = member.customID.flatMap { state.record(for: $0) }
-        let name = record?.name ?? member.builtinPet?.name ?? "伙伴"
+        let name = record?.name ?? member.builtinPet?.name ?? PawL10n.tr("伙伴", "Pet")
         let look = state.wardrobe(for: member)
         let pending = !selected && state.hasStickerEdit(for: member)
         return Button {
@@ -88,7 +88,7 @@ struct PawLookPicker: View {
         }
         .buttonStyle(PawToolStyle())
         .id(member)
-        .pawHint("\(name) · \(look.summary)" + (pending ? " · 表情待编辑" : ""))
+        .pawHint("\(name) · \(look.summary)" + (pending ? PawL10n.tr(" · 表情待编辑", " · Unfinished sticker") : ""))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
@@ -170,11 +170,11 @@ struct PawWardrobeView: View {
     }
 
     private let poseChecks: [(MeadowBaseAction, String, String)] = [
-        (.idle, "待机", "pawprint.fill"),
-        (.walk, "奔跑", "wind"),
-        (.tap, "拍爪", "hand.tap.fill"),
-        (.typing, "打字", "keyboard.fill"),
-        (.nap, "睡觉", "moon.zzz.fill")
+        (.idle, PawL10n.tr("待机", "Rest"), "pawprint.fill"),
+        (.walk, PawL10n.tr("奔跑", "Run"), "wind"),
+        (.tap, PawL10n.tr("拍爪", "Paw tap"), "hand.tap.fill"),
+        (.typing, PawL10n.tr("打字", "Type"), "keyboard.fill"),
+        (.nap, PawL10n.tr("睡觉", "Sleep"), "moon.zzz.fill")
     ]
 
     var body: some View {
@@ -236,7 +236,7 @@ struct PawWardrobeView: View {
             .sheet(item: $agentPet) { member in PawAgentLooksView(member: member, state: state) }
 #endif
             let editing = state.hasStickerEdit(for: selectedMember)
-            PawTool(icon: "face.smiling", label: editing ? "继续编辑\(selectedName)的表情包" : "用\(selectedName)的穿搭做表情包",
+            PawTool(icon: "face.smiling", label: editing ? PawL10n.tr("继续编辑\(selectedName)的表情包", "Keep editing \(selectedName)’s sticker") : PawL10n.tr("用\(selectedName)的穿搭做表情包", "Make a sticker of \(selectedName) in this outfit"),
                     size: 38, selected: editing) {
                 state.openStickers(for: selectedMember)
             }
@@ -257,10 +257,10 @@ struct PawWardrobeView: View {
                         HStack(spacing: 8) {
                             if loadingCustom {
                                 ProgressView().controlSize(.small)
-                                Text("正在准备试衣镜…")
+                                Text(PawL10n.tr("正在准备试衣镜…", "Getting the mirror ready…"))
                             } else {
-                                Text("动作图读取失败")
-                                Button("重新载入") { previewRetry &+= 1 }
+                                Text(PawL10n.tr("动作图读取失败", "Could not load the poses"))
+                                Button(PawL10n.tr("重新载入", "Reload")) { previewRetry &+= 1 }
                             }
                         }
                         .font(.system(size: 13, weight: .medium))
@@ -309,11 +309,11 @@ struct PawWardrobeView: View {
                         }
                         Spacer(minLength: 0)
                         HStack(spacing: 2) {
-                            PawTool(icon: "camera", label: "拍定妆照，保存到桌面与剪贴板", size: 34) {
+                            PawTool(icon: "camera", label: PawL10n.tr("拍定妆照，保存到桌面与剪贴板", "Save this look to the desktop and clipboard"), size: 34) {
                                 snapStudioPortrait()
                             }.disabled(source == nil)
                             PawTool(icon: mirrorSky == .day ? "sun.max" : "moon.stars",
-                                    label: mirrorSky == .day ? "切换到星夜" : "切换到阳光", size: 34) {
+                                    label: mirrorSky == .day ? PawL10n.tr("切换到星夜", "Switch to night") : PawL10n.tr("切换到阳光", "Switch to day"), size: 34) {
                                 PawHaptics.tick()
                                 mirrorSky = mirrorSky == .day ? .night : .day
                             }
@@ -367,12 +367,12 @@ struct PawWardrobeView: View {
         HStack(spacing: 6) {
             HStack(spacing: 3) {
                 PawTool(icon: isFavorite ? "heart.fill" : "heart",
-                        label: isFavorite ? "取消收藏" : "收藏穿搭", selected: isFavorite) {
+                        label: isFavorite ? PawL10n.tr("取消收藏", "Remove from favorites") : PawL10n.tr("收藏穿搭", "Save to favorites"), selected: isFavorite) {
                     PawHaptics.tick()
                     toggleFavorite()
                 }
                 .disabled(currentWardrobe.isEmpty)
-                PawTool(icon: "arrow.uturn.backward", label: "撤销换装") {
+                PawTool(icon: "arrow.uturn.backward", label: PawL10n.tr("撤销换装", "Undo change")) {
                     reactionTask?.cancel()
                     state.undoLook(for: selectedMember)
                     reactionBubble = nil
@@ -380,14 +380,14 @@ struct PawWardrobeView: View {
                     mirrorActionNonce &+= 1
                 }
                 .disabled(!state.canUndoLook(for: selectedMember))
-                PawTool(icon: "dice", label: "随机换装") { randomizeLook() }
-                PawTool(icon: "ruler", label: "微调穿搭", selected: showFineFit) {
+                PawTool(icon: "dice", label: PawL10n.tr("随机换装", "Random outfit")) { randomizeLook() }
+                PawTool(icon: "ruler", label: PawL10n.tr("微调穿搭", "Adjust the fit"), selected: showFineFit) {
                     PawHaptics.tick()
                     showFineFit.toggle()
                 }
                 .disabled(currentWardrobe.isEmpty)
                 .popover(isPresented: $showFineFit, arrowEdge: .top) { fineFitPanel }
-                PawTool(icon: "hanger", label: "脱下全部穿搭") {
+                PawTool(icon: "hanger", label: PawL10n.tr("脱下全部穿搭", "Remove all clothing")) {
                     PawHaptics.press()
                     applyLook(currentWardrobe.wearing(.empty))
                 }
@@ -396,12 +396,12 @@ struct PawWardrobeView: View {
             .padding(4).pawGlass(in: Capsule())
             Spacer(minLength: 0)
             if state.isInRoster(selectedMember) {
-                Label("已同步", systemImage: "checkmark.circle.fill")
+                Label(PawL10n.tr("已同步", "Synced"), systemImage: "checkmark.circle.fill")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(PawTheme.mint)
                     .padding(.horizontal, 8)
             } else {
-                PawSquadButton(state: state, member: selectedMember, name: selectedName, joinTitle: "上桌面")
+                PawSquadButton(state: state, member: selectedMember, name: selectedName, joinTitle: PawL10n.tr("上桌面", "Show pet"))
             }
         }
     }
@@ -409,20 +409,20 @@ struct PawWardrobeView: View {
     private var fineFitPanel: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("微调穿搭").font(.headline)
+                Text(PawL10n.tr("微调穿搭", "Adjust the fit")).font(.headline)
                 Spacer()
-                Button("重置") {
+                Button(PawL10n.tr("重置", "Reset")) {
                     state.updateWardrobe(currentWardrobe.defaultFit, for: selectedMember)
                 }
                 .buttonStyle(PawSoftButtonStyle(compact: true))
                 .disabled(currentWardrobe == currentWardrobe.defaultFit)
             }
-            fitRow("头饰高度", \.hatOffsetY, -18...18, enabled: currentWardrobe.hat != .none)
-            fitRow("眼镜高度", \.glassesOffsetY, -16...16, enabled: currentWardrobe.eyewear != .none)
-            fitRow("眼镜大小", \.glassesScale, 0.7...1.3, enabled: currentWardrobe.eyewear != .none, scale: true)
-            fitRow("颈饰高度", \.neckOffsetY, -14...14, enabled: currentWardrobe.neck != .none)
-            fitRow("衣服长度", \.outfitLength, -12...14, enabled: currentWardrobe.outfit != .none)
-            Text("微调会跟随这只伙伴，换套装后保留。")
+            fitRow(PawL10n.tr("头饰高度", "Hat height"), \.hatOffsetY, -18...18, enabled: currentWardrobe.hat != .none)
+            fitRow(PawL10n.tr("眼镜高度", "Glasses height"), \.glassesOffsetY, -16...16, enabled: currentWardrobe.eyewear != .none)
+            fitRow(PawL10n.tr("眼镜大小", "Glasses size"), \.glassesScale, 0.7...1.3, enabled: currentWardrobe.eyewear != .none, scale: true)
+            fitRow(PawL10n.tr("颈饰高度", "Neckwear height"), \.neckOffsetY, -14...14, enabled: currentWardrobe.neck != .none)
+            fitRow(PawL10n.tr("衣服长度", "Outfit length"), \.outfitLength, -12...14, enabled: currentWardrobe.outfit != .none)
+            Text(PawL10n.tr("微调会跟随这只伙伴，换套装后保留。", "These adjustments stay with this pet when you change outfits."))
                 .font(.caption).foregroundStyle(PawTheme.muted)
         }
         .padding(16).frame(width: 258)
@@ -444,11 +444,11 @@ struct PawWardrobeView: View {
         return HStack(spacing: 9) {
             Text(title)
             Spacer()
-            PawTool(icon: "minus", label: "减小" + title, size: 28) { adjust(-1) }
+            PawTool(icon: "minus", label: PawL10n.tr("减小", "Decrease ") + title, size: 28) { adjust(-1) }
                 .disabled(value <= range.lowerBound)
             Text(scale ? String(format: "%.0f%%", value*100) : String(format: "%+.0f", value))
                 .monospacedDigit().frame(width: 47)
-            PawTool(icon: "plus", label: "增大" + title, size: 28) { adjust(1) }
+            PawTool(icon: "plus", label: PawL10n.tr("增大", "Increase ") + title, size: 28) { adjust(1) }
                 .disabled(value >= range.upperBound)
         }
         .font(.system(size: 12, weight: .medium))
@@ -462,7 +462,7 @@ struct PawWardrobeView: View {
                 items: WardrobeCategory.allCases, selection: $category,
                 title: { $0.title }, icon: { $0.icon },
                 compact: true, floatingGlass: true, labels: .iconsOnly,
-                hint: { $0 == .favorites && favorites.isEmpty ? "点试衣镜下方的爱心收藏穿搭" : $0.title },
+                hint: { $0 == .favorites && favorites.isEmpty ? PawL10n.tr("点试衣镜下方的爱心收藏穿搭", "Select the heart below the mirror to save this outfit") : $0.title },
                 enabled: { $0 != .favorites || !favorites.isEmpty }
             )
 
@@ -551,7 +551,7 @@ struct PawWardrobeView: View {
                 Image(systemName: "person.3.fill")
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(PawTheme.mint)
-                Text("桌面上有 \(state.assignedSlots.count) 只伙伴，选一套主题让大家一起换装。")
+                Text(PawL10n.tr("桌面上有 \(state.assignedSlots.count) 只伙伴，选一套主题让大家一起换装。", "Choose a theme for the whole squad (\(state.assignedSlots.count))."))
                     .font(.system(size: 11))
                     .foregroundStyle(PawTheme.muted)
                 Spacer()
@@ -586,7 +586,7 @@ struct PawWardrobeView: View {
                                 .foregroundStyle(PawTheme.muted)
                         }
                         Spacer()
-                        Text("全队换装")
+                        Text(PawL10n.tr("全队换装", "Dress squad"))
                             .font(.system(size: 11.5, weight: .bold))
                             .foregroundStyle(theme.tint)
                             .padding(.horizontal, 10)
@@ -655,7 +655,7 @@ struct PawWardrobeView: View {
         }
         .buttonStyle(LookTileStyle(active: active, removable: removable))
         .accessibilityAddTraits(active ? .isSelected : [])
-        .pawHint(active && removable ? "\(description) · 再点一次脱下" : description)
+        .pawHint(active && removable ? PawL10n.tr("\(description) · 再点一次脱下", "\(description) · Select again to remove") : description)
     }
 
     private struct LookTileStyle: ButtonStyle {
@@ -774,7 +774,7 @@ struct PawWardrobeView: View {
                 .font: NSFont.systemFont(ofSize: 14, weight: .medium),
                 .foregroundColor: rgb(0x5E4738)
             ]
-            ("\(selectedName) · 爪爪定妆照" as NSString).draw(at: NSPoint(x: 56, y: H - 90), withAttributes: titleAttr)
+            (PawL10n.tr("\(selectedName) · 爪爪定妆照", "\(selectedName) · Pawside portrait") as NSString).draw(at: NSPoint(x: 56, y: H - 90), withAttributes: titleAttr)
             (currentWardrobe.summary as NSString).draw(at: NSPoint(x: 56, y: H - 60), withAttributes: subAttr)
 
             let df = DateFormatter()
@@ -787,7 +787,7 @@ struct PawWardrobeView: View {
 
         guard let tiff = img.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
               let png = rep.representation(using: .png, properties: [:]) else {
-            state.showToast("定妆照生成失败，请重试。")
+            state.showToast(PawL10n.tr("定妆照生成失败，请重试。", "Could not create the portrait. Try again."))
             return
         }
         let board = NSPasteboard.general
@@ -805,13 +805,13 @@ struct PawWardrobeView: View {
                 let file = desktop.appendingPathComponent("爪爪定妆照-\(safeName)\(suffix).png")
                 do {
                     try png.write(to: file, options: .withoutOverwriting)
-                    let status = copied ? "已复制并保存到桌面" : "已保存到桌面"
+                    let status = copied ? PawL10n.tr("已复制并保存到桌面", "Copied and saved to the desktop") : PawL10n.tr("已保存到桌面", "Saved to the desktop")
                     state.showToast("\(status)「\(file.lastPathComponent)」")
                     return
                 } catch CocoaError.fileWriteFileExists { number += 1 }
             }
         } catch {
-            state.showToast((copied ? "定妆照已复制，保存失败" : "定妆照保存失败") + " · " + error.localizedDescription)
+            state.showToast((copied ? PawL10n.tr("定妆照已复制，保存失败", "Portrait copied. Could not save the file.") : PawL10n.tr("定妆照保存失败", "Could not save the portrait")) + " · " + error.localizedDescription)
         }
     }
 

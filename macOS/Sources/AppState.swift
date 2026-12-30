@@ -112,12 +112,14 @@ final class AppState: ObservableObject {
         guard language != next else { return }
         PawL10n.preference = next
         language = next
+        for draft in stickerDrafts.values { draft.refreshLanguage() }
     }
 
     init() {
         maker.onInstalled = { [weak self] record in
             self?.refreshRecords()
-            self?.showToast("「\(record.name)」的 48 帧动作已就绪，可在「毛孩子」中查看。")
+            self?.showToast(PawL10n.tr("「\(record.name)」的 48 帧动作已就绪，可在「毛孩子」中查看。",
+                                       "All 48 poses for \(record.name) are ready in Pets."))
         }
         maker.restore()
     }
@@ -193,13 +195,13 @@ final class AppState: ObservableObject {
     @Published var pluginSettingsID: String?
 
     var bridgeNotice: String {
-        if pendingAskCount > 0 { return "\(pendingAskCount) 个问题等你回复" }
+        if pendingAskCount > 0 { return PawL10n.tr("\(pendingAskCount) 个问题等你回复", "Questions waiting for you (\(pendingAskCount))") }
         if !receivers.isEmpty && receivers.allSatisfy(\.isDesktopTask) {
-            return "\(receivers.count) 个 Codex 任务 · 可补充指令"
+            return PawL10n.tr("\(receivers.count) 个 Codex 任务 · 可补充指令", "Add instructions to Codex (\(receivers.count))")
         }
-        if !receivers.isEmpty { return "\(receivers.count) 个助手在等你传话" }
-        if let note = meadowNote, !note.isDemo, activeAgentSummary == nil { return "\(note.source) · 有新消息" }
-        return activeAgentSummary ?? (bridgeRunning ? "已开启本机连接" : "连接你的助手和输入法")
+        if !receivers.isEmpty { return PawL10n.tr("\(receivers.count) 个助手在等你传话", "Message an assistant (\(receivers.count))") }
+        if let note = meadowNote, !note.isDemo, activeAgentSummary == nil { return PawL10n.tr("\(note.source) · 有新消息", "\(note.source) · New message") }
+        return activeAgentSummary ?? (bridgeRunning ? PawL10n.tr("已开启本机连接", "Local bridge on") : PawL10n.tr("连接你的助手和输入法", "Connect your agents and input sources"))
     }
 
     // MARK: - Toast
@@ -262,7 +264,7 @@ final class AppState: ObservableObject {
 
     var hasSquad: Bool { roster.members.count > 1 }
     var compactRosterTitle: String {
-        hasSquad ? "桌面小队 · \(roster.members.count) 只" : rosterTitle
+        hasSquad ? PawL10n.tr("桌面小队 · \(roster.members.count) 只", "Desktop squad · \(roster.members.count)") : rosterTitle
     }
 
     // Display order reflects the animation slots. Keep the chosen companion
@@ -294,7 +296,7 @@ final class AppState: ObservableObject {
             if let rec = record(for: id) {
                 return .personal(id: rec.id, name: rec.name, dog: rec.dog)
             }
-            return .personal(id: id, name: "伙伴", dog: false)
+            return .personal(id: id, name: PawL10n.tr("伙伴", "Pet"), dog: false)
         }
     }
 
@@ -346,7 +348,7 @@ final class AppState: ObservableObject {
         var current = roster.members
         if let idx = current.firstIndex(of: member) {
             guard current.count > 1 else {
-                showToast("桌面上至少需要保留 1 只毛孩子")
+                showToast(PawL10n.tr("桌面上至少需要保留 1 只毛孩子", "Keep at least one pet on the desktop."))
                 return
             }
             current.remove(at: idx)
@@ -432,7 +434,7 @@ final class AppState: ObservableObject {
             changeLook(wardrobe(for: member).wearing(look), for: member)
         }
         wardrobeChanged()
-        showToast("\(members.count) 只伙伴已换上「\(theme.title)」")
+        showToast(PawL10n.tr("\(members.count) 只伙伴已换上「\(theme.title)」", "\(members.count) pets are wearing “\(theme.title)”."))
     }
 
     func setAutoFocusGlasses(_ enabled: Bool) {
@@ -562,12 +564,24 @@ final class AppState: ObservableObject {
         let ok = hub.resolveAsk(id: question.id, actionId: choice?.id,
                                 actionLabel: choice?.label, text: text)?.status == "answered"
         let name = hub.questionReceiver(question)?.displayName ?? question.source
-        showToast(ok ? "已回复 \(name)" : "问题已过期，回复未发送", error: !ok)
+        showToast(ok ? PawL10n.tr("已回复 \(name)", "Reply sent to \(name)") : PawL10n.tr("问题已过期，回复未发送", "The question expired before your reply was sent."), error: !ok)
         return ok
     }
 
 
     // MARK: - Data Refresh
+    func profileChanged(_ id: String) {
+        PetAvatarCache.shared.invalidate(id)
+        refreshRecords()
+        if preferredMember?.customID == id && record(for: id) == nil { preferredMember = nil }
+        if maker.installed && maker.job?.record.id == id {
+            Task {
+                if maker.installed && maker.job?.record.id == id { _ = await maker.close() }
+            }
+        }
+        onRecordsMutated?([id])
+    }
+
     func refreshRecords() {
         customRecords = PetRecord.list()
         assignedSlots = roster.assign(records: customRecords)
@@ -612,6 +626,6 @@ final class AppState: ObservableObject {
     }
 
     var allUsedNames: [String] {
-        return ["三只一起", "小白", "66", "饭团"]
+        return [PawL10n.tr("三只一起", "All three pets"), "小白", "66", "饭团"]
     }
 }

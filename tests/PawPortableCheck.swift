@@ -1,6 +1,8 @@
 import AppKit
 import WebKit
 
+let prefs = UserDefaults(suiteName: "PortableCheck-" + UUID().uuidString)!
+
 @main
 @MainActor
 final class PawPortableCheck: NSObject, WKNavigationDelegate {

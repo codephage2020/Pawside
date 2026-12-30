@@ -10,28 +10,28 @@ enum ShiftStyle: Int, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .random: return "随机小剧场"
-        case .bicker: return "对峙吵架"
-        case .friendly: return "碰鼻交接"
-        case .nudge: return "拍醒催班"
+        case .random: return PawL10n.tr("随机小剧场", "Surprise me")
+        case .bicker: return PawL10n.tr("对峙吵架", "Playful standoff")
+        case .friendly: return PawL10n.tr("碰鼻交接", "Nose boop")
+        case .nudge: return PawL10n.tr("拍醒催班", "Wake-up tap")
         }
     }
 
     var shortTitle: String {
         switch self {
-        case .random: return "随机"
-        case .bicker: return "吵架"
-        case .friendly: return "友好"
-        case .nudge: return "催醒"
+        case .random: return PawL10n.tr("随机", "Random")
+        case .bicker: return PawL10n.tr("吵架", "Standoff")
+        case .friendly: return PawL10n.tr("友好", "Friendly")
+        case .nudge: return PawL10n.tr("催醒", "Wake up")
         }
     }
 
     var subtitle: String {
         switch self {
-        case .random: return "三种换班剧情随机轮演，每次都有惊喜"
-        case .bicker: return "贴脸低头怒目对峙、互怼拍爪赶下班"
-        case .friendly: return "嗅闻贴贴、挥爪击掌的温暖交接"
-        case .nudge: return "拍醒犯困的前辈，伸个懒腰再去补觉"
+        case .random: return PawL10n.tr("三种换班剧情随机轮演，每次都有惊喜", "Choose a different handoff at random.")
+        case .bicker: return PawL10n.tr("贴脸低头怒目对峙、互怼拍爪赶下班", "Trade stern looks and a few playful swats.")
+        case .friendly: return PawL10n.tr("嗅闻贴贴、挥爪击掌的温暖交接", "Touch noses and exchange a high five.")
+        case .nudge: return PawL10n.tr("拍醒犯困的前辈，伸个懒腰再去补觉", "Wake a sleepy friend with a paw tap before taking a nap.")
         }
     }
 
@@ -57,9 +57,9 @@ enum ShiftScenario: Int, CaseIterable {
 
     var title: String {
         switch self {
-        case .bicker: return "对峙吵架"
-        case .friendly: return "碰鼻交接"
-        case .nudge: return "拍醒催班"
+        case .bicker: return PawL10n.tr("对峙吵架", "Playful standoff")
+        case .friendly: return PawL10n.tr("碰鼻交接", "Nose boop")
+        case .nudge: return PawL10n.tr("拍醒催班", "Wake-up tap")
         }
     }
 

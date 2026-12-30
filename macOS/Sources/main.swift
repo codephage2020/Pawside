@@ -124,11 +124,11 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
     @objc func toggleKeyboard(){
         if !keyboardEnabled && !smoke {
             let alert=NSAlert()
-            alert.messageText="打字时让它在旁边陪你？"
-            let scope = MainActor.assumeIsolated { self.bridgeHub.plugins.linkedTypingOnly } ? "已关联打字动作的应用" : "所有应用"
-            alert.informativeText="生效范围为\(scope)。爪爪在本机使用按键次数和最近一次点击的位置判断何时拍爪、在哪儿避让。已授权辅助功能时，还会读取输入区域和光标位置。\n\n输入内容始终留在原应用。位置和计数只在内存中使用。你可以随时在「设置 → 插件」关闭。"
-            alert.addButton(withTitle:"开启打字互动")
-            alert.addButton(withTitle:"保持关闭").keyEquivalent="\u{1b}"
+            alert.messageText=PawL10n.tr("打字时让它在旁边陪你？", "Would you like your pet to type along?")
+            let scope = MainActor.assumeIsolated { self.bridgeHub.plugins.linkedTypingOnly } ? PawL10n.tr("已关联打字动作的应用", "apps linked to a typing action") : PawL10n.tr("所有应用", "all apps")
+            alert.informativeText=PawL10n.tr("生效范围为\(scope)。爪爪在本机使用按键次数和最近一次点击的位置判断何时拍爪、在哪儿避让。已授权辅助功能时，还会读取输入区域和光标位置。\n\n输入内容始终留在原应用。位置和计数只在内存中使用。你可以随时在「设置 → 插件」关闭。", "In \(scope), Pawside uses keystroke counts and the location of your last click to time paw taps and avoid your work. With Accessibility access, it also reads the bounds of the text field and the caret position.\n\nYour text stays in the original app. Counts and positions are kept in memory on this Mac. You can turn this off under Settings → Plugins.")
+            alert.addButton(withTitle:PawL10n.tr("开启打字互动", "Enable typing reactions"))
+            alert.addButton(withTitle:PawL10n.tr("保持关闭", "Keep off")).keyEquivalent="\u{1b}"
             guard alert.runModal() == .alertFirstButtonReturn else {return}
         }
         keyboardEnabled.toggle()
@@ -154,9 +154,9 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
                 exit(EXIT_FAILURE)
             }
             let alert=NSAlert()
-            alert.messageText="爪爪的动作图缺失或已损坏"
-            alert.informativeText="请重新安装完整的客户端。"
-            alert.addButton(withTitle:"退出")
+            alert.messageText=PawL10n.tr("爪爪的动作图缺失或已损坏", "Pawside’s artwork is missing or damaged")
+            alert.informativeText=PawL10n.tr("请重新安装完整的客户端。", "Reinstall the complete app.")
+            alert.addButton(withTitle:PawL10n.tr("退出", "Quit"))
             alert.runModal()
             NSApp.terminate(nil)
             return
@@ -176,7 +176,7 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
         photoQueue.qualityOfService = .userInitiated
         buddies=Pet.allCases.map{ Buddy($0) }
         status=NSStatusBar.system.statusItem(withLength:NSStatusItem.squareLength)
-        status.button?.image=NSImage(systemSymbolName:"pawprint.fill",accessibilityDescription:"爪爪")
+        status.button?.image=NSImage(systemSymbolName:"pawprint.fill",accessibilityDescription:PawL10n.tr("爪爪", "Pawside"))
         status.button?.target=self
         status.button?.action=#selector(handleStatusClick(_:))
         status.button?.sendAction(on:[.leftMouseUp,.rightMouseUp])
@@ -234,21 +234,21 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
         if event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true {
             popover?.close()
             let quick=NSMenu()
-            let openItem=quick.addItem(withTitle:"打开爪爪小屋…",action:#selector(openStudio),keyEquivalent:"")
+            let openItem=quick.addItem(withTitle:PawL10n.tr("打开爪爪小屋…", "Open Pawside…"),action:#selector(openStudio),keyEquivalent:"")
             openItem.target=self
             addStickerItem(to: quick)
             addAIItems(to: quick)
-            let shiftItem=NSMenuItem(title:"换班",action:nil,keyEquivalent:"")
+            let shiftItem=NSMenuItem(title:PawL10n.tr("换班", "Switch pets"),action:nil,keyEquivalent:"")
             shiftItem.image=NSImage(systemSymbolName:"arrow.left.arrow.right",accessibilityDescription:nil)
             shiftItem.submenu=buildShiftMenu()
             quick.addItem(shiftItem)
             quick.addItem(.separator())
             addMotionOptions(to:quick)
             quick.addItem(.separator())
-            let visItem=quick.addItem(withTitle:paused ? "显示桌宠":"隐藏桌宠",action:#selector(togglePause),keyEquivalent:"")
+            let visItem=quick.addItem(withTitle:paused ? PawL10n.tr("显示桌宠", "Show pets"):PawL10n.tr("隐藏桌宠", "Hide pets"),action:#selector(togglePause),keyEquivalent:"")
             visItem.target=self
             quick.addItem(.separator())
-            let quitItem=quick.addItem(withTitle:"退出爪爪",action:#selector(quit),keyEquivalent:"q")
+            let quitItem=quick.addItem(withTitle:PawL10n.tr("退出爪爪", "Quit Pawside"),action:#selector(quit),keyEquivalent:"q")
             quitItem.target=self
             status.menu=quick
             status.button?.performClick(nil)
@@ -267,6 +267,16 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
             state.voices = self.voices
             state.refreshRecords()
             state.onSelectRoster = { [weak self] next in self?.applyRoster(next) }
+            state.onRecordsMutated = { [weak self] changed in
+                guard let self else { return }
+                for id in changed { self.photoCache.removeValue(forKey: id) }
+                let roster = self.pendingRoster ?? self.activeRoster
+                if !changed.isDisjoint(with: roster.members.compactMap(\.customID)) {
+                    self.applyRoster(roster, animateShift: false)
+                } else {
+                    self.refreshStudio()
+                }
+            }
             state.onToggleHidden = { [weak self] in self?.togglePause() }
             state.onSetPawCursor = { [weak self] enabled in self?.setPawCursor(enabled) }
             state.onSetHighFrameRate = { [weak self] enabled in self?.setHighFrameRate(enabled) }
@@ -441,7 +451,7 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
                     self.syncAppState()
                 }
                 MainActor.assumeIsolated {
-                    self.appState.showToast("「\(missing.name)」动作文件读取失败，请重新打开爪爪。", error: true, duration: 6)
+                    self.appState.showToast(PawL10n.tr("「\(missing.name)」动作文件读取失败，请重新打开爪爪。", "Could not load \(missing.name)’s artwork. Reopen Pawside to try again."), error: true, duration: 6)
                 }
                 return
             }
@@ -561,7 +571,7 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
     }
 
     private func addStickerItem(to menu: NSMenu, member: RosterMember? = nil) {
-        let item = menu.addItem(withTitle: "做表情包…", action: #selector(openStickerMaker(_:)), keyEquivalent: "")
+        let item = menu.addItem(withTitle: PawL10n.tr("做表情包…", "Make a sticker…"), action: #selector(openStickerMaker(_:)), keyEquivalent: "")
         item.image = NSImage(systemSymbolName: "face.smiling", accessibilityDescription: nil)
         item.representedObject = member
         item.target = self
@@ -578,44 +588,44 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
             ?? PhotoPet.custom(for: pet).map { RosterMember.custom(id: $0.record.id) }
             ?? .builtin(pet)
         addStickerItem(to: context, member: member)
-        let shiftNext = context.addItem(withTitle: "换班 · 轮换下一位", action: #selector(shiftNextAction), keyEquivalent: "")
+        let shiftNext = context.addItem(withTitle: PawL10n.tr("换班 · 轮换下一位", "Switch to next pet"), action: #selector(shiftNextAction), keyEquivalent: "")
         shiftNext.target = self
         shiftNext.image = NSImage(systemSymbolName: "arrow.left.arrow.right", accessibilityDescription: nil)
 
-        let pickSub = NSMenuItem(title: "点名换班", action: nil, keyEquivalent: "")
+        let pickSub = NSMenuItem(title: PawL10n.tr("点名换班", "Choose a pet"), action: nil, keyEquivalent: "")
         pickSub.submenu = buildShiftMenu()
         context.addItem(pickSub)
         addAIItems(to: context)
 
         context.addItem(.separator())
-        let bubbleItem = context.addItem(withTitle: bubbles == nil ? "扑泡泡" : "收起泡泡", action: #selector(toggleBubbles), keyEquivalent: "")
+        let bubbleItem = context.addItem(withTitle: bubbles == nil ? PawL10n.tr("扑泡泡", "Play with bubbles") : PawL10n.tr("收起泡泡", "Put away bubbles"), action: #selector(toggleBubbles), keyEquivalent: "")
         bubbleItem.target = self
         bubbleItem.image = NSImage(systemSymbolName: "bubbles.and.sparkles", accessibilityDescription: nil)
 
         let featherOn = mousePlay != nil && bubbles == nil
-        let featherItem = context.addItem(withTitle: featherOn ? "收起羽毛" : "挥羽毛", action: #selector(togglePlay), keyEquivalent: "")
+        let featherItem = context.addItem(withTitle: featherOn ? PawL10n.tr("收起羽毛", "Put away feather") : PawL10n.tr("挥羽毛", "Play with a feather"), action: #selector(togglePlay), keyEquivalent: "")
         featherItem.target = self
         featherItem.image = NSImage(systemSymbolName: "wind", accessibilityDescription: nil)
 
-        let fetchItem = context.addItem(withTitle: throwing ? "收起小球" : "抛接球", action: #selector(toggleFetch), keyEquivalent: "")
+        let fetchItem = context.addItem(withTitle: throwing ? PawL10n.tr("收起小球", "Put away ball") : PawL10n.tr("抛接球", "Play fetch"), action: #selector(toggleFetch), keyEquivalent: "")
         fetchItem.target = self
         fetchItem.image = NSImage(systemSymbolName: "tennisball.fill", accessibilityDescription: nil)
 
         context.addItem(.separator())
-        let petItem = context.addItem(withTitle: "摸摸头", action: #selector(requestPhoto(_:)), keyEquivalent: "")
+        let petItem = context.addItem(withTitle: PawL10n.tr("摸摸头", "Pet"), action: #selector(requestPhoto(_:)), keyEquivalent: "")
         petItem.target = self; petItem.tag = PhotoActivity.petting.rawValue
         petItem.image = NSImage(systemSymbolName: "heart.fill", accessibilityDescription: nil)
 
-        let snackItem = context.addItem(withTitle: "喂零食", action: #selector(requestPhoto(_:)), keyEquivalent: "")
+        let snackItem = context.addItem(withTitle: PawL10n.tr("喂零食", "Give a treat"), action: #selector(requestPhoto(_:)), keyEquivalent: "")
         snackItem.target = self; snackItem.tag = PhotoActivity.snack.rawValue
         snackItem.image = NSImage(systemSymbolName: "fork.knife", accessibilityDescription: nil)
 
-        let greetItem = context.addItem(withTitle: "打个招呼", action: #selector(hello), keyEquivalent: "")
+        let greetItem = context.addItem(withTitle: PawL10n.tr("打个招呼", "Say hello"), action: #selector(hello), keyEquivalent: "")
         greetItem.target = self
         greetItem.image = NSImage(systemSymbolName: "hand.wave.fill", accessibilityDescription: nil)
 
         context.addItem(.separator())
-        let openItem = context.addItem(withTitle: "打开爪爪小屋…", action: #selector(openStudio), keyEquivalent: "")
+        let openItem = context.addItem(withTitle: PawL10n.tr("打开爪爪小屋…", "Open Pawside…"), action: #selector(openStudio), keyEquivalent: "")
         openItem.target = self
 
         context.popUp(positioning: nil, at: screenPoint, in: nil)
@@ -698,27 +708,27 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
     }
 
     private func addMotionOptions(to place:NSMenu) {
-        let fast = place.addItem(withTitle:"高帧率跟随",action:#selector(toggleHighFrameRate),keyEquivalent:"")
+        let fast = place.addItem(withTitle:PawL10n.tr("高帧率跟随", "High refresh rate"),action:#selector(toggleHighFrameRate),keyEquivalent:"")
         fast.target=self
         fast.state=highFrameRate ? .on:.off
-        fast.toolTip="快速跟随最高 120 Hz，关闭后最高 60 Hz。静止时自动降帧。"
-        let extra = place.addItem(withTitle:"动作扩帧",action:#selector(toggleExpandedMotion),keyEquivalent:"")
+        fast.toolTip=PawL10n.tr("快速跟随最高 120 Hz，关闭后最高 60 Hz。静止时自动降帧。", "Follow at up to 120 Hz, or 60 Hz when off. Pawside slows down when idle.")
+        let extra = place.addItem(withTitle:PawL10n.tr("动作扩帧", "Extra poses"),action:#selector(toggleExpandedMotion),keyEquivalent:"")
         extra.target=self
         extra.state=Portraits.expandedMotion ? .on:.off
-        extra.toolTip="小白、66、饭团各增加 12 张原画，走路、跑步和转身保持原有速度。"
-        let cursor = place.addItem(withTitle:"爪爪指针", action:#selector(togglePawCursor), keyEquivalent:"")
+        extra.toolTip=PawL10n.tr("小白、66、饭团各增加 12 张原画，走路、跑步和转身保持原有速度。", "Add 12 poses for each built-in pet, keeping the speed of walks, runs and turns.")
+        let cursor = place.addItem(withTitle:PawL10n.tr("爪爪指针", "Paw cursor"), action:#selector(togglePawCursor), keyEquivalent:"")
         cursor.target = self
         cursor.state = pawCursorEnabled ? .on : .off
-        cursor.toolTip="左上尖端是点击位置。输入文字、调整大小和拖拽时使用系统指针。"
+        cursor.toolTip=PawL10n.tr("左上尖端是点击位置。输入文字、调整大小和拖拽时使用系统指针。", "Click with the upper-left tip. Typing, resizing and dragging use the system pointer.")
     }
     func desktopSettings() -> NSMenu {
-        let place=NSMenu(title:"桌面设置")
-        for (index,title) in ["跟随鼠标","左下角","右下角"].enumerated() {
+        let place=NSMenu(title:PawL10n.tr("桌面设置", "Desktop settings"))
+        for (index,title) in [PawL10n.tr("跟随鼠标", "Follow pointer"),PawL10n.tr("左下角", "Bottom left"),PawL10n.tr("右下角", "Bottom right")].enumerated() {
             let option=place.addItem(withTitle:title,action:#selector(setCorner(_:)),keyEquivalent:"")
             option.target=self;option.tag=index;option.state=corner==index ? .on:.off
         }
         place.addItem(.separator())
-        let tempoMenu=NSMenu(title:"动作节奏")
+        let tempoMenu=NSMenu(title:PawL10n.tr("动作节奏", "Motion speed"))
         for tempo in PhotoTempo.allCases {
             let option=tempoMenu.addItem(withTitle:tempo.title,action:#selector(setPhotoTempo(_:)),keyEquivalent:"")
             option.target=self;option.tag=tempo.rawValue
@@ -727,25 +737,25 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
         let timing=place.addItem(withTitle:tempoMenu.title,action:nil,keyEquivalent:"")
         timing.submenu=tempoMenu
         addMotionOptions(to:place)
-        let spin=place.addItem(withTitle:"滚动时翻滚",action:#selector(togglePhotoSpin),keyEquivalent:"")
+        let spin=place.addItem(withTitle:PawL10n.tr("滚动时翻滚", "Roll when scrolling"),action:#selector(togglePhotoSpin),keyEquivalent:"")
         spin.target=self;spin.state=allowPhotoSpin ? .on:.off
-        let rim=place.addItem(withTitle:"白色描边",action:#selector(togglePhotoRim),keyEquivalent:"")
+        let rim=place.addItem(withTitle:PawL10n.tr("白色描边", "White outline"),action:#selector(togglePhotoRim),keyEquivalent:"")
         rim.target=self;rim.state=Portraits.outlined ? .on:.off
         place.addItem(.separator())
-        let sub=NSMenu(title:"大小")
-        for (idx,name) in ["适中","迷你","放大"].enumerated(){
+        let sub=NSMenu(title:PawL10n.tr("大小", "Size"))
+        for (idx,name) in [PawL10n.tr("适中", "Medium"),PawL10n.tr("迷你", "Small"),PawL10n.tr("放大", "Large")].enumerated(){
             let i=NSMenuItem(title:name,action:#selector(resize(_:)),keyEquivalent:"");i.target=self;i.tag=idx;i.state=size==idx ? .on:.off;sub.addItem(i)
         }
-        let sz=NSMenuItem(title:"大小",action:nil,keyEquivalent:"");sz.submenu=sub;place.addItem(sz)
-        let keyboard=place.addItem(withTitle:"打字时拍键盘",action:#selector(toggleKeyboard),keyEquivalent:"")
+        let sz=NSMenuItem(title:PawL10n.tr("大小", "Size"),action:nil,keyEquivalent:"");sz.submenu=sub;place.addItem(sz)
+        let keyboard=place.addItem(withTitle:PawL10n.tr("打字时拍键盘", "Type along"),action:#selector(toggleKeyboard),keyEquivalent:"")
         keyboard.target=self;keyboard.state=keyboardEnabled ? .on:.off
-        keyboard.toolTip="只在本机使用按键次数和光标位置，关闭后停止检测"
-        let sound=place.addItem(withTitle:"调音量时叫一声",action:#selector(toggleSound),keyEquivalent:"")
+        keyboard.toolTip=PawL10n.tr("只在本机使用按键次数和光标位置，关闭后停止检测", "Use keystroke counts and pointer position locally while enabled.")
+        let sound=place.addItem(withTitle:PawL10n.tr("调音量时叫一声", "Speak when volume changes"),action:#selector(toggleSound),keyEquivalent:"")
         sound.target=self;sound.state=quiet ? .off:.on
         if !active.isEmpty {
             place.addItem(.separator())
             place.addItem(deskTime.menuItem())
-            let play=place.addItem(withTitle:bubbles == nil ? "扑泡泡":"收起泡泡",action:#selector(toggleBubbles),keyEquivalent:"")
+            let play=place.addItem(withTitle:bubbles == nil ? PawL10n.tr("扑泡泡", "Play with bubbles"):PawL10n.tr("收起泡泡", "Put away bubbles"),action:#selector(toggleBubbles),keyEquivalent:"")
             play.target=self
             play.image=NSImage(systemSymbolName:"bubbles.and.sparkles",accessibilityDescription:nil)
         }
@@ -756,22 +766,22 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
         func item(_ title:String,_ action:Selector,_ tag:Int=0,_ checked:Bool=false,_ key:String="")->NSMenuItem {
             let i=NSMenuItem(title:title,action:action,keyEquivalent:key);i.target=self;i.tag=tag;i.state=checked ? .on:.off;m.addItem(i);return i
         }
-        let preview=item("打开爪爪…",#selector(openStudio))
+        let preview=item(PawL10n.tr("打开爪爪…", "Open Pawside…"),#selector(openStudio))
         preview.image=NSImage(systemSymbolName:"rectangle.on.rectangle",accessibilityDescription:nil)
         if active.isEmpty {
-            preview.title="正在载入桌宠…"
-            _=item("退出爪爪",#selector(quit),0,false,"q")
+            preview.title=PawL10n.tr("正在载入桌宠…", "Loading pets…")
+            _=item(PawL10n.tr("退出爪爪", "Quit Pawside"),#selector(quit),0,false,"q")
             return
         }
         addStickerItem(to: m)
-        let sounds=item("宠物叫声…",#selector(editVoices))
+        let sounds=item(PawL10n.tr("宠物叫声…", "Pet sounds…"),#selector(editVoices))
         sounds.image=NSImage(systemSymbolName:"waveform",accessibilityDescription:nil)
         m.addItem(.separator())
-        let shiftItem=NSMenuItem(title:"换班",action:nil,keyEquivalent:"")
+        let shiftItem=NSMenuItem(title:PawL10n.tr("换班", "Switch pets"),action:nil,keyEquivalent:"")
         shiftItem.image=NSImage(systemSymbolName:"arrow.left.arrow.right",accessibilityDescription:nil)
         shiftItem.submenu=buildShiftMenu()
         m.addItem(shiftItem)
-        _=item("三只一起",#selector(selectPet(_:)),0,activeRoster.isBuiltInTrio)
+        _=item(PawL10n.tr("三只一起", "All three pets"),#selector(selectPet(_:)),0,activeRoster.isBuiltInTrio)
         for pet in Pet.allCases {
             let i=item("\(pet.name)　\(pet.breed)",#selector(selectPet(_:)),pet.rawValue+1,activeRoster.members == [.builtin(pet)])
             i.image=NSImage(size:NSSize(width:32,height:32),flipped:true){_ in
@@ -779,7 +789,7 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
             }
         }
         m.addItem(.separator())
-        let play=NSMenu(title:"桌面互动")
+        let play=NSMenu(title:PawL10n.tr("桌面互动", "Pet actions"))
         for action in PhotoActivity.allCases {
             let option=play.addItem(withTitle:action.title,action:#selector(requestPhoto(_:)),keyEquivalent:"")
             option.target=self;option.tag=action.rawValue
@@ -794,27 +804,27 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
         spot.submenu=settings;m.addItem(spot)
         m.addItem(.separator())
         m.addItem(deskTime.menuItem())
-        let foam=item(bubbles == nil ? "扑泡泡":"收起泡泡",#selector(toggleBubbles),0,bubbles != nil)
+        let foam=item(bubbles == nil ? PawL10n.tr("扑泡泡", "Play with bubbles"):PawL10n.tr("收起泡泡", "Put away bubbles"),#selector(toggleBubbles),0,bubbles != nil)
         foam.image=NSImage(systemSymbolName:"bubbles.and.sparkles",accessibilityDescription:nil)
-        foam.toolTip="移动鼠标吹出泡泡，停下让伙伴轮流扑。再移动就能继续，开启打字互动后，打字会自动收起。"
+        foam.toolTip=PawL10n.tr("移动鼠标吹出泡泡，停下让伙伴轮流扑。再移动就能继续，开启打字互动后，打字会自动收起。", "Move to blow bubbles and stop so your pets can catch them. With typing reactions on, typing puts the bubbles away.")
         let playing=mousePlay != nil && bubbles == nil
-        let teaser=item(playing ? "收起羽毛":"挥动羽毛",#selector(togglePlay),0,playing)
-        teaser.toolTip="移动鼠标甩羽毛，停下让宠物扑。再次选择即可收起。"
-        let ball=item(throwing ? "收起小球":"抛接球",#selector(toggleFetch),0,throwing)
-        ball.toolTip="慢移瞄准，快速甩动鼠标把球扔出去。等球叼回来就能再甩，再次选择即可收起。"
+        let teaser=item(playing ? PawL10n.tr("收起羽毛", "Put away feather"):PawL10n.tr("挥动羽毛", "Play with a feather"),#selector(togglePlay),0,playing)
+        teaser.toolTip=PawL10n.tr("移动鼠标甩羽毛，停下让宠物扑。再次选择即可收起。", "Move the pointer to wave the feather. Pause for a pounce. Choose again to put it away.")
+        let ball=item(throwing ? PawL10n.tr("收起小球", "Put away ball"):PawL10n.tr("抛接球", "Play fetch"),#selector(toggleFetch),0,throwing)
+        ball.toolTip=PawL10n.tr("慢移瞄准，快速甩动鼠标把球扔出去。等球叼回来就能再甩，再次选择即可收起。", "Aim slowly and flick the pointer to throw. Wait for your pet to bring the ball back. Choose again to put it away.")
         if active.count == 3 {
-            let group=NSMenu(title:"一起玩")
-            for (tag,title) in [(1,"自由玩耍"),(3,"满屏追逐"),(4,"扔个球"),(5,"逗猫羽毛"),(2,"一起睡觉")] {
+            let group=NSMenu(title:PawL10n.tr("一起玩", "Play together"))
+            for (tag,title) in [(1,PawL10n.tr("自由玩耍", "Free play")),(3,PawL10n.tr("满屏追逐", "Chase across the screen")),(4,PawL10n.tr("扔个球", "Throw a ball")),(5,PawL10n.tr("逗猫羽毛", "Feather")),(2,PawL10n.tr("一起睡觉", "Nap together"))] {
                 let option=group.addItem(withTitle:title,action:#selector(startScene(_:)),keyEquivalent:"")
                 option.tag=tag;option.target=self
             }
             let option=m.addItem(withTitle:group.title,action:nil,keyEquivalent:"")
             option.submenu=group
         }
-        _=item("打个招呼",#selector(hello))
-        _=item(paused ? "显示桌宠":"隐藏桌宠",#selector(togglePause))
+        _=item(PawL10n.tr("打个招呼", "Say hello"),#selector(hello))
+        _=item(paused ? PawL10n.tr("显示桌宠", "Show pets"):PawL10n.tr("隐藏桌宠", "Hide pets"),#selector(togglePause))
         m.addItem(.separator())
-        _=item("退出爪爪",#selector(quit),0,false,"q")
+        _=item(PawL10n.tr("退出爪爪", "Quit Pawside"),#selector(quit),0,false,"q")
     }
     func endPlay() {
         guard mousePlay != nil || throwing else {return}
@@ -1052,8 +1062,8 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
         syncAppState()
     }
     func updatePresence(){
-        let title = rosterSlots.isEmpty ? (PhotoPet.current?.record.name ?? (mode==0 ? "小白、66 和饭团":Pet.allCases[mode-1].name)) : activeRoster.title(records:PetRecord.list())
-        let label="爪爪 · "+title+(paused ? " · 已隐藏":"")
+        let title = rosterSlots.isEmpty ? (PhotoPet.current?.record.name ?? (mode==0 ? PawL10n.tr("小白、66 和饭团", "小白, 66 and 饭团"):Pet.allCases[mode-1].name)) : activeRoster.title(records:PetRecord.list())
+        let label=PawL10n.tr("爪爪 · ", "Pawside · ")+title+(paused ? PawL10n.tr(" · 已隐藏", " · Hidden"):"")
         let presence=label+deskTime.tooltip+pendingNotice
         status.button?.toolTip=presence
         status.button?.setAccessibilityLabel(presence)

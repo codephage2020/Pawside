@@ -135,7 +135,7 @@ import SwiftUI
 
     private func ask(_ job: Job, endpoint: PetImageEndpoint) {
         let panel = NSPanel(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: false)
-        panel.title = "爪爪 · 生图确认"
+        panel.title = PawL10n.tr("爪爪 · 生图确认", "Pawside · Approve artwork")
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
         let view = NSHostingView(rootView: PawDrawingApproval(name: job.target.displayName, brief: job.brief,
@@ -175,18 +175,22 @@ private struct PawDrawingApproval: View {
                 if let portrait {
                     Image(decorative: portrait, scale: 1).resizable().scaledToFit().frame(width: 60, height: 60)
                 }
-                Text("为\(name)画「\(brief.name)」？").font(.title3.bold()).lineLimit(2)
+                Text(PawL10n.tr("为\(name)画「\(brief.name)」？", "Draw “\(brief.name)” for \(name)?"))
+                    .font(.title3.bold()).lineLimit(2)
             }
             ScrollView { Text(verbatim: brief.description).frame(maxWidth: .infinity, alignment: .leading) }
                 .frame(height: 84)
-            Text("本机助手请求使用你的生图 API。点「生成一次」会将上面的描述和四张宠物原画发往以下服务，可能产生费用。")
+            Text(PawL10n.tr("本机助手请求使用你的生图 API。点「生成一次」会将上面的描述和四张宠物原画发往以下服务，可能产生费用。",
+                            "Your agent wants to use your image API. Generate once sends this description and four poses to the service below. Charges may apply."))
                 .fixedSize(horizontal: false, vertical: true)
             Text(verbatim: "\(endpoint.url?.host ?? "") · \(endpoint.model)").font(.callout.bold())
                 .lineLimit(3).textSelection(.enabled)
             HStack {
                 Spacer()
-                Button("取消") { respond(false) }.keyboardShortcut(.cancelAction)
-                Button("生成一次") { respond(true) }.buttonStyle(.borderedProminent)
+                Button(PawL10n.tr("取消", "Cancel")) { respond(false) }.keyboardShortcut(.cancelAction)
+                Button(PawL10n.tr("生成一次", "Generate once")) {
+                    respond(true)
+                }.buttonStyle(.borderedProminent)
             }
         }
         .padding(24).frame(width: 430)

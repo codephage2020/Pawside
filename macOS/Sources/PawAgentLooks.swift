@@ -23,7 +23,7 @@ struct PawLookTarget: Equatable, Identifiable {
     // Tasks and cursor surfaces have independent lifetimes. They share
     // a palette, and their first slot follows the user's named Codex look.
     static func codexSlot(_ number: Int) -> Self {
-        number <= 1 ? .codex : Self(id: "pointer:\(number)", title: "第 \(number) 套")
+        number <= 1 ? .codex : Self(id: "pointer:\(number)", title: PawL10n.tr("第 \(number) 套", "Outfit \(number)"))
     }
 }
 

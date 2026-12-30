@@ -32,9 +32,6 @@ private struct CompanionLayout {
 /// Personal companions and bundled characters share the same roster controls.
 struct PawPetsView: View {
     @ObservedObject var state: AppState
-    @PawViewState private var isDropping = false
-    @PawViewState private var receivingPhotos = false
-    @PawViewState private var dropFailed = false
     @PawViewState private var detailTab: PetDetailTab = .showcase
 
     var body: some View {
@@ -56,19 +53,29 @@ struct PawPetsView: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: layout.spacing) {
                 HStack(spacing: 8) {
-                    Text("我的毛孩子")
+                    Text(PawL10n.tr("我的毛孩子", "My pets"))
                         .font(.system(size: 19 + 2 * layout.scale, weight: .bold))
                         .accessibilityAddTraits(.isHeader)
                     Spacer()
                     if state.desktopHidden {
-                        Button("显示桌宠") { state.onToggleHidden?() }
+                        Button(PawL10n.tr("显示桌宠", "Show desktop pets")) { state.onToggleHidden?() }
                             .buttonStyle(PawSoftButtonStyle(compact: true))
+                    }
+                    if mine.isEmpty {
+                        Menu {
+                            Picker(PawL10n.tr("语言", "Language"), selection: Binding(get: { state.language }, set: state.setLanguage)) {
+                                ForEach(PawLanguage.allCases) { option in Text(option.title).tag(option) }
+                            }.pickerStyle(.inline)
+                        } label: {
+                            Label("中文 / English", systemImage: "globe")
+                        }
+                        .menuStyle(.borderlessButton).fixedSize().accessibilityIdentifier("pets.language")
                     }
                 }
                 .foregroundStyle(PawTheme.ink)
 
                 personalGrid(mine, layout: layout)
-                Text("内置示例")
+                Text(PawL10n.tr("内置伙伴", "Meet the residents"))
                     .font(.system(size: 17 + 2 * layout.scale, weight: .bold))
                     .foregroundStyle(PawTheme.ink)
                     .accessibilityAddTraits(.isHeader)
@@ -113,7 +120,7 @@ struct PawPetsView: View {
 
     private func residentCard(_ member: RosterMember, layout: CompanionLayout) -> some View {
         let record = member.customID.flatMap { state.record(for: $0) }
-        let name = record?.name ?? member.builtinPet?.name ?? "伙伴"
+        let name = record?.name ?? member.builtinPet?.name ?? PawL10n.tr("伙伴", "Pet")
         let subtitle = record?.speciesTitle ?? member.builtinPet?.breed ?? ""
         let scale = layout.scale
         let size = min(layout.cellWidth - 24, 174 + scale * 155)
@@ -130,7 +137,7 @@ struct PawPetsView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .pawHint("打开\(name)的档案 · \(subtitle)")
+            .pawHint(PawL10n.tr("打开\(name)的档案 · \(subtitle)", "Open \(name)’s profile · \(subtitle)"))
             .contextMenu { detailMenu(member) }
             quickActions(member, name: name, layout: layout, personal: false)
         }
@@ -143,7 +150,7 @@ struct PawPetsView: View {
         }
         .overlay(alignment: .topLeading) {
             if state.voices?.recording(state.voicePet(for: member)) != nil {
-                PawTool(icon: "waveform", label: "查看\(name)的专属叫声", size: 30,
+                PawTool(icon: "waveform", label: PawL10n.tr("查看\(name)的专属叫声", "Listen to \(name)’s voice"), size: 30,
                         selected: true, tint: PawTheme.mint) { inspect(member, tab: .voice) }
                     .padding(8)
             }
@@ -160,17 +167,17 @@ struct PawPetsView: View {
     @ViewBuilder private func teamButton(_ member: RosterMember, name: String) -> some View {
         let joined = state.isInRoster(member)
         if joined && !state.hasSquad && state.desktopHidden {
-            PawTool(icon: "eye.slash", label: "显示\(name)", size: 36) { state.onToggleHidden?() }
+            PawTool(icon: "eye.slash", label: PawL10n.tr("显示\(name)", "Show \(name)"), size: 36) { state.onToggleHidden?() }
         } else if joined && !state.hasSquad {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 20, weight: .semibold))
                 .foregroundStyle(PawTheme.mint)
                 .frame(width: 34, height: 34)
                 .accessibilityAddTraits(.isSelected)
-                .pawHint("\(name)正在单独出场")
+                .pawHint(PawL10n.tr("\(name)正在单独出场", "\(name) is on the desktop"))
         } else {
             PawTool(icon: joined ? "person.badge.minus" : "person.badge.plus",
-                    label: joined ? "将\(name)移出小队" : "将\(name)加入小队",
+                    label: joined ? PawL10n.tr("将\(name)移出小队", "Remove \(name) from the squad") : PawL10n.tr("将\(name)加入小队", "Add \(name) to the squad"),
                     size: 36, selected: joined, tint: PawTheme.mint) {
                 PawHaptics.tick()
                 state.toggleSquadMember(member)
@@ -185,26 +192,26 @@ struct PawPetsView: View {
         return HStack(spacing: 2) {
             if solo {
                 PawTool(icon: state.desktopHidden ? "eye" : "house.fill",
-                        label: state.desktopHidden ? "显示\(name)" : "在草坪和\(name)玩", size: size,
+                        label: state.desktopHidden ? PawL10n.tr("显示\(name)", "Show \(name)") : PawL10n.tr("在草坪和\(name)玩", "Play with \(name) in the meadow"), size: size,
                         selected: !state.desktopHidden, tint: PawTheme.mint) {
                     if state.desktopHidden { state.onToggleHidden?() }
                     else { state.selectTab(.home) }
                 }
             } else {
-                PawTool(icon: "desktopcomputer", label: "只让\(name)出场", size: size) {
+                PawTool(icon: "desktopcomputer", label: PawL10n.tr("只让\(name)出场", "Show only \(name)"), size: size) {
                     state.shiftTo(member)
                 }
             }
             PawTool(icon: dressed ? "tshirt.fill" : "tshirt",
-                    label: dressed ? "给\(name)换装 · 已换装" : "给\(name)换装", size: size,
+                    label: dressed ? PawL10n.tr("给\(name)换装 · 已换装", "Change \(name)’s outfit") : PawL10n.tr("给\(name)换装", "Dress up \(name)"), size: size,
                     selected: dressed) { state.openWardrobe(for: member) }
-            PawTool(icon: "face.smiling", label: "用\(name)做表情包", size: size) { state.openStickers(for: member) }
+            PawTool(icon: "face.smiling", label: PawL10n.tr("用\(name)做表情包", "Make stickers with \(name)"), size: size) { state.openStickers(for: member) }
             if personal {
                 NeuGrooveDivider(vertical: true).frame(height: 17).padding(.horizontal, 3)
-                PawTool(icon: "waveform", label: "查看\(name)的叫声", size: size,
+                PawTool(icon: "waveform", label: PawL10n.tr("查看\(name)的叫声", "Listen to \(name)"), size: size,
                         selected: state.voices?.recording(state.voicePet(for: member)) != nil,
                         tint: PawTheme.mint) { inspect(member, tab: .voice) }
-                PawTool(icon: "square.grid.3x3", label: "查看\(name)的 48 帧图鉴", size: size) {
+                PawTool(icon: "square.grid.3x3", label: PawL10n.tr("查看\(name)的 48 帧图鉴", "See all 48 frames of \(name)"), size: size) {
                     inspect(member, tab: .frames)
                 }
             }
@@ -225,7 +232,8 @@ struct PawPetsView: View {
                             .frame(width: layout.personalWidth)
                     }
                     if end - start < columns {
-                        createPetTile(height: start == end ? 94 : layout.personalHeight)
+                        CreatePetTile(state: state, maker: state.maker, wide: start == end,
+                                      height: start == end ? 94 : layout.personalHeight)
                     }
                 }
             }
@@ -235,7 +243,8 @@ struct PawPetsView: View {
     private func personalCard(_ record: PetRecord, layout: CompanionLayout) -> some View {
         let member = RosterMember.custom(id: record.id)
         let size = max(0, min(layout.personalHeight - 22, layout.personalWidth - 5 * layout.toolSize - 78))
-        let subtitle = state.loadingIDs.contains(record.id) ? "正在载入动作…" : record.speciesTitle
+        let subtitle = state.loadingIDs.contains(record.id) ? PawL10n.tr("正在载入动作…", "Loading…")
+            : record.speciesTitle
         return HStack(spacing: 12 + 12 * layout.scale) {
             Button { inspect(member) } label: {
                 PetPortraitImage(member: member, record: record)
@@ -245,7 +254,7 @@ struct PawPetsView: View {
             .buttonStyle(.plain)
             .focusable(false)
             .accessibilityHidden(true)
-            .help("打开\(record.name)的档案")
+            .help(PawL10n.tr("打开\(record.name)的档案", "Open \(record.name)’s profile"))
             .contextMenu { detailMenu(member) }
             VStack(spacing: 12 + 8 * layout.scale) {
                 Button { inspect(member) } label: {
@@ -253,7 +262,7 @@ struct PawPetsView: View {
                         .frame(maxWidth: .infinity).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .pawHint("打开\(record.name)的档案 · \(subtitle)")
+                .pawHint(PawL10n.tr("打开\(record.name)的档案 · \(subtitle)", "Open \(record.name)’s profile · \(subtitle)"))
                 .contextMenu { detailMenu(member) }
                 quickActions(member, name: record.name, layout: layout, personal: true)
             }
@@ -265,25 +274,62 @@ struct PawPetsView: View {
         .overlay(alignment: .topTrailing) { teamButton(member, name: record.name).padding(7) }
     }
 
-    private func createPetTile(height: CGFloat) -> some View {
-        let title = state.maker.job == nil ? "用自家宠物的照片制作桌宠" : "查看制作进度"
+}
+
+private struct CreatePetTile: View {
+    @ObservedObject var state: AppState
+    @ObservedObject var maker: PetMakerModel
+    let wide: Bool
+    let height: CGFloat
+    @PawViewState private var isDropping = false
+    @PawViewState private var receivingPhotos = false
+    @PawViewState private var dropFailed = false
+    @PawViewState private var busy = false
+
+    private var title: String {
+        if let job = maker.job {
+            return maker.installed ? PawL10n.tr("\(job.record.name)准备好啦", "\(job.record.name) is ready")
+                : PawL10n.tr("\(job.record.name) · 已完成 \(maker.frames.count) / 4 组", "\(job.record.name) · \(maker.frames.count) of 4 groups ready")
+        }
+        return PawL10n.tr("用自家宠物的照片制作桌宠", "Create a desktop pet from photos")
+    }
+
+    private var detail: String {
+        if maker.installed { return PawL10n.tr("预览动作，接回桌面", "Preview the poses and bring your pet home") }
+        if maker.job != nil {
+            if maker.running { return PawL10n.tr("制作中，点此查看进度", "In progress. Click to see the latest poses.") }
+            return PawL10n.tr("查看预览，继续或取消制作", "Review, resume or cancel the project")
+        }
+        return PawL10n.tr("选择或拖入同一只猫狗的 1–\(PhotoSource.photoCount.upperBound) 张照片",
+                          "Choose or drop 1–\(PhotoSource.photoCount.upperBound) photos of the same cat or dog.")
+    }
+
+    var body: some View {
         return Button { state.chooseCreatorPhotos() } label: {
             HStack(spacing: 16) {
-                Image(systemName: "photo.badge.plus")
+                Image(systemName: maker.job == nil ? "photo.badge.plus" : maker.installed ? "checkmark.circle" : "clock.arrow.circlepath")
                     .font(.system(size: 22, weight: .medium))
                     .foregroundStyle(PawTheme.accent)
                     .frame(width: 52, height: 52)
                     .pawGlass(in: Circle(), interactive: true)
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(receivingPhotos ? "正在读取…" : title)
+                    Text(receivingPhotos ? PawL10n.tr("正在读取…", "Reading photos…") : title)
                         .font(.system(size: 16, weight: .semibold)).foregroundStyle(PawTheme.ink)
-                    Text(state.maker.job == nil ? "选择或拖入同一只猫狗的 1–\(PhotoSource.photoCount.upperBound) 张照片" : "继续当前任务或取消制作")
-                        .font(.system(size: 12)).foregroundStyle(PawTheme.muted)
+                        .lineLimit(2)
+                    Text(detail).font(.system(size: 12.5)).foregroundStyle(PawTheme.muted).lineLimit(3)
                 }
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold)).foregroundStyle(PawTheme.muted)
+                Spacer(minLength: 0)
+                if wide {
+                    Text(maker.job == nil ? PawL10n.tr("选择照片…", "Choose photos…") : PawL10n.tr("查看进度", "View project"))
+                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(PawTheme.onAccent)
+                        .padding(.horizontal, 18).padding(.vertical, 10)
+                        .background(PawTheme.accent, in: Capsule()).fixedSize()
+                } else {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold)).foregroundStyle(PawTheme.muted)
+                }
             }
-            .padding(.horizontal, 24).frame(maxWidth: .infinity).frame(height: height)
+            .padding(.horizontal, wide ? 24 : 16).frame(maxWidth: .infinity).frame(height: height)
             .background(LiquidGlassSurface(radius: 24, tint: isDropping ? PawTheme.accentSoft : nil))
             .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .strokeBorder(PawTheme.accent.opacity(isDropping ? 0.9 : 0.36),
@@ -291,16 +337,24 @@ struct PawPetsView: View {
             .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("pets.create")
         .disabled(receivingPhotos)
-        .alert("照片读取失败", isPresented: $dropFailed) {
-            Button("选择照片…") { state.chooseCreatorPhotos() }
-            Button("取消", role: .cancel) {}
+        .alert(PawL10n.tr("照片读取失败", "Could not read the photos"), isPresented: $dropFailed) {
+            Button(PawL10n.tr("选择照片…", "Choose photos…")) { state.chooseCreatorPhotos() }
+            Button(PawL10n.tr("取消", "Cancel"), role: .cancel) {}
         } message: { Text(PhotoSource.selectionHint) }
+        .alert(PawL10n.tr("已有创作任务", "A project is already open"), isPresented: $busy) {
+            Button(PawL10n.tr("查看进度", "View project")) { state.chooseCreatorPhotos() }
+            Button(PawL10n.tr("取消", "Cancel"), role: .cancel) {}
+        } message: {
+            Text(PawL10n.tr("完成或取消当前任务后，再添加新的照片。", "Finish or cancel the current project before adding photos."))
+        }
         .onDrop(of: [.fileURL], isTargeted: $isDropping, perform: handleDroppedProviders)
     }
 
     private func handleDroppedProviders(_ providers: [NSItemProvider]) -> Bool {
         guard !receivingPhotos else { return false }
+        guard maker.job == nil else { busy = true; return false }
         let accepted = PawPhotoDrop.read(providers) { urls in
             receivingPhotos = false
             guard !state.showMaker else { return }
@@ -329,10 +383,10 @@ enum PetDetailTab: Int, CaseIterable, Identifiable {
     }
     var title: String {
         switch self {
-        case .showcase: return "动作"
-        case .voice: return "叫声"
-        case .frames: return "图鉴"
-        case .portable: return "嵌入"
+        case .showcase: return PawL10n.tr("动作", "Actions")
+        case .voice: return PawL10n.tr("叫声", "Voice")
+        case .frames: return PawL10n.tr("图鉴", "Frames")
+        case .portable: return PawL10n.tr("嵌入", "Embed")
         }
     }
 }
@@ -386,7 +440,7 @@ struct PetDetailSheet: View {
     private var displayName: String {
         if let record { return record.name }
         if case .builtin(let p) = member { return p.name }
-        return "伙伴"
+        return PawL10n.tr("伙伴", "Pet")
     }
     private var previewSlot: Pet {
         if let record { return record.actor }
@@ -397,10 +451,11 @@ struct PetDetailSheet: View {
         PetDetailTab.available(for: member)
     }
     private var profileSubtitle: String {
-        return record.map { $0.speciesTitle + " · 48 帧动作" } ?? (member.builtinPet?.breed ?? "")
+        guard let record else { return member.builtinPet?.breed ?? "" }
+        return record.speciesTitle + PawL10n.tr(" · 48 帧动作", " · 48 poses")
     }
-    private static let frameGroups = PetMakerJob.titles.enumerated().map {
-        FrameGroupItem(id: $0.offset, title: $0.element)
+    private var frameGroups: [FrameGroupItem] {
+        PetMakerJob.titles.enumerated().map { FrameGroupItem(id: $0.offset, title: $0.element) }
     }
 
     var body: some View {
@@ -453,8 +508,7 @@ struct PetDetailSheet: View {
             if note.object as? String == member.id { customActions = PawCustomAction.load(member.id, from: prefs) }
         }
         .sheet(item: $editingArtwork) { art in
-            PawActionEditor(member: member, frames: art.frames, actions: $customActions,
-                            petName: displayName, beginDrawing: art.beginDrawing)
+            PawActionEditor(member: member, artwork: art, actions: $customActions, petName: displayName)
         }
         .onDisappear { stopVoicePlayback() }
     }
@@ -466,6 +520,7 @@ struct PetDetailSheet: View {
                 Text(displayName)
                     .font(.system(size: 18, weight: .bold))
                     .foregroundStyle(PawTheme.ink)
+                    .lineLimit(2).minimumScaleFactor(0.83).truncationMode(.middle).help(displayName)
                 Text(profileSubtitle)
                     .font(.system(size: 11.5))
                     .foregroundStyle(PawTheme.muted)
@@ -481,7 +536,7 @@ struct PetDetailSheet: View {
                 compact: true,
                 floatingGlass: true
             )
-            .frame(width: member.isCustom ? 296 : 230)
+            .frame(width: CGFloat(visibleTabs.count) * (PawL10n.isEnglish ? 94 : 76))
         }
         .padding(.horizontal, 22)
         .padding(.vertical, 12)
@@ -501,20 +556,20 @@ struct PetDetailSheet: View {
                 autoplay = false
                 editingArtwork = PawActionArtwork(member: member, photo: previewPhotoPet, beginDrawing: true)
             } label: {
-                Label("AI 画动作", systemImage: "sparkles")
+                Label(PawL10n.tr("AI 画动作", "Draw with AI"), systemImage: "sparkles")
                     .font(.system(size: 13, weight: .semibold))
                     .padding(.horizontal, 14).frame(height: 36)
                     .pawGlass(in: Capsule(), interactive: true, scenic: true)
             }.buttonStyle(.plain).accessibilityIdentifier("motion.draw")
             Button(action: editActions) {
-                Label("自定义动作", systemImage: "film.stack")
+                Label(PawL10n.tr("自定义动作", "Edit actions"), systemImage: "film.stack")
                     .font(.system(size: 13, weight: .semibold))
                     .padding(.horizontal, 14).frame(height: 36)
                     .pawGlass(in: Capsule(), interactive: true, scenic: true)
             }.buttonStyle(.plain)
             if !customActions.isEmpty {
                 Menu {
-                    Section("在档案里试播") {
+                    Section(PawL10n.tr("在档案里试播", "Preview here")) {
                         ForEach(customActions) { action in
                             Button(action.name) {
                                 autoplay = false
@@ -526,18 +581,18 @@ struct PetDetailSheet: View {
                         }
                     }
                     if state.isInRoster(member) && !state.desktopHidden {
-                        Section("在桌面上播放") {
+                        Section(PawL10n.tr("在桌面上播放", "Play on desktop")) {
                             ForEach(customActions) { action in
                                 Button(action.name) {
                                     if state.onPlayCustomAction?(member, action.name) != true {
-                                        state.showToast("伙伴正忙或动作暂不可用", error: true)
+                                        state.showToast(PawL10n.tr("伙伴正忙或动作暂不可用", "Your pet is busy or this action is unavailable."), error: true)
                                     }
                                 }.disabled(!action.isPlayable(owner: member.id, expanded: !member.isCustom || previewPhotoPet?.hasInbetweens == true))
                             }
                         }
                     }
                 } label: {
-                    Label("播放 · \(customActions.count)", systemImage: "play.fill")
+                    Label(PawL10n.tr("播放 · \(customActions.count)", "Play · \(customActions.count)"), systemImage: "play.fill")
                 }
                 .menuStyle(.borderlessButton).fixedSize()
                 .padding(.horizontal, 14).frame(height: 36)
@@ -558,10 +613,10 @@ struct PetDetailSheet: View {
                 HStack(spacing: 9) {
                     if loadingFrames {
                         ProgressView().controlSize(.small)
-                        Text("正在载入动作…")
+                        Text(PawL10n.tr("正在载入动作…", "Loading…"))
                     } else {
-                        Text("动作读取失败")
-                        Button("重试", action: loadGalleryFrames)
+                        Text(PawL10n.tr("动作读取失败", "Could not load poses"))
+                        Button(PawL10n.tr("重试", "Retry"), action: loadGalleryFrames)
                     }
                 }
                 .font(.system(size: 13, weight: .medium))
@@ -595,7 +650,7 @@ struct PetDetailSheet: View {
             if member.isCustom ? previewPhotoPet != nil : Portraits.available { actionTools }
         }
         .overlay(alignment: .topTrailing) {
-            PawTool(icon: "square.on.circle", label: state.outlined ? "关闭贴纸白边" : "开启贴纸白边",
+            PawTool(icon: "square.on.circle", label: state.outlined ? PawL10n.tr("关闭贴纸白边", "Hide white outline") : PawL10n.tr("开启贴纸白边", "Show white outline"),
                     size: 36, selected: state.outlined) {
                 state.onToggleOutline?()
             }
@@ -615,7 +670,7 @@ struct PetDetailSheet: View {
                 }
                 NeuGrooveDivider(vertical: true).frame(height: 20).padding(.horizontal, 6)
                 PawTool(icon: autoplay ? "pause.fill" : "play.fill",
-                        label: autoplay ? "停止连播" : "动作连播",
+                        label: autoplay ? PawL10n.tr("停止连播", "Stop playback") : PawL10n.tr("动作连播", "Play all"),
                         size: 38, selected: autoplay, tint: PawTheme.mint) {
                     autoplay.toggle()
                 }
@@ -632,17 +687,17 @@ struct PetDetailSheet: View {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(voiceTakes.isEmpty ? "\(displayName)的叫声" : "试听片段")
+                            Text(voiceTakes.isEmpty ? PawL10n.tr("\(displayName)的叫声", "\(displayName)’s voice") : PawL10n.tr("试听片段", "Preview clips"))
                                 .font(.system(size: 15, weight: .bold))
                                 .foregroundStyle(PawTheme.ink)
                                 .lineLimit(1).truncationMode(.middle)
-                            Text(voiceTakes.isEmpty ? "可从 2 分钟内的录音中提取清晰叫声" : "选择片段试听，保存后用作专属叫声")
+                            Text(voiceTakes.isEmpty ? PawL10n.tr("可从 2 分钟内的录音中提取清晰叫声", "Extract a clear clip from a recording up to two minutes long.") : PawL10n.tr("选择片段试听，保存后用作专属叫声", "Preview a clip and save it as your pet’s voice."))
                                 .font(.system(size: 12))
                                 .foregroundStyle(PawTheme.muted)
                         }
                         Spacer()
                         PawBadge(
-                            text: !voiceTakes.isEmpty ? "待保存" : voiceIsCustom ? "自定义" : "默认",
+                            text: !voiceTakes.isEmpty ? PawL10n.tr("待保存", "Unsaved") : voiceIsCustom ? PawL10n.tr("自定义", "Custom") : PawL10n.tr("默认", "Default"),
                             icon: "waveform",
                             tint: voiceIsCustom ? PawTheme.mint : PawTheme.muted
                         )
@@ -666,17 +721,17 @@ struct PetDetailSheet: View {
                         }
                         .buttonStyle(.plain)
                         .disabled(voiceBusy || voiceData == nil)
-                        .pawHint(isPlayingVoice ? "停止播放" : "试听叫声")
+                        .pawHint(isPlayingVoice ? PawL10n.tr("停止播放", "Stop") : PawL10n.tr("试听叫声", "Play voice"))
 
                         HStack(spacing: 12) {
                             if voiceBusy {
                                 ProgressView().controlSize(.small)
-                                Text("正在自动提取清晰叫声片段…")
+                                Text(PawL10n.tr("正在自动提取清晰叫声片段…", "Finding clear clips…"))
                                     .font(.system(size: 12.5))
                                     .foregroundStyle(PawTheme.muted)
                                 Spacer()
                             } else if voiceData == nil {
-                                Text("暂无可试听的叫声，可从本机导入录音。")
+                                Text(PawL10n.tr("暂无可试听的叫声，可从本机导入录音。", "Import a recording from this Mac to preview a clip."))
                                     .font(.system(size: 12.5))
                                     .foregroundStyle(PawTheme.muted)
                                     .frame(maxWidth: .infinity, minHeight: 46)
@@ -697,7 +752,7 @@ struct PetDetailSheet: View {
                                 .frame(height: 46)
                                 .accessibilityHidden(true)
 
-                                Text(String(format: "%.2f 秒", voiceSeconds))
+                                Text(String(format: PawL10n.tr("%.2f 秒", "%.2f sec"), voiceSeconds))
                                     .font(.system(size: 12.5, weight: .bold).monospacedDigit())
                                     .foregroundStyle(PawTheme.ink)
                                     .frame(width: 54, alignment: .trailing)
@@ -716,7 +771,7 @@ struct PetDetailSheet: View {
                                     loadWaveform(voiceTakes[i].data)
                                     playCurrentVoice()
                                 } label: {
-                                    Label(String(format: "片段 %d · %.1f 秒处", i + 1, voiceTakes[i].start),
+                                    Label(String(format: PawL10n.tr("片段 %d · %.1f 秒处", "Clip %d · %.1f sec"), i + 1, voiceTakes[i].start),
                                           systemImage: selectedTakeIndex == i ? "checkmark" : "play.fill")
                                 }
                                 .buttonStyle(PawSoftButtonStyle(active: selectedTakeIndex == i, compact: true))
@@ -735,35 +790,35 @@ struct PetDetailSheet: View {
                         Button {
                             chooseAudioFile()
                         } label: {
-                            Label("导入录音…", systemImage: "waveform.badge.plus")
+                            Label(PawL10n.tr("导入录音…", "Import audio…"), systemImage: "waveform.badge.plus")
                         }
                         .buttonStyle(PawSoftButtonStyle())
                         .disabled(voiceBusy)
-                        .help("选择 WAV、MP3 或 M4A 录音")
+                        .help(PawL10n.tr("选择 WAV、MP3 或 M4A 录音", "Choose a WAV, MP3 or M4A recording"))
 
                         if !voiceTakes.isEmpty && !voiceBusy {
-                            Button(voiceIsCustom ? "替换专属叫声" : "保存此片段") { saveSelectedTake() }
+                            Button(voiceIsCustom ? PawL10n.tr("替换专属叫声", "Replace voice") : PawL10n.tr("保存此片段", "Save clip")) { saveSelectedTake() }
                                 .buttonStyle(PawPrimaryButtonStyle())
                         }
 
                         Spacer()
 
                         if !voiceTakes.isEmpty && !voiceBusy {
-                            Button("取消导入") {
+                            Button(PawL10n.tr("取消导入", "Cancel import")) {
                                 stopVoicePlayback()
                                 loadCurrentVoice()
                                 voiceNotice = nil
                             }
                             .buttonStyle(PawSoftButtonStyle(compact: true))
                         } else if voiceIsCustom {
-                            Button("恢复默认…") { confirmVoiceReset = true }
+                            Button(PawL10n.tr("恢复默认…", "Reset…")) { confirmVoiceReset = true }
                                 .buttonStyle(PawSoftButtonStyle(tint: PawTheme.danger, softFill: PawTheme.dangerSoft, compact: true))
                                 .disabled(voiceBusy)
-                                .alert("恢复「\(displayName)」的默认叫声？", isPresented: $confirmVoiceReset) {
-                                    Button("取消", role: .cancel) {}
-                                    Button("删除专属叫声", role: .destructive) { restoreDefaultVoice() }
+                                .alert(PawL10n.tr("恢复「\(displayName)」的默认叫声？", "Reset \(displayName)’s voice?"), isPresented: $confirmVoiceReset) {
+                                    Button(PawL10n.tr("取消", "Cancel"), role: .cancel) {}
+                                    Button(PawL10n.tr("删除专属叫声", "Remove voice"), role: .destructive) { restoreDefaultVoice() }
                                 } message: {
-                                    Text("会删除这台 Mac 上为它保存的专属片段。原始录音会保留。")
+                                    Text(PawL10n.tr("会删除这台 Mac 上为它保存的专属片段。原始录音会保留。", "This deletes the saved clip on your Mac. The original recording is kept."))
                                 }
                         }
                     }
@@ -778,12 +833,13 @@ struct PetDetailSheet: View {
     }
 
     private var voiceNoteHint: String {
-        "这台 Mac 会自动降噪、统一音量，录音保存在本机。"
+        PawL10n.tr("这台 Mac 会自动降噪、统一音量，录音保存在本机。", "Noise reduction, volume adjustment and storage all happen on your Mac.")
     }
 
     // MARK: - Frame gallery
     private var framesTab: some View {
-        let groups = Self.frameGroups
+        let groups = frameGroups
+        let names = PawCustomAction.poses
         let start = galleryGroup * 12
         let cellHeight = floor((sheetHeight - 254) / 3)
         return VStack(alignment: .leading, spacing: 12) {
@@ -800,12 +856,12 @@ struct PetDetailSheet: View {
                 )
             }
             if loadingFrames {
-                ProgressView("正在读取 48 帧动作图…")
+                ProgressView(PawL10n.tr("正在读取 48 帧动作图…", "Loading 48 frames…"))
                     .frame(maxWidth: .infinity, minHeight: 260)
             } else if loadedFrames.count < start + 12 {
                 VStack(spacing: 12) {
-                    Text("图鉴读取失败").foregroundStyle(PawTheme.muted)
-                    Button("重新载入", action: loadGalleryFrames)
+                    Text(PawL10n.tr("图鉴读取失败", "Could not load frames")).foregroundStyle(PawTheme.muted)
+                    Button(PawL10n.tr("重新载入", "Reload"), action: loadGalleryFrames)
                         .buttonStyle(PawSoftButtonStyle(compact: true))
                 }
                 .frame(maxWidth: .infinity, minHeight: 240)
@@ -825,7 +881,8 @@ struct PetDetailSheet: View {
                                     .padding(9)
                             }
                             .accessibilityElement(children: .ignore)
-                            .accessibilityLabel("动作图鉴，第 \(index + 1) 帧")
+                            .help(names[index])
+                            .accessibilityLabel(PawL10n.tr("动作图鉴，第 \(index + 1) 帧，\(names[index])", "Frame \(index + 1), \(names[index])"))
                     }
                 }
             }
@@ -835,20 +892,23 @@ struct PetDetailSheet: View {
     // MARK: - Footer
     private var sheetFooter: some View {
         HStack(spacing: 10) {
-
+            if let record {
+                PetProfileMenu(state: state, record: record) { dismiss() }
+                    .disabled(voiceBusy || state.loadingIDs.contains(record.id))
+            }
             Spacer()
 
             HStack(spacing: 2) {
                 if state.roster.members != [member] {
-                    PawTool(icon: "desktopcomputer", label: "只让\(displayName)出场", size: 32) {
+                    PawTool(icon: "desktopcomputer", label: PawL10n.tr("只让\(displayName)出场", "Show only \(displayName)"), size: 32) {
                         state.shiftTo(member)
                     }
                 }
-                PawTool(icon: "tshirt", label: "给\(displayName)换装", size: 32) {
+                PawTool(icon: "tshirt", label: PawL10n.tr("给\(displayName)换装", "Dress up \(displayName)"), size: 32) {
                     dismiss()
                     state.openWardrobe(for: member)
                 }
-                PawTool(icon: "face.smiling", label: "用\(displayName)做表情包", size: 32) {
+                PawTool(icon: "face.smiling", label: PawL10n.tr("用\(displayName)做表情包", "Make stickers with \(displayName)"), size: 32) {
                     dismiss()
                     state.openStickers(for: member)
                 }
@@ -858,7 +918,7 @@ struct PetDetailSheet: View {
 
             PawSquadButton(state: state, member: member, name: displayName)
 
-            Button("完成") { dismiss() }
+            Button(PawL10n.tr("完成", "Done")) { dismiss() }
                 .buttonStyle(PawPrimaryButtonStyle())
         }
         .padding(.horizontal, 22)
@@ -931,7 +991,7 @@ struct PetDetailSheet: View {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.audio, .mpeg4Audio, .mp3, .wav]
         panel.allowsMultipleSelection = false
-        panel.prompt = "导入叫声"
+        panel.prompt = PawL10n.tr("导入叫声", "Import voice")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         stopVoicePlayback()
         voiceBusy = true
@@ -960,8 +1020,8 @@ struct PetDetailSheet: View {
             try library.save(voiceTakes[selectedTakeIndex].data, for: voicePet)
             voiceTakes = []
             voiceIsCustom = true
-            voiceNotice = "已保存为「\(displayName)」的专属叫声！"
-            state.showToast("已保存「\(displayName)」的专属叫声")
+            voiceNotice = PawL10n.tr("已保存为「\(displayName)」的专属叫声！", "Saved as \(displayName)’s voice.")
+            state.showToast(PawL10n.tr("已保存「\(displayName)」的专属叫声", "Saved \(displayName)’s voice"))
         } catch {
             voiceNotice = error.localizedDescription
         }
@@ -973,7 +1033,7 @@ struct PetDetailSheet: View {
         do {
             try library.restore(voicePet)
             loadCurrentVoice()
-            voiceNotice = "已恢复为默认叫声。"
+            voiceNotice = PawL10n.tr("已恢复为默认叫声。", "Default voice restored.")
         } catch {
             voiceNotice = error.localizedDescription
         }
@@ -992,27 +1052,82 @@ struct PetDetailSheet: View {
 
 }
 
+private struct PetProfileMenu: View {
+    @ObservedObject var state: AppState
+    let record: PetRecord
+    let removed: () -> Void
+    @PawViewState private var renaming = false
+    @PawViewState private var removing = false
+    @PawViewState private var name = ""
+    @PawViewState private var problem: String?
+
+    var body: some View {
+        Menu {
+            Button(PawL10n.tr("改名…", "Rename…")) { name = record.name; renaming = true }
+            Button(PawL10n.tr("在访达中显示档案", "Show profile in Finder")) {
+                NSWorkspace.shared.activateFileViewerSelecting([record.folder])
+            }
+            Divider()
+            Button(PawL10n.tr("将档案移到废纸篓…", "Move profile to Trash…"), role: .destructive) { removing = true }
+        } label: {
+            Image(systemName: "ellipsis.circle").font(.system(size: 18))
+        }
+        .menuStyle(.borderlessButton).fixedSize()
+        .pawHint(PawL10n.tr("管理档案", "Manage profile"))
+        .accessibilityIdentifier("pet.manage")
+        .alert(PawL10n.tr("给它改名", "Rename your pet"), isPresented: $renaming) {
+            TextField(PawL10n.tr("名字", "Name"), text: $name)
+            Button(PawL10n.tr("取消", "Cancel"), role: .cancel) {}
+            Button(PawL10n.tr("保存", "Save")) {
+                do {
+                    let updated = try record.renamed(name)
+                    state.profileChanged(updated.id)
+                } catch { problem = error.localizedDescription }
+            }.disabled(!PetRecord.validName(name.trimmingCharacters(in: .whitespacesAndNewlines)))
+        } message: {
+            Text(PawL10n.tr("名字可以有 1–16 个字。", "Enter a name with 1–16 characters."))
+        }
+        .alert(PawL10n.tr("将「\(record.name)」的档案移到废纸篓？", "Move \(record.name)’s profile to Trash?"), isPresented: $removing) {
+            Button(PawL10n.tr("取消", "Cancel"), role: .cancel) {}
+            Button(PawL10n.tr("移到废纸篓", "Move to Trash"), role: .destructive) {
+                do {
+                    try FileManager.default.trashItem(at: record.checkedFolder(), resultingItemURL: nil)
+                    state.profileChanged(record.id)
+                    removed()
+                } catch { problem = error.localizedDescription }
+            }
+        } message: {
+            Text(PawL10n.tr("档案和宠物图会一起移走。照片原件、录音、自定义动作和创作工作区会保留。",
+                            "This moves the profile and pet artwork to Trash. Original photos, recordings, custom actions and project folders are kept."))
+        }
+        .alert(PawL10n.tr("档案更新失败", "Could not update the profile"),
+               isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            Button(PawL10n.tr("好", "OK")) { problem = nil }
+        } message: { Text(problem ?? "") }
+    }
+}
+
 // Keep the last companion visible while allowing the squad to grow.
 struct PawSquadButton: View {
     @ObservedObject var state: AppState
     let member: RosterMember
     let name: String
-    var joinTitle = "加入小队"
-    var removeTitle = "移出小队"
+    var joinTitle = PawL10n.tr("加入小队", "Add to squad")
+    var removeTitle = PawL10n.tr("移出小队", "Remove")
 
     var body: some View {
         let joined = state.isInRoster(member)
         if joined && !state.hasSquad && state.desktopHidden {
-            Button("显示桌宠") { state.onToggleHidden?() }
+            Button(PawL10n.tr("显示桌宠", "Show pets")) { state.onToggleHidden?() }
                 .buttonStyle(PawSoftButtonStyle(compact: true))
-                .accessibilityLabel("在桌面显示\(name)")
+                .accessibilityLabel(PawL10n.tr("在桌面显示\(name)", "Show \(name) on the desktop"))
         } else if joined && !state.hasSquad {
-            Label("出场中", systemImage: "checkmark.circle.fill")
+            Label(PawL10n.tr("出场中", "On desktop"), systemImage: "checkmark.circle.fill")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(PawTheme.mint)
                 .lineLimit(1)
                 .fixedSize()
-                .help("小队保留一只伙伴，可添加其他伙伴")
+                .help(PawL10n.tr("小队保留一只伙伴，可添加其他伙伴", "Keep at least one pet in the squad."))
         } else {
             Button(joined ? removeTitle : joinTitle) {
                 PawHaptics.press()
@@ -1020,7 +1135,7 @@ struct PawSquadButton: View {
             }
             .buttonStyle(PawSoftButtonStyle(active: joined, tint: PawTheme.mint,
                                             softFill: PawTheme.mintSoft, compact: true))
-            .accessibilityLabel(joined ? "将\(name)移出小队" : "将\(name)加入小队")
+            .accessibilityLabel(joined ? PawL10n.tr("将\(name)移出小队", "Remove \(name) from the squad") : PawL10n.tr("将\(name)加入小队", "Add \(name) to the squad"))
         }
     }
 }

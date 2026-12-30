@@ -89,7 +89,7 @@ enum PetAgentLauncher {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(prompt, forType: .string)
         guard NSWorkspace.shared.open(script) else {
-            throw PetFailure("终端打开失败。请打开工作区，手动粘贴已复制的提示词。")
+            throw PetFailure(PawL10n.tr("终端打开失败。请打开工作区，手动粘贴已复制的提示词。", "Terminal could not open. Open the workspace and paste the copied prompt into your agent."))
         }
     }
 }

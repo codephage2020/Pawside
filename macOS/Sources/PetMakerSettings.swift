@@ -12,10 +12,16 @@ extension PetImageEndpoint {
                     size: prefs.string(forKey: "paw.maker.size") ?? preset.size)
     }
 
-    func save(newKey: String) throws -> PetMakerAPI {
+    func client(newKey: String) throws -> PetMakerAPI {
         let settings = try validated()
         let key = newKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        let api = try PetMakerAPI(settings: settings, key: key.isEmpty ? PetMakerSecret.read(settings) : key)
+        return try PetMakerAPI(settings: settings, key: key.isEmpty ? PetMakerSecret.read(settings) : key)
+    }
+
+    func save(newKey: String) throws -> PetMakerAPI {
+        let api = try client(newKey: newKey)
+        let settings = api.settings
+        let key = newKey.trimmingCharacters(in: .whitespacesAndNewlines)
         if !key.isEmpty { try PetMakerSecret.save(key, for: settings) }
         prefs.set(settings.endpoint, forKey: "paw.maker.endpoint")
         prefs.set(settings.model, forKey: "paw.maker.model")
@@ -37,7 +43,7 @@ enum PetMakerSecret {
     static func read(_ settings: PetMakerConfiguration) -> String {
         guard let path = try? file(settings),
               (try? directory.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == false else { return "" }
-        let fd = open(path.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+        let fd = open(path.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
         guard fd >= 0 else { return "" }
         defer { close(fd) }
         var st = stat()
@@ -64,7 +70,7 @@ enum PetMakerSecret {
         let manager = FileManager.default
         try manager.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         guard try directory.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == false else {
-            throw PetFailure("请检查本机密钥目录。")
+            throw PetFailure(PawL10n.tr("请检查本机密钥目录。", "Check the local API key folder."))
         }
         try manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
         if value.isEmpty {
@@ -75,7 +81,7 @@ enum PetMakerSecret {
         // umask exposure window before rename.
         let temp = directory.appendingPathComponent(".key." + UUID().uuidString)
         let fd = open(temp.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
-        guard fd >= 0 else { throw PetFailure("无法安全写入本机密钥。") }
+        guard fd >= 0 else { throw PetFailure(PawL10n.tr("无法安全写入本机密钥。", "Could not write the API key securely.")) }
         let payload = Data(value.utf8)
         let written = payload.withUnsafeBytes { bytes -> Bool in
             guard let base = bytes.baseAddress else { return payload.isEmpty }
@@ -92,7 +98,7 @@ enum PetMakerSecret {
         close(fd)
         guard hardened, Darwin.rename(temp.path, path.path) == 0 else {
             unlink(temp.path)
-            throw PetFailure("无法保存本机密钥。")
+            throw PetFailure(PawL10n.tr("无法保存本机密钥。", "Could not save the API key on this Mac."))
         }
     }
 }

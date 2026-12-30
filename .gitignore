@@ -155,10 +155,12 @@
 !/tests/PawPortableCheck.swift
 !/tests/WindowsResources.cpp
 !/tests/windows_bridge.py
+!/tests/windows-wardrobe.js
 !/tests/test_release.py
 !/tests/ai-bridge.sh
 !/tests/PetMaker.swift
 !/tests/pet-maker.sh
+!/tests/mac-signing.sh
 
 # Never stage local environments, recordings, signing keys or build output.
 .DS_Store

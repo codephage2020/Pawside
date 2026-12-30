@@ -11,16 +11,16 @@ struct PawActionBrief: Sendable {
         guard (1...400).contains(text.count), text.utf8.count <= 2000,
               text.unicodeScalars.allSatisfy({ !$0.properties.isBidiControl &&
                   ($0 == "\n" || $0.properties.generalCategory != .control) }) else {
-            throw PetFailure("用 1–400 个字描述一个动作。")
+            throw PetFailure(PawL10n.tr("用 1–400 个字描述一个动作。", "Use 1–400 characters to describe an action."))
         }
-        guard actions.count < PawCustomAction.limit else { throw PetFailure("已存满 24 个动作，请先腾出一个位置。") }
+        guard actions.count < PawCustomAction.limit else { throw PetFailure(PawL10n.tr("已存满 24 个动作，请先腾出一个位置。", "Remove one of your 24 actions to make room.")) }
         let requested = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if requested.isEmpty {
             self.name = Self.suggestedName(text, actions: actions)
         } else {
             if let reason = PawCustomAction.nameIssue(requested) { throw PetFailure(reason) }
             guard !actions.contains(where: { $0.name.lowercased() == requested.lowercased() }) else {
-                throw PetFailure("已有同名动作，请换一个名字。")
+                throw PetFailure(PawL10n.tr("已有同名动作，请换一个名字。", "This action name is taken. Choose another."))
             }
             self.name = requested
         }
@@ -31,7 +31,7 @@ struct PawActionBrief: Sendable {
         let first = text.split(whereSeparator: { $0.isPunctuation || $0.isNewline }).first.map(String.init) ?? ""
         let short = String(first.filter { $0.isLetter || $0.isNumber || $0 == " " }.prefix(10))
             .trimmingCharacters(in: .whitespaces)
-        let base = short.unicodeScalars.count <= 14 && PawCustomAction.nameIssue(short) == nil ? short : "新动作"
+        let base = short.unicodeScalars.count <= 14 && PawCustomAction.nameIssue(short) == nil ? short : PawL10n.tr("新动作", "New action")
         let names = Set(actions.map { $0.name.lowercased() })
         var candidate = base
         var suffix = 2
@@ -86,7 +86,7 @@ struct PawActionWorkspace: Sendable {
     func remove() { try? FileManager.default.removeItem(at: folder) }
 
     private func read() throws -> Data? {
-        let error = PetFailure("请把完整的透明 PNG 写入本次动作目录，大小限 16 MB。")
+        let error = PetFailure(PawL10n.tr("请把完整的透明 PNG 写入本次动作目录，大小限 16 MB。", "Save the complete transparent PNG in this action’s folder. The limit is 16 MB."))
         let directory = open(folder.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard directory >= 0 else { throw error }
         defer { close(directory) }
@@ -125,11 +125,11 @@ struct PawActionWorkspace: Sendable {
             }
             if data == nil, await !running() {
                 if let final = try read() { return try PawActionFrames.decode(final, originals: poses) }
-                throw PetFailure("助手已退出，未收到动作图。请检查登录状态、生图工具和写入权限，或改用生图 API。")
+                throw PetFailure(PawL10n.tr("助手已退出，未收到动作图。请检查登录状态、生图工具和写入权限，或改用生图 API。", "The agent exited before saving the artwork. Check sign-in, image tools and write access, or use an image API."))
             }
             try await Task.sleep(for: .milliseconds(500))
         }
-        throw PetFailure("等待动作图超时，请检查助手的生图进度。")
+        throw PetFailure(PawL10n.tr("等待动作图超时，请检查助手的生图进度。", "The request timed out. Check the agent’s progress."))
     }
 
     @MainActor func run(_ runtime: PetAgentRuntime, brief: PawActionBrief, poses: [CGImage]) async throws -> PawActionFrames {
@@ -154,7 +154,7 @@ struct PawActionWorkspace: Sendable {
                                  "--sandbox", "workspace-write", "-"]
         case "claude":
             process.arguments = ["-p", "--no-session-persistence"]
-        default: throw PetFailure("请选择已检测到的 Codex 或 Claude Code。")
+        default: throw PetFailure(PawL10n.tr("请选择已检测到的 Codex 或 Claude Code。", "Select a detected Codex or Claude Code installation."))
         }
         // Keep the visual request out of process arguments. Feeding a bounded
         // prompt before launch also handles a CLI that exits immediately.

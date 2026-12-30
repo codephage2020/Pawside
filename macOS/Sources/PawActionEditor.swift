@@ -6,6 +6,7 @@ import SwiftUI
 struct PawActionArtwork: Identifiable {
     let id = UUID()
     let frames: [CGImage]
+    let poses: [String]
     let beginDrawing: Bool
 
     init?(member: RosterMember, photo: PhotoPet?, includeExtra: Bool = true, beginDrawing: Bool = false) {
@@ -24,16 +25,22 @@ struct PawActionArtwork: Identifiable {
         } else { return nil }
         guard images.count == 48 || images.count == 60 else { return nil }
         frames = images
+        poses = Array(PawCustomAction.poses.prefix(images.count))
     }
 }
 
 struct PawActionEditor: View {
     typealias Action = PawCustomAction
     let member: RosterMember
-    let frames: [CGImage]
+    let artwork: PawActionArtwork
     @Binding var actions: [Action]
     let petName: String
-    let beginDrawing: Bool
+    private var frames: [CGImage] { artwork.frames }
+    private var example: Action {
+        var action = Action.highFive
+        action.name = PawL10n.tr("击掌", "High five")
+        return action
+    }
     @Environment(\.dismiss) private var dismiss
     @PawViewState private var original: Action?
     @PawViewState private var draft: Action = .blank
@@ -61,11 +68,11 @@ struct PawActionEditor: View {
     }
     private var issue: String? {
         if let issue = draft.issue(frameCount: frames.count) { return issue }
-        if draft.usesSheet && draft.sheet != sheet?.id { return "找不到新画的图，请重新生成或移除缺失的帧" }
+        if draft.usesSheet && draft.sheet != sheet?.id { return PawL10n.tr("找不到新画的图，请重新生成或移除缺失的帧", "Generate the missing artwork again or remove those frames") }
         if actions.contains(where: { $0.name != original?.name && $0.name.lowercased() == draft.name.lowercased() }) {
-            return "已有同名动作，请改名"
+            return PawL10n.tr("已有同名动作，请改名", "Choose a different name for this action")
         }
-        if original == nil && actions.count >= Action.limit { return "已存满 24 个动作，请先删除一个" }
+        if original == nil && actions.count >= Action.limit { return PawL10n.tr("已存满 24 个动作，请先删除一个", "Delete one of your 24 actions to make room") }
         return nil
     }
     private var dirty: Bool { draft != baseline }
@@ -89,7 +96,7 @@ struct PawActionEditor: View {
                     composing = false
                     selected = 0
                     start = Date()
-                    feedback = "已画好 12 帧。可以调整节奏，或直接保存。"
+                    feedback = PawL10n.tr("已画好 12 帧。可以调整节奏，或直接保存。", "12 frames ready. Adjust the timing or save now.")
                 }
             } else {
                 heading
@@ -109,73 +116,74 @@ struct PawActionEditor: View {
         .onAppear {
             guard !initialized else { return }
             initialized = true
-            load(actions.first ?? .highFive, saved: !actions.isEmpty)
-            direct = beginDrawing
-            composing = beginDrawing
+            load(actions.first ?? example, saved: !actions.isEmpty)
+            direct = artwork.beginDrawing
+            composing = artwork.beginDrawing
         }
         .onExitCommand { if !composing { close() } }
         .interactiveDismissDisabled()
         .alert(item: $confirmation) { choice in
             let deleting = choice == .delete
-            return Alert(title: Text(deleting ? "删除「\(original?.name ?? "")」？" : "放弃这次编辑？"),
-                         message: Text(deleting ? "已导出的嵌入包会保留这个动作。" : "可以先返回编辑器保存动作。"),
-                         primaryButton: .destructive(Text(deleting ? "删除" : "放弃")) {
+            return Alert(title: Text(deleting ? PawL10n.tr("删除「\(original?.name ?? "")」？", "Delete “\(original?.name ?? "")”?") : PawL10n.tr("放弃这次编辑？", "Discard your edits?")),
+                         message: Text(deleting ? PawL10n.tr("已导出的嵌入包会保留这个动作。", "Earlier exports keep this action.") : PawL10n.tr("可以先返回编辑器保存动作。", "You can go back to save the action first.")),
+                         primaryButton: .destructive(Text(deleting ? PawL10n.tr("删除", "Delete") : PawL10n.tr("放弃", "Discard"))) {
                              switch choice {
                              case .close: dismiss()
                              case .delete: remove()
                              case .replace: if let pending { load(pending, saved: pendingSaved) }
                              case .draw: composing = true
                              }
-                         }, secondaryButton: .cancel(Text("取消")))
+                         }, secondaryButton: .cancel(Text(PawL10n.tr("取消", "Cancel"))))
         }
     }
 
     private var heading: some View {
         HStack(spacing: 12) {
-            Text("自定义动作").font(.system(size: 18, weight: .bold))
-            TextField("动作名，如「击掌」", text: $draft.name)
+            Text(PawL10n.tr("自定义动作", "Actions")).font(.system(size: 18, weight: .bold))
+            TextField(PawL10n.tr("动作名，如「击掌」", "Name your action"), text: $draft.name)
                 .textFieldStyle(.plain)
                 .font(.system(size: 14, weight: .medium))
                 .padding(.horizontal, 12).frame(height: 34)
                 .background(NeuInsetSurface(radius: 12, depth: 2))
-                .accessibilityLabel("动作名")
+                .accessibilityLabel(PawL10n.tr("动作名", "Action name"))
                 .onChange(of: draft.name) { _, _ in feedback = "" }
             Menu {
                 ForEach(actions) { action in
                     Button(action.name) { choose(action, saved: true) }
                 }
                 if !actions.isEmpty { Divider() }
-                Button("从「击掌」示例开始") { choose(.highFive) }
+                Button(PawL10n.tr("从「\(example.name)」示例开始", "Start with “\(example.name)”")) { choose(example) }
                 if original != nil {
-                    Button("另存为新动作") {
+                    Button(PawL10n.tr("另存为新动作", "Save as new action")) {
                         var copy = draft
-                        copy.name = String(copy.name.prefix(14)) + "副本"
+                        let suffix = PawL10n.tr("副本", " copy")
+                        copy.name = String(copy.name.unicodeScalars.prefix(16 - suffix.count)) + suffix
                         load(copy, saved: false)
                     }
-                    Button("删除此动作…", role: .destructive) { confirmation = .delete }
+                    Button(PawL10n.tr("删除此动作…", "Delete this action…"), role: .destructive) { confirmation = .delete }
                 }
                 Divider()
-                Menu("交换原画编排") {
-                    Button("复制原画说明") {
-                        copy(Action.prompt(frameCount: frames.count), message: "已复制原画说明")
+                Menu(PawL10n.tr("交换原画编排", "Share a sequence")) {
+                    Button(PawL10n.tr("复制原画说明", "Copy frame guide")) {
+                        copy(Action.prompt(poses: artwork.poses), message: PawL10n.tr("已复制原画说明", "Frame guide copied"))
                     }
-                    Button("粘贴动作 JSON") { paste() }
-                    Button("复制当前动作 JSON") {
+                    Button(PawL10n.tr("粘贴动作 JSON", "Paste action JSON")) { paste() }
+                    Button(PawL10n.tr("复制当前动作 JSON", "Copy action JSON")) {
                         if let data = try? JSONEncoder().encode(draft) {
-                            copy(String(decoding: data, as: UTF8.self), message: "已复制，可粘贴给另一只伙伴")
+                            copy(String(decoding: data, as: UTF8.self), message: PawL10n.tr("已复制，可粘贴给另一只伙伴", "Copied. You can paste it into another pet’s editor."))
                         }
                     }.disabled(issue != nil || draft.sheet != nil)
                 }
             } label: {
-                Text("我的动作 · \(actions.count)")
+                Text(PawL10n.tr("我的动作 · \(actions.count)", "My actions · \(actions.count)"))
             }
             .fixedSize()
-            Button { choose(.blank) } label: { Label("新建", systemImage: "plus") }
+            Button { choose(.blank) } label: { Label(PawL10n.tr("新建", "New"), systemImage: "plus") }
                 .buttonStyle(PawSoftButtonStyle(compact: true))
             Button {
                 stop()
                 if dirty { confirmation = .draw } else { composing = true }
-            } label: { Label("AI 画动作", systemImage: "sparkles") }
+            } label: { Label(PawL10n.tr("AI 画动作", "Draw with AI"), systemImage: "sparkles") }
             .buttonStyle(PawSoftButtonStyle(active: true, compact: true)).fixedSize()
         }
     }
@@ -201,7 +209,7 @@ struct PawActionEditor: View {
                         start = nil
                     } else { start = Date() }
                 } label: {
-                    Label(start == nil ? "循环试播" : "暂停", systemImage: start == nil ? "play.fill" : "pause.fill")
+                    Label(start == nil ? PawL10n.tr("循环试播", "Loop") : PawL10n.tr("暂停", "Pause"), systemImage: start == nil ? "play.fill" : "pause.fill")
                         .font(.system(size: 12, weight: .semibold))
                         .padding(.horizontal, 14).frame(height: 30)
                         .pawGlass(in: Capsule(), interactive: true, scenic: true)
@@ -241,18 +249,18 @@ struct PawActionEditor: View {
             VStack(spacing: 9) {
                 HStack(spacing: 4) {
                     ForEach(Array(0..<(frames.count / 12)) + (sheet == nil ? [] : [5]), id: \.self) { index in
-                        Button(["日常","跑跳","互动","转身","扩帧","新画"][index]) { group = index }
+                        Button(Action.groups[index]) { group = index }
                             .buttonStyle(PawSoftButtonStyle(active: group == index, compact: true))
                     }
                     Spacer(minLength: 0)
-                    if sheet == nil { Text("\(frames.count) 帧").font(.caption).foregroundStyle(PawTheme.muted) }
+                    if sheet == nil { Text(PawL10n.tr("\(frames.count) 帧", "\(frames.count) frames")).font(.caption).foregroundStyle(PawTheme.muted) }
                 }
                 Grid(horizontalSpacing: 4, verticalSpacing: 4) {
                     ForEach(0..<2, id: \.self) { row in
                         GridRow {
                             ForEach(0..<6, id: \.self) { col in
                                 let n = group * 12 + row * 6 + col + 1
-                                let label = "\(n) · \(Action.Beat(frame: n, ms: 150).label)"
+                                let label = "\(n) · \(Action.Beat(frame: n, ms: 150).label(in: artwork.poses))"
                                 Button {
                                     insert(.init(frame: n, ms: draft.beats.isEmpty ? 400 : 150))
                                 } label: {
@@ -262,13 +270,13 @@ struct PawActionEditor: View {
                                         .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
-                                .help(label).accessibilityLabel("添加原画 \(label)")
+                                .help(label).accessibilityLabel(PawL10n.tr("添加原画 \(label)", "Add \(label)"))
                                 .disabled(draft.beats.count >= Action.beatLimit)
                             }
                         }
                     }
                 }
-                Text(draft.beats.isEmpty ? "点一下原画，添加第一帧" : "点原画插到选中帧之后，可重复添加")
+                Text(draft.beats.isEmpty ? PawL10n.tr("点一下原画，添加第一帧", "Choose a starting frame") : PawL10n.tr("点原画插到选中帧之后，可重复添加", "Click to insert after the selected frame"))
                     .font(.system(size: 12)).foregroundStyle(PawTheme.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -280,24 +288,24 @@ struct PawActionEditor: View {
         PawCard(padding: 12, radius: 20) {
             VStack(spacing: 7) {
                 HStack(spacing: 5) {
-                    Text("动作顺序").font(.system(size: 14, weight: .semibold))
-                    Text("\(draft.beats.count) 帧 · \(String(format: "%.2f", Double(draft.duration) / 1000)) 秒")
+                    Text(PawL10n.tr("动作顺序", "Sequence")).font(.system(size: 14, weight: .semibold))
+                    Text(PawL10n.tr("\(draft.beats.count) 帧 · \(String(format: "%.2f", Double(draft.duration) / 1000)) 秒", "\(draft.beats.count) · \(String(format: "%.2f", Double(draft.duration) / 1000)) s"))
                         .monospacedDigit().foregroundStyle(PawTheme.muted)
                     Spacer()
-                    PawTool(icon: "arrow.left", label: "向前移动一帧", size: 28) { move(-1) }
+                    PawTool(icon: "arrow.left", label: PawL10n.tr("向前移动一帧", "Move one frame earlier"), size: 28) { move(-1) }
                         .disabled(selected <= 0)
-                    PawTool(icon: "arrow.right", label: "向后移动一帧", size: 28) { move(1) }
+                    PawTool(icon: "arrow.right", label: PawL10n.tr("向后移动一帧", "Move one frame later"), size: 28) { move(1) }
                         .disabled(selected + 1 >= draft.beats.count)
-                    PawTool(icon: "arrow.left.and.right.righttriangle.left.righttriangle.right", label: "左右翻转", size: 28,
+                    PawTool(icon: "arrow.left.and.right.righttriangle.left.righttriangle.right", label: PawL10n.tr("左右翻转", "Flip horizontally"), size: 28,
                             selected: current?.mirror == true) {
                         guard let current else { return }
                         stop()
                         draft.beats[selected].mirror = current.mirror == true ? nil : true
                     }.disabled(current == nil)
-                    PawTool(icon: "plus.square.on.square", label: "复制这一帧", size: 28) {
+                    PawTool(icon: "plus.square.on.square", label: PawL10n.tr("复制这一帧", "Duplicate this frame"), size: 28) {
                         if let current { insert(current) }
                     }.disabled(current == nil || draft.beats.count >= Action.beatLimit)
-                    PawTool(icon: "trash", label: "移除这一帧", size: 28) {
+                    PawTool(icon: "trash", label: PawL10n.tr("移除这一帧", "Remove this frame"), size: 28) {
                         guard current != nil else { return }
                         stop()
                         draft.beats.remove(at: selected)
@@ -306,12 +314,15 @@ struct PawActionEditor: View {
                 }
                 strip
                 HStack(spacing: 10) {
-                    Text(current.map { "第 \(selected + 1) 帧 · \($0.label)" } ?? "选中一帧")
+                    Text(current.map { beat in
+                        let pose = beat.label(in: artwork.poses)
+                        return PawL10n.tr("第 \(selected + 1) 帧 · \(pose)", "Frame \(selected + 1) · \(pose)")
+                    } ?? PawL10n.tr("选中一帧", "Select a frame"))
                         .lineLimit(1).frame(width: 145, alignment: .leading)
                     Slider(value: selectedTime, in: 50...3000, step: 50).tint(PawTheme.mint)
-                        .accessibilityLabel("停留毫秒数")
-                    Text("\(current?.ms ?? 0) 毫秒").monospacedDigit().frame(width: 76, alignment: .trailing)
-                    Stepper("停留时间", value: selectedTime, in: 50...3000, step: 50).labelsHidden()
+                        .accessibilityLabel(PawL10n.tr("停留毫秒数", "Duration in milliseconds"))
+                    Text(PawL10n.tr("\(current?.ms ?? 0) 毫秒", "\(current?.ms ?? 0) ms")).monospacedDigit().frame(width: 76, alignment: .trailing)
+                    Stepper(PawL10n.tr("停留时间", "Hold time"), value: selectedTime, in: 50...3000, step: 50).labelsHidden()
                 }
                 .disabled(current == nil)
             }
@@ -339,7 +350,8 @@ struct PawActionEditor: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain).id(i)
-                        .accessibilityLabel("第 \(i + 1) 帧，\(beat.label)，\(beat.ms) 毫秒")
+                        .accessibilityLabel(PawL10n.tr("第 \(i + 1) 帧，\(beat.label(in: artwork.poses))，\(beat.ms) 毫秒",
+                                                       "Frame \(i + 1), \(beat.label(in: artwork.poses)), \(beat.ms) ms"))
                         .accessibilityAddTraits(selected == i ? .isSelected : [])
                     }
                 }
@@ -347,7 +359,7 @@ struct PawActionEditor: View {
             .frame(height: 70)
             .overlay {
                 if draft.beats.isEmpty {
-                    Text("点原画添加一帧，或用 AI 画新动作").foregroundStyle(PawTheme.muted)
+                    Text(PawL10n.tr("点原画添加一帧，或用 AI 画新动作", "Choose a frame or draw an action with AI")).foregroundStyle(PawTheme.muted)
                 }
             }
             .onChange(of: selected) { _, index in proxy.scrollTo(index) }
@@ -357,12 +369,12 @@ struct PawActionEditor: View {
     private var footer: some View {
         HStack {
             Text(!feedback.isEmpty ? feedback : issue ?? (original == nil ?
-                "保存后，可在桌面播放，也会随嵌入包一起导出。" : "编辑后重新导出，可更新网站里的动作。"))
+                PawL10n.tr("保存后，可在桌面播放，也会随嵌入包一起导出。", "Saved actions play on the desktop and in web exports.") : PawL10n.tr("编辑后重新导出，可更新网站里的动作。", "Export again to update the action on your site.")))
                 .font(.system(size: 12)).lineLimit(2)
                 .foregroundStyle(feedback.isEmpty && issue != nil ? PawTheme.danger : PawTheme.muted)
             Spacer()
-            Button("取消", action: close).buttonStyle(PawSoftButtonStyle())
-            Button("保存动作", action: save)
+            Button(PawL10n.tr("取消", "Cancel"), action: close).buttonStyle(PawSoftButtonStyle())
+            Button(PawL10n.tr("保存动作", "Save action"), action: save)
                 .buttonStyle(PawPrimaryButtonStyle())
                 .keyboardShortcut(.defaultAction)
                 .disabled(issue != nil)
@@ -397,7 +409,7 @@ struct PawActionEditor: View {
         stop()
         original = saved ? action : nil
         draft = action
-        baseline = saved || action == .highFive ? action : .blank
+        baseline = saved || action == example ? action : .blank
         selected = max(0, action.beats.count - 1)
         if sheet?.id != action.sheet {
             sheet = action.sheet.flatMap { PawActionFrames.load($0, owner: member.id) }
@@ -436,7 +448,7 @@ struct PawActionEditor: View {
 
     private func copy(_ text: String, message: String) {
         NSPasteboard.general.clearContents()
-        feedback = NSPasteboard.general.setString(text, forType: .string) ? message : "复制失败"
+        feedback = NSPasteboard.general.setString(text, forType: .string) ? message : PawL10n.tr("复制失败", "Could not copy")
     }
 
     private func paste() {

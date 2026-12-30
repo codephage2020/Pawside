@@ -29,9 +29,10 @@ clang++ -O2 -std=c++17 -Wall -Wextra -Werror tests/VoiceDSP.cpp voice/Voice.cpp 
 "$temp/dsp"
 clang++ -O2 -std=c++17 windows/src/fetch_check.cpp work/Fetch.cpp -o "$temp/fetch"
 "$temp/fetch"
-swiftc -target arm64-apple-macosx14.0 -warnings-as-errors macOS/Sources/PawCustomAction.swift macOS/Sources/PawPortablePet.swift tests/PawPortableCheck.swift -o "$temp/portable"
+swiftc -target arm64-apple-macosx14.0 -warnings-as-errors macOS/Sources/{PawCustomAction,PawL10n,PawPortablePet}.swift tests/PawPortableCheck.swift -o "$temp/portable"
 "$temp/portable"
 
+bash tests/mac-signing.sh
 bash tests/pet-maker.sh
 if [[ $# -eq 0 ]]; then
     bash tests/ai-bridge.sh

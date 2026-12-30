@@ -31,7 +31,7 @@ struct PawPortraitSource {
     // Reserve space above the atlas for a tall hat. Crop to visible pixels after
     // compositing so a sleepy animal and an upright one both fill their card.
     func portrait(cell: Int, look: PetWardrobe, outline: Bool, mood: PawStickerScene.Mood = .plain) throws -> CGImage {
-        let failure = PetFailure("这帧动作读取失败，请重新选择伙伴。")
+        let failure = PetFailure(PawL10n.tr("这帧动作读取失败，请重新选择伙伴。", "Choose this pet again to reload its poses."))
         guard (0..<48).contains(cell) else { throw failure }
         let mask: CGImage
         if let frames = customFrames { mask = frames[cell] }
@@ -69,7 +69,10 @@ struct PawPortraitSource {
 enum PawSticker: Int, CaseIterable, Identifiable, Sendable, Codable {
     case hello, love, typing, cheer, rush, sleep
     var id: Int { rawValue }
-    var caption: String { ["收到！", "贴贴", "在敲了", "好耶！", "我先溜了", "晚安啦"][rawValue] }
+    var caption: String {
+        PawL10n.isEnglish ? ["Got it!", "Hugs", "Typing…", "Yay!", "Gotta go", "Good night"][rawValue]
+            : ["收到！", "贴贴", "在敲了", "好耶！", "我先溜了", "晚安啦"][rawValue]
+    }
     var cells: [Int] {
         switch self {
         case .hello: return [3, 2, 3, 2, 0, 1, 0, 2]
@@ -111,7 +114,7 @@ enum PawSticker: Int, CaseIterable, Identifiable, Sendable, Codable {
     private func color(_ value: Int, _ alpha: CGFloat = 1) -> CGColor { Self.color(value,alpha) }
 
     func frame(_ image: CGImage, step: Int, text: String) throws -> CGImage {
-        guard let g = Self.context(480) else { throw PetFailure("生成表情时内存不足。") }
+        guard let g = Self.context(480) else { throw PetFailure(PawL10n.tr("生成表情时内存不足。", "Pawside ran out of memory making the sticker.")) }
         g.interpolationQuality = .high
         let (top, bottom, accent) = colors
         let phase = CGFloat(step) * 2 * .pi / CGFloat(cells.count)
@@ -137,7 +140,7 @@ enum PawSticker: Int, CaseIterable, Identifiable, Sendable, Codable {
         g.draw(image, in: CGRect(x: 240 - w/2 + shift, y: baseline + lift, width: w, height: h))
         g.restoreGState()
         if !message.isEmpty { Self.drawLabel(message, in: g) }
-        guard let result = g.makeImage() else { throw PetFailure("无法生成这张表情。") }
+        guard let result = g.makeImage() else { throw PetFailure(PawL10n.tr("无法生成这张表情。", "Could not make the sticker.")) }
         return result
     }
 
@@ -306,7 +309,7 @@ struct PawStickerPack {
     func encoded(_ item: PawStickerCard, format: PawStickerFormat) throws -> Data {
         let images = try frames(for: item, animated: format == .gif)
         let buffer = NSMutableData()
-        let failure = PetFailure("表情编码失败，请重试。")
+        let failure = PetFailure(PawL10n.tr("表情编码失败，请重试。", "Could not encode this sticker. Try again."))
         guard let writer = CGImageDestinationCreateWithData(buffer, format.type.identifier as CFString, images.count, nil) else { throw failure }
         if format == .gif {
             CGImageDestinationSetProperties(writer, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]] as CFDictionary)
@@ -325,7 +328,7 @@ struct PawStickerPack {
 
     func saveSet(in parent: URL, format: PawStickerFormat, cards: [PawStickerCard]? = nil) throws -> URL {
         let selected = cards ?? PawSticker.allCases.map(card(for:))
-        guard !selected.isEmpty else { throw PetFailure("请先选择一张表情。") }
+        guard !selected.isEmpty else { throw PetFailure(PawL10n.tr("请先选择一张表情。", "Choose a sticker first.")) }
         let fm = FileManager.default
         let name = "爪爪表情包-" + format.rawValue
         let folder = parent.appendingPathComponent(".paw-" + UUID().uuidString, isDirectory: true)

@@ -8,7 +8,7 @@ enum PawStickerClipboard {
             CGImageSourceGetType(decoder) as String? == PawStickerFormat.gif.type.identifier,
             CGImageSourceGetCount(decoder) > 1
         else {
-            throw PetFailure("这张动图缺少动画帧，请重新生成。")
+            throw PetFailure(PawL10n.tr("这张动图缺少动画帧，请重新生成。", "This GIF is missing frames. Create it again."))
         }
         let fm = FileManager.default
         let root =
@@ -45,13 +45,13 @@ enum PawStickerClipboard {
             file = url
         } else {
             let image = NSPasteboardItem()
-            guard image.setData(data, forType: .init(format.type.identifier)) else { throw PetFailure("无法复制图片。") }
+            guard image.setData(data, forType: .init(format.type.identifier)) else { throw PetFailure(PawL10n.tr("无法复制图片。", "Could not copy the image.")) }
             if let tiff = NSImage(data: data)?.tiffRepresentation { image.setData(tiff, forType: .tiff) }
             item = image
             file = nil
         }
         board.clearContents()
-        guard board.writeObjects([item]) else { throw PetFailure("复制失败，请重试。") }
+        guard board.writeObjects([item]) else { throw PetFailure(PawL10n.tr("复制失败，请重试。", "Could not copy the sticker. Try again.")) }
         return file
     }
 }

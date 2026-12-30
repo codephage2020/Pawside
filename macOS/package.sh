@@ -10,6 +10,60 @@ paw_fail() {
     exit 1
 }
 
+# Developer signing and submission require an explicit command-line flag.
+# Sourcing this script from smoke tests always starts in local preview mode.
+paw_sign_id=""
+paw_notary_profile=""
+
+paw_distribution_setup() {
+    local mode=$1 requested="${PAW_DEVELOPER_ID:-}"
+    [[ -n "$requested" ]] || paw_fail "请指定 PAW_DEVELOPER_ID 对应的 Developer ID Application 证书"
+    if [[ "$mode" == --notarize ]]; then
+        [[ "${PAW_LITE_STAGE_ONLY:-0}" == 0 ]] || paw_fail "公证需要生成完整安装包"
+        [[ -n "${PAW_NOTARY_PROFILE:-}" ]] || paw_fail "请指定 PAW_NOTARY_PROFILE 对应的钥匙串凭据"
+        paw_notary_profile=$PAW_NOTARY_PROFILE
+        xcrun --find notarytool >/dev/null && xcrun --find stapler >/dev/null || paw_fail "请安装带有公证工具的 Xcode"
+    fi
+    # Match the exact certificate name or fingerprint and reject ambiguity.
+    paw_sign_id=$(security find-identity -v -p codesigning |
+        awk -F '"' -v requested="$requested" '
+            $2 ~ /^Developer ID Application: / {
+                split($1, parts, " ")
+                if (requested == $2 || toupper(requested) == toupper(parts[2])) print parts[2]
+            }') || paw_fail "无法读取签名证书"
+    [[ "$paw_sign_id" =~ ^[[:xdigit:]]{40}$ ]] || paw_fail "需匹配唯一有效的 Developer ID Application 证书"
+}
+
+paw_sign_code() {
+    if [[ -n "$paw_sign_id" ]]; then
+        codesign --force --options runtime --timestamp --sign "$paw_sign_id" "$1"
+        local details
+        details=$(codesign --display --verbose=4 "$1" 2>&1)
+        [[ "$details" == *"Authority=Developer ID Application: "* && "$details" == *"(runtime)"* &&
+           "$details" == *"Timestamp="* ]] || paw_fail "请检查 Developer ID、加固运行时和时间戳"
+    else
+        codesign --force --sign - "$1"
+    fi
+}
+
+paw_sign_image() {
+    local image=$1 result="$stage/notarization.json" status
+    [[ -n "$paw_sign_id" ]] || return 0
+    codesign --force --timestamp --sign "$paw_sign_id" "$image"
+    codesign --verify --strict --verbose "$image"
+    [[ -n "$paw_notary_profile" ]] || return 0
+    hdiutil verify "$image"
+    xcrun notarytool submit "$image" --keychain-profile "$paw_notary_profile" \
+        --wait --no-progress --output-format json > "$result" || paw_fail "提交或查询 Apple 公证失败，请用 notarytool history 检查状态"
+    status=$(plutil -extract status raw -o - "$result") || paw_fail "无法读取 Apple 公证结果"
+    if [[ "$status" != Accepted ]]; then
+        paw_fail "Apple 公证未通过（$status），请用 notarytool log 查询提交 $(plutil -extract id raw -o - "$result")"
+    fi
+    xcrun stapler staple "$image"
+    xcrun stapler validate "$image"
+    codesign --verify --strict --verbose "$image"
+}
+
 paw_preview_prepare() {
     mkdir -p "$1"
     output=$(cd "$1" && pwd -P)
@@ -59,7 +113,7 @@ paw_preview_compile() {
         cp -X "$file" "$base/Resources/$(bridge_resource "$file")"
     done
     swiftc -target "$target" -O -file-prefix-map "$paw_root=." tools/paw-cli/main.swift -o "$base/MacOS/paw"
-    codesign --force --sign - "$base/MacOS/paw"
+    paw_sign_code "$base/MacOS/paw"
 
     mkdir "$icons"
     for i in 16 32 128 256 512; do
@@ -68,7 +122,7 @@ paw_preview_compile() {
     done
     iconutil -c icns "$icons" -o "$base/Resources/Pawside.icns"
 
-    codesign --force --sign - "$app"
+    paw_sign_code "$app"
 }
 
 paw_preview_verify() {
@@ -148,6 +202,10 @@ PYTHON
 
 paw_preview_package() {
     local name="Pawside-macOS-arm64.dmg" volume="$stage/volume"
+    local target="$output/$name"
+    if [[ -e "$target" || -L "$target" ]]; then
+        paw_fail "安装包已存在：$target"
+    fi
     mkdir "$volume"
     ditto "$app" "$volume/爪爪.app"
     ln -s /Applications "$volume/Applications"
@@ -156,8 +214,8 @@ paw_preview_package() {
     else
         hdiutil create -format UDZO -fs APFS -volname 爪爪 -srcfolder "$volume" "$stage/$name"
     fi
+    paw_sign_image "$stage/$name"
     hdiutil verify "$stage/$name"
-    local target="$output/$name"
     if [[ -e "$target" || -L "$target" ]]; then
         paw_fail "安装包已存在：$target"
     fi
@@ -167,6 +225,11 @@ paw_preview_package() {
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    case "${1:-}" in
+        --developer-id|--notarize) paw_distribution_setup "$1"; shift ;;
+        -*) paw_fail "用法：bash macOS/package.sh [--developer-id|--notarize] [输出目录]" ;;
+    esac
+    [[ $# -le 1 ]] || paw_fail "只可指定一个输出目录"
     paw_preview_prepare "${1:-$paw_root/.desktop-build/macOS}"
     paw_preview_compile
     paw_preview_verify

@@ -9,12 +9,12 @@ enum WardrobeStyleTag: String, CaseIterable, Codable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .cozy: return "暖绒软萌"
-        case .academic: return "学院乖巧"
-        case .cool: return "街头酷盖"
-        case .elegant: return "法式优雅"
-        case .outdoor: return "元气出游"
-        case .royal: return "皇家贵气"
+        case .cozy: return PawL10n.tr("暖绒软萌", "Cozy")
+        case .academic: return PawL10n.tr("学院乖巧", "Preppy")
+        case .cool: return PawL10n.tr("街头酷盖", "Street style")
+        case .elegant: return PawL10n.tr("法式优雅", "Chic")
+        case .outdoor: return PawL10n.tr("元气出游", "Outdoors")
+        case .royal: return PawL10n.tr("皇家贵气", "Royal")
         }
     }
 }
@@ -26,14 +26,14 @@ enum PawHat: String, CaseIterable, Codable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .none: return "不戴头饰"
-        case .beret: return "法式贝雷帽"
-        case .beanie: return "暖绒毛线帽"
-        case .strawHat: return "夏日草编帽"
-        case .crown: return "金丝小皇冠"
-        case .bow: return "丝绒蝴蝶结"
-        case .chef: return "主厨小高帽"
-        case .santa: return "冬日小红帽"
+        case .none: return PawL10n.tr("不戴头饰", "No hat")
+        case .beret: return PawL10n.tr("法式贝雷帽", "Red beret")
+        case .beanie: return PawL10n.tr("暖绒毛线帽", "Knit beanie")
+        case .strawHat: return PawL10n.tr("夏日草编帽", "Straw hat")
+        case .crown: return PawL10n.tr("金丝小皇冠", "Gold crown")
+        case .bow: return PawL10n.tr("丝绒蝴蝶结", "Velvet bow")
+        case .chef: return PawL10n.tr("主厨小高帽", "Chef’s hat")
+        case .santa: return PawL10n.tr("冬日小红帽", "Santa hat")
         }
     }
     var tags: [WardrobeStyleTag] {
@@ -67,11 +67,11 @@ enum PawEyewear: String, CaseIterable, Codable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .none: return "不戴眼镜"
-        case .roundGold: return "金丝圆框镜"
-        case .sunglasses: return "酷黑墨镜"
-        case .heartShades: return "桃心粉墨镜"
-        case .goggles: return "复古飞行镜"
+        case .none: return PawL10n.tr("不戴眼镜", "No glasses")
+        case .roundGold: return PawL10n.tr("金丝圆框镜", "Gold frames")
+        case .sunglasses: return PawL10n.tr("酷黑墨镜", "Sunglasses")
+        case .heartShades: return PawL10n.tr("桃心粉墨镜", "Heart shades")
+        case .goggles: return PawL10n.tr("复古飞行镜", "Aviator goggles")
         }
     }
     var tags: [WardrobeStyleTag] {
@@ -99,12 +99,12 @@ enum PawNeckwear: String, CaseIterable, Codable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .none: return "不戴颈饰"
-        case .plaidScarf: return "苏格兰围巾"
-        case .bowtie: return "英伦丝绒领结"
-        case .bellCollar: return "金铃铛项圈"
-        case .sailorTie: return "航海红领巾"
-        case .pearl: return "奶油珍珠链"
+        case .none: return PawL10n.tr("不戴颈饰", "No neckwear")
+        case .plaidScarf: return PawL10n.tr("苏格兰围巾", "Plaid scarf")
+        case .bowtie: return PawL10n.tr("英伦丝绒领结", "Velvet bow tie")
+        case .bellCollar: return PawL10n.tr("金铃铛项圈", "Bell collar")
+        case .sailorTie: return PawL10n.tr("航海红领巾", "Sailor scarf")
+        case .pearl: return PawL10n.tr("奶油珍珠链", "Pearls")
         }
     }
     var tags: [WardrobeStyleTag] {
@@ -134,15 +134,15 @@ enum PawOutfit: String, CaseIterable, Codable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .none: return "脱下衣服"
-        case .knitSweater: return "焦糖麻花毛衣"
-        case .sherpa: return "羊羔绒小熊衫"
-        case .sailor: return "海军水手服"
-        case .hoodie: return "薄荷连帽卫衣"
-        case .overalls: return "牛仔背带装"
-        case .cape: return "丝绒小红斗篷"
-        case .tartanVest: return "学院格纹马甲"
-        case .raincoat: return "小黄鸭雨衣"
+        case .none: return PawL10n.tr("脱下衣服", "No outfit")
+        case .knitSweater: return PawL10n.tr("焦糖麻花毛衣", "Knit sweater")
+        case .sherpa: return PawL10n.tr("羊羔绒小熊衫", "Teddy fleece")
+        case .sailor: return PawL10n.tr("海军水手服", "Sailor suit")
+        case .hoodie: return PawL10n.tr("薄荷连帽卫衣", "Mint hoodie")
+        case .overalls: return PawL10n.tr("牛仔背带装", "Overalls")
+        case .cape: return PawL10n.tr("丝绒小红斗篷", "Velvet cape")
+        case .tartanVest: return PawL10n.tr("学院格纹马甲", "Plaid vest")
+        case .raincoat: return PawL10n.tr("小黄鸭雨衣", "Duck raincoat")
         }
     }
     var tags: [WardrobeStyleTag] {
@@ -251,27 +251,29 @@ struct PetWardrobe: Codable, Equatable {
             eyewear != .none ? eyewear.title : nil,
             neck != .none ? neck.title : nil
         ].compactMap { $0 }
-        return items.isEmpty ? "原生态" : items.joined(separator: " · ")
+        return items.isEmpty ? PawL10n.tr("原生态", "Natural") : items.joined(separator: " · ")
     }
 
     func reactionLine(petName: String, isDog: Bool) -> String {
-        if isEmpty { return "\(petName)抖了抖毛：「还是裸奔最凉快！」" }
-        if outfit == .raincoat { return "\(petName)：「下雨也不怕淋湿蓬松毛毛啦！」" }
-        if hat == .crown || outfit == .cape { return "\(petName)抬起小下巴：「优雅，实在太优雅了～」" }
-        if eyewear == .sunglasses { return "\(petName)酷酷回头：「今日出街气场全开！」" }
-        if eyewear == .roundGold || outfit == .tartanVest { return "\(petName)推推眼镜：「今天也要陪你认真写代码！」" }
-        if outfit == .sherpa || outfit == .knitSweater { return "\(petName)蹭蹭你：「软乎乎的，好暖和呀～」" }
-        if outfit == .sailor || hat == .strawHat { return "\(petName)：「准备好一起出海吹海风了吗？」" }
-        if hat == .beret { return "\(petName)：「左岸咖啡馆首席模特已就位！」" }
-        if outfit == .overalls || eyewear == .goggles { return "\(petName)：「背带扣好，准备去草坪探险！」" }
-        return isDog ? "\(petName)开心摇尾巴：「新衣服真合身，汪！」" : "\(petName)眯眼呼噜：「勉强满意，再摸摸头吧～」"
+        if isEmpty { return PawL10n.tr("\(petName)抖了抖毛：「还是裸奔最凉快！」", "\(petName) shakes out their fur. “Ah, a little breeze!”") }
+        if outfit == .raincoat { return PawL10n.tr("\(petName)：「下雨也不怕淋湿蓬松毛毛啦！」", "\(petName) says, “Let’s go splash in puddles!”") }
+        if hat == .crown || outfit == .cape { return PawL10n.tr("\(petName)抬起小下巴：「优雅，实在太优雅了～」", "\(petName) lifts their chin. “Your Highness has arrived.”") }
+        if eyewear == .sunglasses { return PawL10n.tr("\(petName)酷酷回头：「今日出街气场全开！」", "\(petName) looks over their shoulder. “See you downtown!”") }
+        if eyewear == .roundGold || outfit == .tartanVest { return PawL10n.tr("\(petName)推推眼镜：「今天也要陪你认真写代码！」", "\(petName) adjusts their glasses. “Ready to code?”") }
+        if outfit == .sherpa || outfit == .knitSweater { return PawL10n.tr("\(petName)蹭蹭你：「软乎乎的，好暖和呀～」", "\(petName) snuggles up. “So soft and warm.”") }
+        if outfit == .sailor || hat == .strawHat { return PawL10n.tr("\(petName)：「准备好一起出海吹海风了吗？」", "\(petName) asks, “Ready to set sail?”") }
+        if hat == .beret { return PawL10n.tr("\(petName)：「左岸咖啡馆首席模特已就位！」", "\(petName) strikes a pose. “Meet you at the café.”") }
+        if outfit == .overalls || eyewear == .goggles { return PawL10n.tr("\(petName)：「背带扣好，准备去草坪探险！」", "\(petName) says, “Buckle up. We’re off to the meadow!”") }
+        return isDog ? PawL10n.tr("\(petName)开心摇尾巴：「新衣服真合身，汪！」", "\(petName) wags their tail. “A perfect fit!”") : PawL10n.tr("\(petName)眯眼呼噜：「勉强满意，再摸摸头吧～」", "\(petName) purrs. “That’ll do. More pats, please.”")
     }
 }
 
 struct WardrobePreset: Identifiable {
     let id: String
-    let title: String
-    let subtitle: String
+    let titles: (zh: String, en: String)
+    let subtitles: (zh: String, en: String)
+    var title: String { PawL10n.tr(titles.zh, titles.en) }
+    var subtitle: String { PawL10n.tr(subtitles.zh, subtitles.en) }
     let icon: String
     let tint: Color
     let wardrobe: PetWardrobe
@@ -279,64 +281,64 @@ struct WardrobePreset: Identifiable {
     static let all: [WardrobePreset] = [
         WardrobePreset(
             id: "teddy",
-            title: "软萌小熊",
-            subtitle: "羊羔绒衫 + 丝绒蝴蝶结 + 铃铛",
+            titles: ("软萌小熊", "Teddy bear"),
+            subtitles: ("羊羔绒衫 + 丝绒蝴蝶结 + 铃铛", "Fleece, velvet bow and bell"),
             icon: "teddybear.fill",
             tint: Color(red: 0.78, green: 0.56, blue: 0.34),
             wardrobe: PetWardrobe(hat: .bow, eyewear: .none, neck: .bellCollar, outfit: .sherpa)
         ),
         WardrobePreset(
             id: "scholar",
-            title: "学院小学霸",
-            subtitle: "格纹马甲 + 金丝眼镜 + 领结",
+            titles: ("学院小学霸", "Scholar"),
+            subtitles: ("格纹马甲 + 金丝眼镜 + 领结", "Plaid vest, gold frames and bow tie"),
             icon: "book.closed.fill",
             tint: Color(red: 0.58, green: 0.24, blue: 0.20),
             wardrobe: PetWardrobe(hat: .none, eyewear: .roundGold, neck: .bowtie, outfit: .tartanVest)
         ),
         WardrobePreset(
             id: "painter",
-            title: "法式小画家",
-            subtitle: "贝雷帽 + 麻花毛衣 + 格纹围巾",
+            titles: ("法式小画家", "Artist"),
+            subtitles: ("贝雷帽 + 麻花毛衣 + 格纹围巾", "Beret, sweater and plaid scarf"),
             icon: "paintpalette.fill",
             tint: Color(red: 0.76, green: 0.34, blue: 0.20),
             wardrobe: PetWardrobe(hat: .beret, eyewear: .none, neck: .plaidScarf, outfit: .knitSweater)
         ),
         WardrobePreset(
             id: "sailor",
-            title: "夏日航海家",
-            subtitle: "草编帽 + 水手服 + 航海丝巾",
+            titles: ("夏日航海家", "Sailor"),
+            subtitles: ("草编帽 + 水手服 + 航海丝巾", "Straw hat, sailor suit and scarf"),
             icon: "sailboat.fill",
             tint: Color(red: 0.20, green: 0.38, blue: 0.62),
             wardrobe: PetWardrobe(hat: .strawHat, eyewear: .none, neck: .sailorTie, outfit: .sailor)
         ),
         WardrobePreset(
             id: "street",
-            title: "街头酷盖",
-            subtitle: "酷黑墨镜 + 薄荷卫衣 + 铃铛圈",
+            titles: ("街头酷盖", "Street style"),
+            subtitles: ("酷黑墨镜 + 薄荷卫衣 + 铃铛圈", "Sunglasses, mint hoodie and bell"),
             icon: "sunglasses.fill",
             tint: Color(red: 0.18, green: 0.56, blue: 0.48),
             wardrobe: PetWardrobe(hat: .none, eyewear: .sunglasses, neck: .bellCollar, outfit: .hoodie)
         ),
         WardrobePreset(
             id: "royal",
-            title: "皇家小殿下",
-            subtitle: "金丝皇冠 + 红斗篷 + 珍珠链",
+            titles: ("皇家小殿下", "Royal"),
+            subtitles: ("金丝皇冠 + 红斗篷 + 珍珠链", "Crown, red cape and pearls"),
             icon: "crown.fill",
             tint: Color(red: 0.80, green: 0.22, blue: 0.24),
             wardrobe: PetWardrobe(hat: .crown, eyewear: .none, neck: .pearl, outfit: .cape)
         ),
         WardrobePreset(
             id: "rainy",
-            title: "雨天小可爱",
-            subtitle: "丝绒蝴蝶结 + 小黄鸭雨衣",
+            titles: ("雨天小可爱", "Rainy day"),
+            subtitles: ("丝绒蝴蝶结 + 小黄鸭雨衣", "Velvet bow and duck raincoat"),
             icon: "cloud.rain.fill",
             tint: Color(red: 0.86, green: 0.64, blue: 0.10),
             wardrobe: PetWardrobe(hat: .bow, eyewear: .none, neck: .none, outfit: .raincoat)
         ),
         WardrobePreset(
             id: "aviator",
-            title: "牛仔飞行员",
-            subtitle: "毛线帽 + 飞行镜 + 牛仔背带装",
+            titles: ("牛仔飞行员", "Pilot"),
+            subtitles: ("毛线帽 + 飞行镜 + 牛仔背带装", "Beanie, goggles and overalls"),
             icon: "airplane",
             tint: Color(red: 0.28, green: 0.44, blue: 0.64),
             wardrobe: PetWardrobe(hat: .beanie, eyewear: .goggles, neck: .none, outfit: .overalls)
@@ -401,8 +403,10 @@ struct RunwayResult: Equatable {
 
 struct SquadWardrobeTheme: Identifiable {
     let id: String
-    let title: String
-    let subtitle: String
+    let titles: (zh: String, en: String)
+    let subtitles: (zh: String, en: String)
+    var title: String { PawL10n.tr(titles.zh, titles.en) }
+    var subtitle: String { PawL10n.tr(subtitles.zh, subtitles.en) }
     let icon: String
     let tint: Color
     let looks: [PetWardrobe]
@@ -410,8 +414,8 @@ struct SquadWardrobeTheme: Identifiable {
     static let all: [SquadWardrobeTheme] = [
         SquadWardrobeTheme(
             id: "sailors",
-            title: "航海小分队",
-            subtitle: "全员水手风 / 草帽丝巾齐出动",
+            titles: ("航海小分队", "Sailing crew"),
+            subtitles: ("全员水手风 / 草帽丝巾齐出动", "Straw hats and sailor scarves"),
             icon: "sailboat.fill",
             tint: Color(red: 0.20, green: 0.38, blue: 0.64),
             looks: [
@@ -422,8 +426,8 @@ struct SquadWardrobeTheme: Identifiable {
         ),
         SquadWardrobeTheme(
             id: "academy",
-            title: "学院三剑客",
-            subtitle: "格纹马甲 + 金丝眼镜认真陪工",
+            titles: ("学院三剑客", "Study buddies"),
+            subtitles: ("格纹马甲 + 金丝眼镜认真陪工", "Plaid vests and gold frames"),
             icon: "graduationcap.fill",
             tint: Color(red: 0.58, green: 0.24, blue: 0.20),
             looks: [
@@ -434,8 +438,8 @@ struct SquadWardrobeTheme: Identifiable {
         ),
         SquadWardrobeTheme(
             id: "cozy",
-            title: "暖绒毛衣团",
-            subtitle: "羊羔绒 + 麻花毛衣 + 连帽卫衣",
+            titles: ("暖绒毛衣团", "Cozy club"),
+            subtitles: ("羊羔绒 + 麻花毛衣 + 连帽卫衣", "Fleece, sweaters and hoodies"),
             icon: "flame.fill",
             tint: Color(red: 0.80, green: 0.44, blue: 0.22),
             looks: [
@@ -446,8 +450,8 @@ struct SquadWardrobeTheme: Identifiable {
         ),
         SquadWardrobeTheme(
             id: "royal",
-            title: "皇家小卫队",
-            subtitle: "金丝皇冠 + 红丝绒斗篷 + 珍珠链",
+            titles: ("皇家小卫队", "Royal guard"),
+            subtitles: ("金丝皇冠 + 红丝绒斗篷 + 珍珠链", "Gold crowns, red capes and pearls"),
             icon: "crown.fill",
             tint: Color(red: 0.82, green: 0.22, blue: 0.26),
             looks: [

@@ -18,7 +18,7 @@ struct MenuBarPopoverView: View {
                 title: { $0.title }, icon: { $0.icon },
                 compact: true, floatingGlass: true, labels: .selected
             )
-            .accessibilityLabel("桌面位置")
+            .accessibilityLabel(PawL10n.tr("桌面位置", "Desktop placement"))
             playBar
             focus
             inboxEntry
@@ -93,7 +93,7 @@ struct MenuBarPopoverView: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: columns), spacing: 4) {
                 ForEach(members) { member in
                     let record = member.customID.flatMap { state.record(for: $0) }
-                    let name = record?.name ?? member.builtinPet?.name ?? "伙伴"
+                    let name = record?.name ?? member.builtinPet?.name ?? PawL10n.tr("伙伴", "Pet")
                     let only = state.roster.members == [member]
                     let shown = state.isInRoster(member) && !state.roster.isBuiltInTrio
                     Button {
@@ -112,22 +112,22 @@ struct MenuBarPopoverView: View {
                             }
                     }
                     .buttonStyle(PawToolStyle())
-                    .pawHint(only && !state.desktopHidden ? "\(name)正在出场" : "只让\(name)出场")
+                    .pawHint(only && !state.desktopHidden ? PawL10n.tr("\(name)正在出场", "\(name) is on the desktop") : PawL10n.tr("只让\(name)出场", "Show only \(name)"))
                     .accessibilityAddTraits(shown ? .isSelected : [])
                     .onHover { preview(name, hovering: $0) }
                 }
-                PawTool(icon: "person.3.fill", label: "小白、66、饭团一起出场",
+                PawTool(icon: "person.3.fill", label: PawL10n.tr("小白、66、饭团一起出场", "Show Bai, 66 and Fantuan together"),
                         size: diameter, selected: state.roster.isBuiltInTrio) {
                     if state.desktopHidden { state.onToggleHidden?() }
                     if !state.roster.isBuiltInTrio { state.selectTrio() }
                 }
-                .onHover { preview("内置三只一起出场", hovering: $0) }
+                .onHover { preview(PawL10n.tr("内置三只一起出场", "Show all three pets"), hovering: $0) }
             }
             .padding(.vertical, (44 - diameter) / 2)
         }
         .frame(height: count > columns ? 92 : 44)
         .scrollBounceBehavior(.basedOnSize)
-        .accessibilityLabel("选择桌面伙伴")
+        .accessibilityLabel(PawL10n.tr("选择桌面伙伴", "Choose desktop pets"))
     }
 
     private func preview(_ title: String, hovering: Bool) {

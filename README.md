@@ -2,7 +2,7 @@
 
 # 爪爪 · Pawside
 
-> **桌面毛孩子 × AI Agent 搭子** —— 用自家猫狗的照片生成 48 帧原生桌宠，陪你打字、玩耍、专注，并把 Codex、Claude Code 与 MCP 助手变成桌面上的有温度伙伴。
+**把你的毛孩子带回桌面。** 一张照片，就能让它跟着鼠标跑、陪你打字、打个盹。连上 Codex 或 Claude Code，它还会带着任务进度来找你。
 
 <p align="center">
   <strong>简体中文</strong>
@@ -13,28 +13,15 @@
   · <a href="LICENSE">开源协议</a>
 </p>
 
-## 实机效果
+## 用照片制作桌宠（Mac）
 
-| 宠物跟随 Codex 电脑操作指针 | 不同 Agent 自动切换专属穿搭 | 一句话让 AI 画一段新动作 |
-| :---: | :---: | :---: |
-| <img src=".github/images/demo-codex-pointer.gif" alt="宠物在桌面跟随 Codex Computer Use 指针" width="280"> | <img src=".github/images/demo-agent-looks.gif" alt="66 根据不同 Agent 切换不同穿搭" width="280"> | <img src=".github/images/demo-ai-action.gif" alt="用一句话为小白画新动作" width="280"> |
-| [Codex 宠物鼠标](integrations/README.md#让宠物跟随-codex-指针) | [Agent 穿搭](integrations/README.md#给同一只宠物设置不同的-agent-穿搭) | [AI 画动作与网页嵌入](integrations/portable/README.md) |
+[下载 Mac 预览版 3](https://github.com/codephage2020/Pawside/releases/tag/v1.0.0-preview.3)，打开爪爪小屋。
 
-## 用照片制作桌宠（Mac 预览版 3）
+1. 按 **⌘N**，选择同一只猫狗的 1–4 张照片，或把照片拖到「毛孩子」。
+2. 填写名字，核对种类和照片使用权。用自己的生图 API 或能画图的助手绘制四组动作，共 48 个姿态。
+3. 点已完成的组预览动作。四组通过检查后，点 **接回家**。
 
-在搭载 Apple 芯片、运行 macOS 14 或以上版本的 Mac 上下载 [Mac 预览版 3](https://github.com/codephage2020/Pawside/releases/tag/v1.0.0-preview.3)（或[从源码构建](macOS/README.md#从源码构建)）。准备一个生图 API 密钥，或使用能生成图片、写入文件的本机助手。
-
-1. **选照片**　在小屋按 **⌘N**，或把同一只猫狗的 1–4 张照片拖到「毛孩子」。挑一张能看清脸和花纹的，再补一张能看见尾巴的全身照。
-2. **填名字**　确认宠物种类和照片使用权，选择生图 API 或本机 Agent。爪爪按照片里的外形生成日常陪伴、跑跳伸展、互动扑抓和转身休息四组动作。
-3. **接回家**　逐组预览，每组 12 帧。通过校验后点「接回家」，它就会出现在桌面上。以后可以在「我的毛孩子」里打开它的档案，查看全部 48 帧。
-
-生成时，照片和提示词可能由所选服务在云端处理并产生费用。请先阅读[制作方式、密钥存储与任务恢复](macOS/README.md#照片桌宠源码版)。
-
-## 一起过一天
-
-- **工作时**　让它跟着鼠标走，或在屏幕角落陪你专注。按[互联指南](integrations/README.md)连接 Codex、Claude Code 或其他 MCP 助手后，桌宠会用耳边气泡汇报多任务进度、弹出选项供你确认、支持直接补充要求，并可按不同 Agent 自动换上专属穿搭。Mac 版还支持在「设置 → 桌面偏好」切换 **中文 / English / 跟随系统**。
-- **休息时**　按 **Option + P**（Mac）或 **Alt + P**（Windows）打开玩耍盘，选泡泡、羽毛或网球。按 **Esc** 收起玩具。
-- **想念它时**　在 Mac 预览版 3 打开档案，给它换装、做表情包，或[画一个它惯用的小动作](macOS/README.md#给它添个动作)。还可以[把它放进自己的网站或应用](integrations/portable/README.md)。
+[Mac 源码版](macOS/README.md#照片桌宠源码版)还可以先预览第一组的 12 个姿态，再决定是否继续。所选服务可能把照片上传云端，预览和生成都可能计费。
 
 ## 体验内置桌宠
 
@@ -55,6 +42,21 @@ Mac 预览版使用临时签名，尚未经过 Apple 公证。Windows 预览版�
   <img src=".github/images/meadow-day.jpg" alt="Windows 控制台中的三只内置桌宠在草地上休息" width="100%">
 </picture>
 </details>
+
+## 实机效果
+
+| 宠物跟随 Codex 电脑操作指针 | 不同 Agent 自动切换专属穿搭 | 一句话让 AI 画一段新动作 |
+| :---: | :---: | :---: |
+| <img src=".github/images/demo-codex-pointer.gif" alt="宠物在桌面跟随 Codex Computer Use 指针" width="280"> | <img src=".github/images/demo-agent-looks.gif" alt="66 根据不同 Agent 切换不同穿搭" width="280"> | <img src=".github/images/demo-ai-action.gif" alt="用一句话为小白画新动作" width="280"> |
+| [Codex 宠物鼠标](integrations/README.md#让宠物跟随-codex-指针) | [Agent 穿搭](integrations/README.md#给同一只宠物设置不同的-agent-穿搭) | [AI 画动作与网页嵌入](integrations/portable/README.md) |
+
+## 一起过一天
+
+- **工作时**　按[互联指南](integrations/README.md)接入 Codex、Claude Code 或其他 MCP 助手。点宠物耳边的气泡看任务进度、回答问题、追加要求。可给每个助手配一套专属穿搭。
+- **休息时**　按 **Option + P**（Mac）或 **Alt + P**（Windows）打开玩耍盘，选泡泡、羽毛或网球。按 **Esc** 收起玩具。
+- **分享时**　在 Mac 的宠物档案里做表情包、[画新动作](macOS/README.md#给它添个动作)，或[把它放进网站或应用](integrations/portable/README.md)。
+
+Mac 源码版默认跟随系统语言，中文系统显示中文，其他系统显示英文。可在「设置 → 桌面偏好」手动选择中文或 English，爪爪会记住你的选择。照片制作、草坪、宠物档案、穿搭、表情包、动作编辑和专注计时都支持英文。部分高级设置仍使用中文。
 
 ## 开发导航
 

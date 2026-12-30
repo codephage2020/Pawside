@@ -125,7 +125,7 @@ struct ActiveRoster: Equatable {
 
     func title(records: [PetRecord]) -> String {
         let slots = assign(records: records)
-        if isBuiltInTrio { return "三只一起" }
+        if isBuiltInTrio { return PawL10n.tr("三只一起", "All three pets") }
         if slots.count == 1 { return slots[0].displayName }
         return slots.map(\.displayName).joined(separator: " · ")
     }

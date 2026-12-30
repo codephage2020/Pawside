@@ -44,8 +44,36 @@ struct PawStickerScene: Codable, Hashable, Sendable {
     var tempo: Tempo
     var left: Bool
 
+    // The raw values are part of saved sticker recipes. Translate only for display.
+    static func label(_ raw: String) -> String {
+        PawL10n.isEnglish ? englishLabels[raw] ?? raw : raw
+    }
+
+    private static let englishLabels = [
+        "挥爪":"Wave", "眨眼":"Wink", "歪头":"Head tilt", "点头":"Nod", "摇头":"Shake head",
+        "鞠躬":"Bow", "鼓掌":"Clap", "跳舞":"Dance", "转圈":"Spin", "比心":"Heart",
+        "飞吻":"Kiss", "吐舌":"Tongue out", "作揖":"Beg", "大叫":"Shout", "打字":"Type",
+        "奔跑":"Run", "散步":"Walk", "起跳":"Jump", "跳扑":"Pounce", "飞翔":"Fly",
+        "伸懒腰":"Stretch", "打滚":"Roll", "露肚皮":"Belly up", "睡觉":"Sleep", "趴下":"Lie down",
+        "潜行":"Sneak", "拍打":"Swipe", "嗅嗅":"Sniff", "探头":"Peek", "发呆":"Stare",
+        "跺脚":"Stomp", "发抖":"Shiver", "吃东西":"Eat", "坐下":"Sit", "抬头":"Look up",
+        "自然":"Neutral", "开心":"Happy", "害羞":"Shy", "心动":"Loving", "流泪":"Tearful",
+        "委屈":"Sad", "生气":"Angry", "疑惑":"Confused", "震惊":"Shocked", "紧张":"Nervous",
+        "酷酷":"Cool", "困倦":"Sleepy", "调皮":"Cheeky", "晕乎乎":"Dizzy", "得意":"Proud",
+        "无":"None", "爱心":"Hearts", "星星":"Stars", "彩带":"Confetti", "音符":"Music",
+        "火焰":"Flames", "下雨":"Rain", "下雪":"Snow", "泡泡":"Bubbles", "花瓣":"Petals",
+        "速度线":"Speed lines", "闪电":"Lightning", "问号":"Question", "感叹号":"Surprise", "呼噜":"Zzz",
+        "橙色":"Orange", "粉色":"Pink", "绿色":"Green", "蓝色":"Blue", "紫色":"Purple",
+        "红色":"Red", "黄色":"Yellow", "夜空":"Night", "白色":"White", "黑色":"Black",
+        "小鱼":"Fish", "小球":"Ball", "蛋糕":"Cake", "鲜花":"Flower", "礼物":"Gift",
+        "咖啡":"Coffee", "红包":"Red packet", "星星棒":"Wand", "慢":"Slow", "正常":"Normal", "快":"Fast"
+    ]
+
     var description: String {
-        beats.map { ($0.mood == .plain ? "" : $0.mood.rawValue) + $0.move.rawValue }.joined(separator: " → ")
+        beats.map { beat in
+            let mood = beat.mood == .plain ? "" : Self.label(beat.mood.rawValue) + PawL10n.tr("", " ")
+            return mood + Self.label(beat.move.rawValue)
+        }.joined(separator: " → ")
     }
 }
 
@@ -93,7 +121,23 @@ struct PawStickerCard: Codable, Hashable, Identifiable, Sendable {
         return text.isEmpty || text.utf8.count > 180 || text.contains("\0") ? PawSticker.clean(title) : text
     }
 
-    static let ideas: [(String, String)] = [
+    static var ideas: [(String, String)] { PawL10n.isEnglish ? englishIdeas : chineseIdeas }
+
+    private static let englishIdeas = [
+        ("Happy spin, then a finger heart on pink", "For you"),
+        ("Lie down in the rain with sad tears", "Hug me"),
+        ("Angry stomp with flames", "Grrr!"),
+        ("Tilt your head, confused, with a question mark", "Huh?"),
+        ("Shy peek with a flower", "Miss you"),
+        ("Dance fast with music notes", "Let’s dance"),
+        ("Stare in shock, then run to the left with speed lines", "Oops!"),
+        ("Bow with twinkling stars", "Thanks!"),
+        ("Sleepy stretch, then lie down on purple", "Break time"),
+        ("Happy roll, then belly up on green", "Pet me"),
+        ("Proud clap with confetti", "Bravo!"),
+        ("Cheeky tongue out, then wink with bubbles", "Hehe")
+    ]
+    private static let chineseIdeas = [
         ("开心地转圈，再比心，粉色背景", "送你一颗心"),
         ("委屈地趴下，眼泪汪汪，天上下雨", "哄哄我嘛"),
         ("生气地跺脚，头顶冒火", "我生气了！"),
@@ -107,12 +151,18 @@ struct PawStickerCard: Codable, Hashable, Identifiable, Sendable {
         ("得意地鼓掌，满天彩带", "太厉害了"),
         ("调皮地吐舌头，眨眨眼，吹泡泡", "略略略"),
     ]
-    static let featured =
-        PawSticker.allCases.map { PawStickerCard($0) }
-        + ideas.enumerated().compactMap { index, entry in
+    @MainActor private static var cached: (english: Bool, cards: [PawStickerCard])?
+    @MainActor static var featured: [PawStickerCard] {
+        let english = PawL10n.isEnglish
+        if let cached, cached.english == english { return cached.cards }
+        let cards = PawSticker.allCases.map { PawStickerCard($0) }
+        + ideas.enumerated().compactMap { index, entry -> PawStickerCard? in
             guard let card = PawStickerComposer.local(entry.0), case .scene(let scene) = card.art else { return nil }
             return PawStickerCard(scene: scene, prompt: entry.0, caption: entry.1, id: "idea-\(index)")
         }
+        cached = (english, cards)
+        return cards
+    }
 }
 
 extension String {
@@ -178,14 +228,14 @@ enum PawStickerComposer {
         (.music, "音符|音乐|music|🎵"), (.party, "彩带|彩纸|庆祝|礼花|彩屑|烟花|confetti|🎉"),
         (.bubbles, "泡泡|气泡|bubble|🫧"), (.petals, "花瓣|樱花|落花|花雨|petal|🌸"),
         (.lightning, "闪电|打雷|雷电|雷劈|lightning|⚡"), (.speed, "速度线|风一样|残影|speed lines"),
-        (.question, "问号|？？|❓"), (.surprise, "感叹号|❗"), (.sleep, "呼噜|zzz"),
+        (.question, "问号|？？|❓|question mark"), (.surprise, "感叹号|❗|exclamation mark"), (.sleep, "呼噜|zzz"),
         (.hearts, "撒爱心|爱心|桃心|红心|小心心|满屏心|冒心|粉红心|hearts|💕|❤️"), (.stars, "闪光|星星|星光|闪闪|闪亮|闪耀|星点|sparkle|stars|✨"),
     ]
     private static let props: [(Prop, String)] = [
         (.ball, "小球|皮球|足球|网球|毛线球|玩球|追球|拍球|扑球|ball|🎾"),
         (.cake, "蛋糕|生日|cake|🎂"), (.fish, "小鱼|吃鱼|鱼干|鲜鱼|fish|🐟"),
         (.flower, "鲜花|玫瑰|一朵花|送花|花束|flower|🌹"), (.gift, "礼物|礼盒|gift|🎁"),
-        (.coffee, "咖啡|奶茶|拿铁|coffee|☕"), (.envelope, "红包|压岁钱|🧧"), (.star, "魔法棒|星星棒|仙女棒"),
+        (.coffee, "咖啡|奶茶|拿铁|coffee|☕"), (.envelope, "红包|压岁钱|🧧|red packet"), (.star, "魔法棒|星星棒|仙女棒|wand"),
     ]
     private static let colors: [(Palette, String)] = [
         (.night, "夜空|星空|夜晚|深蓝色|night"), (.pink, "粉色|粉红|粉背景|粉粉|粉底|pink"),
@@ -244,6 +294,7 @@ enum PawStickerComposer {
                 "不加字|不要文字|不要配文|不要字|去掉文字|不带字|无文字|无配文|无字|不加文字|不配字|不带文字|不加配文|不要字幕|纯图|no text|no caption")
             let patterns = [
                 #"(?:(?:配文|配字|写上|字样|台词|文字|字幕|说|caption)\s*[:：为是]?\s*)?[「“『"]([^」”』"]*)[」”』"]"#,
+                #"caption\s*:?\s*['‘]([^'’]*)['’]"#,
                 #"(?:配文|配字|写上|字样|台词|文字|字幕|caption)\s*[:：为是]?\s*([^，,。\n]+)"#,
             ]
             var quote: String?
@@ -322,29 +373,29 @@ enum PawStickerComposer {
 
     private static func defaults(_ move: Move, _ mood: Mood) -> (Effect, Palette, String) {
         switch mood {
-        case .angry: return (.fire, .cherry, "气鼓鼓！")
-        case .cry, .sad: return (.rain, .ice, "呜呜呜")
-        case .confused: return (.question, .lilac, "怎么啦？")
-        case .loving, .shy: return (.hearts, .pink, "贴贴")
-        case .nervous: return (.lightning, .lilac, "有点慌")
-        case .shocked: return (.surprise, .lemon, "什么！")
-        case .tired: return (.sleep, .night, "好困呀")
-        case .dizzy: return (.stars, .lilac, "晕乎乎")
+        case .angry: return (.fire, .cherry, PawL10n.tr("气鼓鼓！", "Grrr!"))
+        case .cry, .sad: return (.rain, .ice, PawL10n.tr("呜呜呜", "Boo-hoo"))
+        case .confused: return (.question, .lilac, PawL10n.tr("怎么啦？", "What’s up?"))
+        case .loving, .shy: return (.hearts, .pink, PawL10n.tr("贴贴", "Hugs"))
+        case .nervous: return (.lightning, .lilac, PawL10n.tr("有点慌", "Uh-oh"))
+        case .shocked: return (.surprise, .lemon, PawL10n.tr("什么！", "What?!"))
+        case .tired: return (.sleep, .night, PawL10n.tr("好困呀", "So sleepy"))
+        case .dizzy: return (.stars, .lilac, PawL10n.tr("晕乎乎", "Dizzy"))
         default: break
         }
         switch move {
-        case .spin, .dance: return (.music, .lilac, "摇起来！")
-        case .kiss, .heart: return (.hearts, .pink, "爱你呀")
-        case .sleep: return (.sleep, .night, "晚安啦")
-        case .sprint, .pounce, .fly: return (.speed, .ice, "冲呀！")
-        case .eat, .sniff: return (.stars, .honey, "好香呀")
-        case .clap, .leap, .roll: return (.party, .lemon, "好耶！")
-        case .wave, .nod: return (.stars, .mint, "收到！")
-        case .bow, .beg: return (.stars, .pink, "拜托啦")
-        case .shake: return (.surprise, .cherry, "不要嘛")
-        case .type: return (.speed, .mint, "忙着呢")
-        case .lie, .belly: return (.bubbles, .ice, "躺平啦")
-        default: return (.stars, .honey, mood == .joy ? "开心！" : "嘿嘿")
+        case .spin, .dance: return (.music, .lilac, PawL10n.tr("摇起来！", "Let’s dance"))
+        case .kiss, .heart: return (.hearts, .pink, PawL10n.tr("爱你呀", "Love you"))
+        case .sleep: return (.sleep, .night, PawL10n.tr("晚安啦", "Good night"))
+        case .sprint, .pounce, .fly: return (.speed, .ice, PawL10n.tr("冲呀！", "Let’s go!"))
+        case .eat, .sniff: return (.stars, .honey, PawL10n.tr("好香呀", "Yum!"))
+        case .clap, .leap, .roll: return (.party, .lemon, PawL10n.tr("好耶！", "Yay!"))
+        case .wave, .nod: return (.stars, .mint, PawL10n.tr("收到！", "Got it!"))
+        case .bow, .beg: return (.stars, .pink, PawL10n.tr("拜托啦", "Please?"))
+        case .shake: return (.surprise, .cherry, PawL10n.tr("不要嘛", "No thanks"))
+        case .type: return (.speed, .mint, PawL10n.tr("忙着呢", "Busy!"))
+        case .lie, .belly: return (.bubbles, .ice, PawL10n.tr("躺平啦", "Time out"))
+        default: return (.stars, .honey, mood == .joy ? PawL10n.tr("开心！", "Hooray!") : PawL10n.tr("嘿嘿", "Hehe"))
         }
     }
 
@@ -353,10 +404,10 @@ enum PawStickerComposer {
     static func compose(_ input: String, useModel: Bool = true) async throws -> PawStickerCard {
         let request = Request(input)
         guard !request.text.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters)).isEmpty else {
-            throw PetFailure("写下动作或心情，比如「委屈地趴下」。")
+            throw PetFailure(PawL10n.tr("写下动作或心情，比如「委屈地趴下」。", "Describe a move or mood, like “lie down looking sad”."))
         }
         try Task.checkCancellation()
-        guard let result = request.build() else { throw PetFailure("试试更具体的动作或表情，比如「害羞地探头送花」。") }
+        guard let result = request.build() else { throw PetFailure(PawL10n.tr("试试更具体的动作或表情，比如「害羞地探头送花」。", "Try a specific action such as “a shy peek with a flower”.")) }
         return result
     }
 }

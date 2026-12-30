@@ -6,8 +6,8 @@ private enum DiaryMetric: Int, CaseIterable, Identifiable {
     var id: Int { rawValue }
     var title: String {
         switch self {
-        case .focusMinutes: return PawL10n.tr("专注分钟", "Focus Minutes")
-        case .playCount: return PawL10n.tr("日常互动", "Interactions")
+        case .focusMinutes: return PawL10n.tr("专注分钟", "Focus")
+        case .playCount: return PawL10n.tr("日常互动", "Play")
         }
     }
     var unit: String {
@@ -116,7 +116,7 @@ struct PawFocusView: View {
     private func step(_ delta: Int) -> some View {
         let next = state.focusMinutes + delta
         return PawTool(icon: delta > 0 ? "plus" : "minus",
-                       label: delta > 0 ? "增加 5 分钟" : "减少 5 分钟", size: 34) {
+                       label: delta > 0 ? PawL10n.tr("增加 5 分钟", "Add 5 minutes") : PawL10n.tr("减少 5 分钟", "Subtract 5 minutes"), size: 34) {
             state.focusMinutes = next
             PawHaptics.tick()
         }
@@ -178,13 +178,13 @@ struct PawFocusView: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "play.fill").font(.system(size: 9))
-                        Text("\(mins) 分").font(.system(size: 12.5, weight: .semibold).monospacedDigit())
+                        Text(PawL10n.tr("\(mins) 分", "\(mins) min")).font(.system(size: 12.5, weight: .semibold).monospacedDigit())
                     }
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, minHeight: 34)
                 }
                 .buttonStyle(PawToolStyle())
-                .pawHint("开始 \(mins) 分钟专注")
+                .pawHint(PawL10n.tr("开始 \(mins) 分钟专注", "Focus for \(mins) minutes"))
                 .accessibilityIdentifier("focus.start.\(mins)")
             }
         }
@@ -196,21 +196,21 @@ struct PawFocusView: View {
     private func today(compact: Bool) -> some View {
         VStack(alignment: .leading, spacing: compact ? 15 : 21) {
             HStack {
-                Text("今天").font(.system(size: 17, weight: .bold))
+                Text(PawL10n.tr("今天", "Today")).font(.system(size: 17, weight: .bold))
                 Spacer()
                 let playing = state.activeToy == .bubbles
                 Button { state.playOrStop(.bubbles) } label: {
-                    Label(playing ? "收起泡泡" : "吹泡泡", systemImage: playing ? "stop.fill" : "bubbles.and.sparkles")
+                    Label(playing ? PawL10n.tr("收起泡泡", "Stop bubbles") : PawL10n.tr("吹泡泡", "Bubbles"), systemImage: playing ? "stop.fill" : "bubbles.and.sparkles")
                 }
                 .buttonStyle(PawSoftButtonStyle(active: playing, tint: PawTheme.mint,
                                                 softFill: PawTheme.mintSoft, compact: true))
-                .help("轻晃鼠标吹出泡泡")
+                .help(PawL10n.tr("轻晃鼠标吹出泡泡", "Move the pointer gently to blow bubbles"))
             }
             HStack(spacing: 8) {
-                count("timer", "\(state.todayStats.minutes)", "专注分钟", PawTheme.mint)
-                count("bubbles.and.sparkles", "\(state.todayStats.catches)", "扑泡泡", PawTheme.mint)
-                count("heart.fill", "\(state.todayStats.pets)", "摸摸头", PawTheme.accent)
-                count("fork.knife", "\(state.todayStats.snacks)", "喂零食", PawTheme.gold)
+                count("timer", "\(state.todayStats.minutes)", PawL10n.tr("专注分钟", "Focus (min)"), PawTheme.mint)
+                count("bubbles.and.sparkles", "\(state.todayStats.catches)", PawL10n.tr("扑泡泡", "Catches"), PawTheme.mint)
+                count("heart.fill", "\(state.todayStats.pets)", PawL10n.tr("摸摸头", "Pats"), PawTheme.accent)
+                count("fork.knife", "\(state.todayStats.snacks)", PawL10n.tr("喂零食", "Treats"), PawTheme.gold)
             }
         }
         .foregroundStyle(PawTheme.ink)
@@ -239,7 +239,7 @@ struct PawFocusView: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 4) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("近 7 天").font(.system(size: 17, weight: .bold))
+                    Text(PawL10n.tr("近 7 天", "Past 7 days")).font(.system(size: 17, weight: .bold))
                     Text(dateRangeLabel(week)).font(.system(size: 11.5)).foregroundStyle(PawTheme.muted)
                 }
                 Spacer(minLength: 4)
@@ -252,7 +252,7 @@ struct PawFocusView: View {
                 Text(metric.unit).font(.system(size: 12, weight: .medium)).foregroundStyle(PawTheme.muted)
                 if total == 0 {
                     Spacer(minLength: 2)
-                    Text(metric == .focusMinutes ? "完成一轮后计入时长" : "记录扑泡泡、摸头和喂食次数")
+                    Text(metric == .focusMinutes ? PawL10n.tr("完成一轮后计入时长", "Minutes count after a session ends") : PawL10n.tr("记录扑泡泡、摸头和喂食次数", "Bubble catches, pats and treats"))
                         .font(.system(size: 12)).foregroundStyle(PawTheme.muted)
                 }
             }
@@ -262,7 +262,7 @@ struct PawFocusView: View {
                 }
             }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("近七天\(metric.title)")
+            .accessibilityLabel(PawL10n.tr("近七天\(metric.title)", "\(metric.title) over the past week"))
         }
         .foregroundStyle(PawTheme.ink)
         .padding(20)
@@ -276,8 +276,8 @@ struct PawFocusView: View {
         let isToday = Calendar.current.isDateInToday(day.id)
         let label = dayLabel(day.id)
         let detail = metric == .focusMinutes
-            ? "\(day.rounds) 轮专注，共 \(value) 分钟"
-            : "扑泡泡 \(day.catches) 次，摸摸头 \(day.pets) 次，喂零食 \(day.snacks) 次"
+            ? PawL10n.tr("\(day.rounds) 轮专注，共 \(value) 分钟", "Focus sessions: \(day.rounds), \(value) min total")
+            : PawL10n.tr("扑泡泡 \(day.catches) 次，摸摸头 \(day.pets) 次，喂零食 \(day.snacks) 次", "\(day.catches) catches, \(day.pets) pats, \(day.snacks) treats")
         return VStack(spacing: 8) {
             GeometryReader { proxy in
                 let height = max(1, proxy.size.height - 22)
@@ -324,15 +324,15 @@ struct PawFocusView: View {
     private func dateRangeLabel(_ week: [PawDay]) -> String {
         guard let first = week.first?.id, let last = week.last?.id else { return "" }
         let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_CN")
-        f.dateFormat = "M月d日"
+        f.locale = Locale(identifier: PawL10n.isEnglish ? "en_US" : "zh_CN")
+        f.dateFormat = PawL10n.tr("M月d日", "MMM d")
         return "\(f.string(from: first)) – \(f.string(from: last))"
     }
 
     private func dayLabel(_ date: Date) -> String {
-        if Calendar.current.isDateInToday(date) { return "今天" }
+        if Calendar.current.isDateInToday(date) { return PawL10n.tr("今天", "Today") }
         let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_CN")
+        f.locale = Locale(identifier: PawL10n.isEnglish ? "en_US" : "zh_CN")
         f.dateFormat = "E"
         return f.string(from: date)
     }

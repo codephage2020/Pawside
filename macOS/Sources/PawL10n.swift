@@ -22,7 +22,7 @@ enum PawL10n {
     static var preference: PawLanguage {
         get {
             guard let raw = prefs.string(forKey: storageKey),
-                  let lang = PawLanguage(rawValue: raw) else { return .zhHans }
+                  let lang = PawLanguage(rawValue: raw) else { return .system }
             return lang
         }
         set {
@@ -30,12 +30,18 @@ enum PawL10n {
         }
     }
 
+    // Process overrides are fixed for a launch. Avoid copying the environment
+    // every time SwiftUI evaluates a translated label.
+    private static let override: Bool? = {
+        guard let env = ProcessInfo.processInfo.environment["PAW_LANG"]?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        else { return nil }
+        if env.hasPrefix("en") { return true }
+        if env.hasPrefix("zh") { return false }
+        return nil
+    }()
+
     static var isEnglish: Bool {
-        if let env = ProcessInfo.processInfo.environment["PAW_LANG"]?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
-           !env.isEmpty {
-            if env.hasPrefix("en") { return true }
-            if env.hasPrefix("zh") { return false }
-        }
+        if let override { return override }
         switch preference {
         case .zhHans: return false
         case .en: return true

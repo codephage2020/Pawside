@@ -29,7 +29,7 @@ final class PawActionFrames {
               let space = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(data: nil, width: columns * side, height: rows * side, bitsPerComponent: 8,
                   bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        else { throw PetFailure("无法合成动作图。") }
+        else { throw PetFailure(PawL10n.tr("无法合成动作图。", "Could not combine the frames.")) }
         context.interpolationQuality = .high
         for (index, image) in frames.enumerated() {
             context.draw(image, in: CGRect(x: index % columns * side, y: (rows - 1 - index / columns) * side,
@@ -38,16 +38,16 @@ final class PawActionFrames {
         let data = NSMutableData()
         guard let image = context.makeImage(),
               let writer = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil)
-        else { throw PetFailure("无法准备动作图。") }
+        else { throw PetFailure(PawL10n.tr("无法准备动作图。", "Could not prepare the artwork.")) }
         CGImageDestinationAddImage(writer, image, nil)
-        guard CGImageDestinationFinalize(writer) else { throw PetFailure("动作图保存失败。") }
+        guard CGImageDestinationFinalize(writer) else { throw PetFailure(PawL10n.tr("动作图保存失败。", "Could not save the artwork.")) }
         return data as Data
     }
 
     // Reference includes only four re-rendered, plain pet poses. No camera
     // originals, filenames, collars from the wardrobe or personal metadata.
     static func reference(_ poses: [CGImage]) throws -> Data {
-        guard poses.count >= 48 else { throw PetFailure("请先载入这只伙伴的原画。") }
+        guard poses.count >= 48 else { throw PetFailure(PawL10n.tr("请先载入这只伙伴的原画。", "Load this pet’s artwork first.")) }
         return try png([poses[0], poses[12], poses[13], poses[39]], columns: 2)
     }
 
@@ -59,7 +59,7 @@ final class PawActionFrames {
               let g = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8,
                 bytesPerRow: side * 4, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
               let buffer = g.data?.assumingMemoryBound(to: UInt8.self)
-        else { throw PetFailure("无法检查新画的姿势。") }
+        else { throw PetFailure(PawL10n.tr("无法检查新画的姿势。", "Could not verify the new poses.")) }
         g.interpolationQuality = .high
         g.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
         return Array(UnsafeBufferPointer(start: buffer, count: side * side * 4))
@@ -68,7 +68,7 @@ final class PawActionFrames {
     static func decode(_ data: Data, originals: [CGImage]) throws -> PawActionFrames {
         let drawings: [CGImage]
         do { drawings = try Atlas.validatedFrames(data, strictGutters: true) }
-        catch { throw PetFailure("请让 AI 重新绘制 4 列 3 行的透明 PNG，每格保留一只完整的伙伴，12 个姿势各不相同。") }
+        catch { throw PetFailure(PawL10n.tr("请让 AI 重新绘制 4 列 3 行的透明 PNG，每格保留一只完整的伙伴，12 个姿势各不相同。", "Ask for a transparent PNG in four columns and three rows with 12 different full-body poses.")) }
         let base = try originals.map(thumbnail)
         var newPoses = 0
         var distinct = [[UInt8]]()
@@ -86,7 +86,7 @@ final class PawActionFrames {
             if !distinct.contains(where: { similar($0, tolerance: 2) }) { distinct.append(bytes) }
         }
         guard newPoses >= 4, distinct.count >= 6 else {
-            throw PetFailure("这组图与原画太相似或重复太多。试试写清起手、动作高潮和收尾。")
+            throw PetFailure(PawL10n.tr("这组图与原画太相似或重复太多。试试写清起手、动作高潮和收尾。", "Too many frames repeat or match the original. Describe how the action begins, peaks and ends."))
         }
         return PawActionFrames(frames: drawings)
     }
@@ -138,21 +138,21 @@ final class PawActionFrames {
         let before = Set(PawCustomAction.load(owner, from: defaults).compactMap(\.sheet))
         let after = Set(actions.compactMap(\.sheet))
         guard PawCustomAction.valid(actions, frameCount: 60),
-              after.subtracting(before).allSatisfy({ $0 == new?.id }) else { throw PetFailure("请检查动作名称、原画和时长。") }
+              after.subtracting(before).allSatisfy({ $0 == new?.id }) else { throw PetFailure(PawL10n.tr("请检查动作名称、原画和时长。", "Check the action name, artwork and timing.")) }
         if let new, after.contains(new.id) {
-            guard new.frames.count == 12 else { throw PetFailure("动作图需要 12 帧。") }
+            guard new.frames.count == 12 else { throw PetFailure(PawL10n.tr("动作图需要 12 帧。", "Provide 12 frames for this action.")) }
             let url = file(new.id, owner: owner)
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true,
                                                     attributes: [.posixPermissions: 0o700])
             guard try root.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == false else {
-                throw PetFailure("请检查本机动作目录。")
+                throw PetFailure(PawL10n.tr("请检查本机动作目录。", "Check your local actions folder."))
             }
             try png(new.frames, columns: 4).write(to: url, options: .withoutOverwriting)
             cache.setObject(new, forKey: url.path as NSString)
         }
         guard PawCustomAction.save(actions, for: owner, to: defaults) else {
             if let new, !before.contains(new.id) { remove(new.id, owner: owner) }
-            throw PetFailure("动作保存失败。")
+            throw PetFailure(PawL10n.tr("动作保存失败。", "Could not save this action."))
         }
         for id in before.subtracting(after) { remove(id, owner: owner) }
         NotificationCenter.default.post(name: changed, object: owner)

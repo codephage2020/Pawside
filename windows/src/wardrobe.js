@@ -4,6 +4,8 @@
   // IDs match the garment atlases. A look is [outfit, neck, eyewear, hat].
   const slots = [[1, 8], [9, 13], [14, 17], [18, 24]];
   const empty = [0, 0, 0, 0];
+  // Each piece carries two style indices for its tooltip and accessible name.
+  const styles = ['暖绒软萌', '学院乖巧', '街头酷盖', '法式优雅', '元气出游', '皇家贵气'];
   const pieces = [
     null,
     ['焦糖麻花毛衣', 0, 3], ['羊羔绒小熊衫', 0, 4], ['海军水手服', 4, 1], ['薄荷连帽卫衣', 2, 0],

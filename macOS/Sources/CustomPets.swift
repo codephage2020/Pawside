@@ -12,7 +12,7 @@ enum Atlas {
     static let betweenSuffix = "-between"
     static let allSuffixes = suffixes + [betweenSuffix]
     static func validatedFrames(_ data: Data, strictGutters: Bool = false) throws -> [CGImage] {
-        let invalid = PetFailure("每组动作需要一张 4 列 3 行的透明 PNG。")
+        let invalid = PetFailure(PawL10n.tr("每组动作需要一张 4 列 3 行的透明 PNG。", "Each group needs a transparent PNG with four columns and three rows."))
         guard data.count <= 16 * 1024 * 1024, data.starts(with: [137, 80, 78, 71, 13, 10, 26, 10]),
             let source = CGImageSourceCreateWithData(data as CFData, nil),
             CGImageSourceGetCount(source) == 1, CGImageSourceGetStatus(source) == .statusComplete,
@@ -21,7 +21,7 @@ enum Atlas {
         var pixels = Set<Data>()
         for frame in frames {
             guard let raw = frame.dataProvider?.data as Data?, pixels.insert(raw).inserted else {
-                throw PetFailure("每组需要 12 个不同的姿态，请检查重复的格子。")
+                throw PetFailure(PawL10n.tr("每组需要 12 个不同的姿态，请检查重复的格子。", "Each group needs 12 different poses. Check for duplicates."))
             }
         }
         return frames
@@ -30,7 +30,7 @@ enum Atlas {
         try decode(data, requireGutters: false)
     }
     private static func decode(_ data: Data, requireGutters: Bool) throws -> [CGImage] {
-        let invalid = PetFailure("动作图需要透明背景、四列三行、每格一只完整宠物。")
+        let invalid = PetFailure(PawL10n.tr("动作图需要透明背景、四列三行、每格一只完整宠物。", "Use a transparent four-by-three grid with one complete pet per cell."))
         guard data.count <= 16 * 1024 * 1024,
             let src = CGImageSourceCreateWithData(data as CFData, nil),
             let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [String: Any],
@@ -132,7 +132,7 @@ enum Atlas {
 
 struct PetRecord: Codable, Equatable {
     let id: String, name: String, dog: Bool
-    var speciesTitle: String { dog ? "狗狗" : "猫咪" }
+    var speciesTitle: String { dog ? PawL10n.tr("狗狗", "Dog") : PawL10n.tr("猫咪", "Cat") }
     var symbol: String { dog ? "dog.fill" : "cat.fill" }
     // The smoke test must never enumerate the owner's voices or other data.
     static let testing = CommandLine.arguments.contains("--check")
@@ -148,7 +148,7 @@ struct PetRecord: Codable, Equatable {
     var folder: URL { Self.root.appendingPathComponent(id) }
     var actor: Pet { dog ? .bai : .liu }
     private func sheet(_ suffix: String) throws -> Data {
-        guard UUID(uuidString: id) != nil else { throw PetFailure("找不到这只伙伴的动作图。") }
+        guard UUID(uuidString: id) != nil else { throw PetFailure(PawL10n.tr("找不到这只伙伴的动作图。", "Pawside could not find the artwork for this pet.")) }
         return try Self.readFile(folder.appendingPathComponent("pet" + suffix + ".png"))
     }
 
@@ -156,7 +156,7 @@ struct PetRecord: Codable, Equatable {
         let info = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey])
         guard info.isRegularFile == true, info.isSymbolicLink == false,
             (1...limit).contains(info.fileSize ?? 0)
-        else { throw PetFailure("文件类型或大小不符合要求。") }
+        else { throw PetFailure(PawL10n.tr("文件类型或大小不符合要求。", "Check the file type and size.")) }
         return try Data(contentsOf: url)
     }
 
@@ -182,17 +182,28 @@ struct PetRecord: Codable, Equatable {
             }
     }
 
+    // Recheck the selected profile before changing a name or sending a
+    // folder to the Trash. A stale dialog must never affect a replacement.
+    func checkedFolder() throws -> URL {
+        let invalid = PetFailure(PawL10n.tr("档案已变化，请重新打开后再试。", "This profile changed. Reopen it and try again."))
+        guard UUID(uuidString: id) != nil else { throw invalid }
+        for path in [Self.root, folder] {
+            let info = try path.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            guard info.isDirectory == true, info.isSymbolicLink == false else { throw invalid }
+        }
+        let data = try Self.readFile(folder.appendingPathComponent("pet.json"), limit: 4096)
+        guard try JSONDecoder().decode(Self.self, from: data) == self else { throw invalid }
+        return folder
+    }
+
     func renamed(_ newName: String) throws -> PetRecord {
         let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard Self.validName(trimmed), UUID(uuidString: id) != nil
         else {
-            throw PetFailure("名字需要 1–16 个字。")
+            throw PetFailure(PawL10n.tr("名字需要 1–16 个字。", "Enter a name with 1–16 characters."))
         }
         let updated = PetRecord(id: id, name: trimmed, dog: dog)
-        let meta = folder.appendingPathComponent("pet.json")
-        guard FileManager.default.fileExists(atPath: meta.path) else {
-            throw PetFailure("找不到这只伙伴的本地档案。")
-        }
+        let meta = try checkedFolder().appendingPathComponent("pet.json")
         try JSONEncoder().encode(updated).write(to: meta, options: .atomic)
         return updated
     }
@@ -225,7 +236,7 @@ final class PhotoPet {
         self.record = record
         let required = Atlas.suffixes.count
         guard (required...Atlas.allSuffixes.count).contains(sheets.count) else {
-            throw PetFailure("需要四组完整的动作图，可附加一组扩帧。")
+            throw PetFailure(PawL10n.tr("需要四组完整的动作图，可附加一组扩帧。", "Include four complete groups of poses and, optionally, one in-between sheet."))
         }
         frames = try sheets.prefix(required).flatMap(Atlas.decode)
 
@@ -254,7 +265,9 @@ final class PhotoPet {
 
 enum PhotoSource {
     static let photoCount = 1...4
-    static let selectionHint = "请选择同一只猫咪或狗狗的 1–\(photoCount.upperBound) 张照片。"
+    static var selectionHint: String {
+        PawL10n.tr("请选择同一只猫咪或狗狗的 1–\(photoCount.upperBound) 张照片。", "Choose 1–\(photoCount.upperBound) photos of the same cat or dog.")
+    }
     static let types: [UTType] = [.jpeg, .png, .heic, .webP]
 
     private static func cleanJPEG(_ data: Data) -> Data? {
@@ -277,9 +290,24 @@ enum PhotoSource {
         return nil
     }
 
-    struct Photo {
+    struct Photo: Identifiable {
+        let id = UUID()
         let jpeg: Data
         let thumbnail: CGImage
+
+        // Reject empty transparent images before sending reference photos.
+        private static func hasVisiblePixels(_ image: CGImage) -> Bool {
+            switch image.alphaInfo {
+            case .none, .noneSkipFirst, .noneSkipLast: return true
+            default: break
+            }
+            guard let mask = CGContext(data: nil, width: 32, height: 32, bitsPerComponent: 8, bytesPerRow: 128,
+                                       space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+                  let pixel = mask.data?.assumingMemoryBound(to: UInt8.self) else { return true }
+            mask.draw(image, in: CGRect(x: 0, y: 0, width: 32, height: 32))
+            return (0..<1024).contains { pixel[4 * $0 + 3] > 0 }
+        }
+
         init(jpeg: Data) throws {
             guard let source = CGImageSourceCreateWithData(jpeg as CFData, nil),
                 let image = CGImageSourceCreateThumbnailAtIndex(
@@ -288,7 +316,7 @@ enum PhotoSource {
                         kCGImageSourceCreateThumbnailFromImageAlways: true,
                         kCGImageSourceThumbnailMaxPixelSize: 1280,
                     ] as CFDictionary)
-            else { throw PetFailure("请重新选择参考照片。") }
+            else { throw PetFailure(PawL10n.tr("请重新选择参考照片。", "Choose the reference photo again.")) }
             self.jpeg = jpeg
             thumbnail = image
         }
@@ -307,7 +335,11 @@ enum PhotoSource {
                 let jpeg = NSBitmapImageRep(cgImage: image).representation(
                     using: .jpeg, properties: [.compressionFactor: 0.9]),
                 let data = PhotoSource.cleanJPEG(jpeg), data.count <= 3 * 1024 * 1024
-            else { throw PetFailure("照片读取失败，请选择短边至少 128 像素的 JPG、PNG、HEIC 或 WebP 图片。") }
+            else { throw PetFailure(PawL10n.tr("请选择短边至少 128 像素的 JPG、PNG、HEIC 或 WebP 图片。",
+                                               "Choose a JPG, PNG, HEIC or WebP image at least 128 pixels on each side.")) }
+            guard Self.hasVisiblePixels(image) else {
+                throw PetFailure(PawL10n.tr("这张图片是全透明的，请换一张照片。", "This image is transparent. Choose a different photo."))
+            }
             self.jpeg = data
             thumbnail = image
         }

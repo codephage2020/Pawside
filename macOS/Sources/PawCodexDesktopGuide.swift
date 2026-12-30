@@ -116,18 +116,18 @@ struct PawCodexDesktopGuide: View {
     }
 
     static func status(state: AppState, hub: PawBridgeHub, entry: PawPlugins.Entry) -> String {
-        if !entry.enabled { return "已停用，设置保留在本机。" }
+        if !entry.enabled { return PawL10n.tr("已停用，设置保留在本机。", "Disabled. Your settings stay on this Mac.") }
         if let style = hub.plugins.codexPointer, !hub.isRunning || !hub.settings.allowInteractiveAsk {
-            return style == .pet ? "宠物鼠标已开启。宠物会跟随 Codex 的电脑操作。" : "爪爪指针已开启。电脑操作时，小爪子会跟随 Codex。"
+            return style == .pet ? PawL10n.tr("宠物鼠标已开启。宠物会跟随 Codex 的电脑操作。", "Your pet follows the Codex pointer during computer use.") : PawL10n.tr("爪爪指针已开启。电脑操作时，小爪子会跟随 Codex。", "The paw cursor follows Codex during computer use.")
         }
-        if !hub.isRunning { return "已启用，等待开启本机连接。" }
-        if !hub.settings.allowInteractiveAsk { return "已启用，等待允许提问和传话。" }
-        if hub.receivers.contains(where: \.isDesktopTask) { return "正在跟随桌面任务。可点宠物旁的云朵查看详情。" }
+        if !hub.isRunning { return PawL10n.tr("已启用，等待开启本机连接。", "Plugin ready. Turn on the local connection.") }
+        if !hub.settings.allowInteractiveAsk { return PawL10n.tr("已启用，等待允许提问和传话。", "Plugin ready. Allow questions and messages.") }
+        if hub.receivers.contains(where: \.isDesktopTask) { return PawL10n.tr("正在跟随桌面任务。可点宠物旁的云朵查看详情。", "Following a desktop task. Click the cloud beside your pet for details.") }
         let guided = state.codexGuidance?.isInstalled == true
         if let hooks = state.codexDesktop, hooks.isInstalled {
             return (guided ? "会话指引已添加" : "本机事件") + "  ·  " + hooks.summary
         }
-        return guided ? "会话指引已添加。请在 Codex 新开会话使用。" : "已启用。可设置宠物鼠标、会话指引和本机事件。"
+        return guided ? PawL10n.tr("会话指引已添加。请在 Codex 新开会话使用。", "Guide installed. Start a new Codex conversation.") : PawL10n.tr("已启用。可设置宠物鼠标、会话指引和本机事件。", "Set up the pet cursor, conversation guide and local events.")
     }
 
     private func title(for change: Change) -> String {
@@ -169,7 +169,7 @@ struct PawCodexDesktopGuide: View {
                 if let entry {
                     note(Self.status(state: state, hub: hub, entry: entry))
                 } else {
-                    note("安装插件后，可让宠物跟随 Codex 指针、传递提问和补充要求。")
+                    note(PawL10n.tr("安装插件后，可让宠物跟随 Codex 指针、传递提问和补充要求。", "Install the plugin to follow the Codex pointer, answer questions and send instructions."))
                 }
             }
             Spacer(minLength: 0)
@@ -178,7 +178,7 @@ struct PawCodexDesktopGuide: View {
                 else { state.pluginSettingsID = PawPlugin.codexID }
                 state.openPlugins()
             } label: {
-                Label(entry == nil ? "查看插件" : "插件设置",
+                Label(entry == nil ? PawL10n.tr("查看插件", "View plugin") : PawL10n.tr("插件设置", "Plugin settings"),
                       systemImage: entry == nil ? "shippingbox" : "slider.horizontal.3")
             }
             .buttonStyle(PawSoftButtonStyle(compact: true)).fixedSize()
@@ -188,18 +188,18 @@ struct PawCodexDesktopGuide: View {
         if let issue = hub.codexMigrationIssue { note(issue, issue: true) }
         if let activity, entry?.enabled == true { note(activity) }
         if entry == nil {
-            DisclosureGroup("管理外部配置", isExpanded: $cleanup) {
+            DisclosureGroup(PawL10n.tr("管理外部配置", "Manage external settings"), isExpanded: $cleanup) {
                 VStack(alignment: .leading, spacing: 10) {
-                    note("卸载插件会保留 Codex 的设置。这里可以单独移除由爪爪添加的项目。")
+                    note(PawL10n.tr("卸载插件会保留 Codex 的设置。这里可以单独移除由爪爪添加的项目。", "Codex settings remain after uninstalling the plugin. Remove items added by Pawside here."))
                     PawFlowLayout(spacing: 9, lineSpacing: 8) {
                         refreshButton
                         if guide?.canRemove == true { action(.removeGuide) }
                         if hooks?.canRemove == true { action(.removeHooks) }
-                        if let guide, guide.status != .absent { reveal("查看指引", worker.guidanceURL) }
-                        if let hooks, hooks.status != .absent { reveal("查看事件配置", worker.hooksURL) }
+                        if let guide, guide.status != .absent { reveal(PawL10n.tr("查看指引", "View guide"), worker.guidanceURL) }
+                        if let hooks, hooks.status != .absent { reveal(PawL10n.tr("查看事件配置", "View event settings"), worker.hooksURL) }
                         codexSettingsButton
                     }
-                    note("如需移除 MCP，请在 Codex 设置中核对并删除爪爪的配置。其他手动配置由你管理。")
+                    note(PawL10n.tr("如需移除 MCP，请在 Codex 设置中核对并删除爪爪的配置。其他手动配置由你管理。", "To remove MCP, review and delete the Pawside entry in Codex settings. Manage other manual entries separately."))
                     if let feedback { note(feedback, issue: failed) }
                 }.padding(.top, 8).disabled(state.registrationPending || busy)
             }
@@ -210,7 +210,7 @@ struct PawCodexDesktopGuide: View {
     private func management(_ plugin: PawPlugin) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
-                Picker("插件设置", selection: $section) {
+                Picker(PawL10n.tr("插件设置", "Plugin settings"), selection: $section) {
                     Text("连接设置").tag(Section.connection)
                     Text("本机事件 · \(PawCodexSetup.Hook.allCases.count)").tag(Section.events)
                     Text("宠物鼠标").tag(Section.pointer)
@@ -293,7 +293,7 @@ struct PawCodexDesktopGuide: View {
                 action(guide.canUpgrade ? .upgradeGuide : .addGuide)
             }
             if let guide, guide.status != .absent {
-                reveal("查看指引", worker.guidanceURL)
+                reveal(PawL10n.tr("查看指引", "View guide"), worker.guidanceURL)
                 if guide.canRemove { action(.removeGuide) }
             }
         }

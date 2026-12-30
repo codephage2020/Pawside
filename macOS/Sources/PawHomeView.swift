@@ -61,7 +61,7 @@ struct PawHomeView: View {
         let spot = PawPlacement(rawValue: state.corner) ?? .follow
         return HStack(spacing: 2) {
             MeadowKey(icon: state.hasSquad ? "person.2" : "arrow.left.arrow.right",
-                      title: state.hasSquad ? "编辑小队" : "换下一只", selected: state.isShifting) {
+                      title: state.hasSquad ? PawL10n.tr("编辑小队", "Edit squad") : PawL10n.tr("换下一只", "Next pet"), selected: state.isShifting) {
                 state.shiftToNext()
             }
             Menu {
@@ -80,8 +80,8 @@ struct PawHomeView: View {
                     .contentShape(Circle())
             }
             .menuStyle(.button).buttonStyle(PawToolStyle()).menuIndicator(.hidden)
-            .pawHint("桌面位置 · \(spot.title)")
-            MeadowKey(icon: state.stageSky.icon, title: "光线 · \(state.stageSky.title)") {
+            .pawHint(PawL10n.tr("桌面位置 · \(spot.title)", "Position · \(spot.title)"))
+            MeadowKey(icon: state.stageSky.icon, title: PawL10n.tr("光线 · \(state.stageSky.title)", "Light · \(state.stageSky.title)")) {
                 let next = (state.stageSky.rawValue + 1) % StageSkyMode.allCases.count
                 state.stageSky = StageSkyMode(rawValue: next) ?? .auto
             }
@@ -99,7 +99,7 @@ struct PawHomeView: View {
 
     private var activityBar: some View {
         HStack(spacing: 4) {
-            MeadowKey(icon: "hand.wave", title: state.desktopHidden ? "显示并打招呼" : "打招呼") {
+            MeadowKey(icon: "hand.wave", title: state.desktopHidden ? PawL10n.tr("显示并打招呼", "Show and greet") : PawL10n.tr("打招呼", "Say hello")) {
                 state.onGreet?()
             }
             ForEach(activities, id: \.rawValue) { activity in
@@ -109,7 +109,7 @@ struct PawHomeView: View {
                     state.triggerActivity(activity, onDesktop: !state.desktopHidden)
                 }
                 .accessibilityIdentifier("meadow.gesture.\(activity.rawValue)")
-                .accessibilityHint(state.desktopHidden ? "仅在草坪上互动" : "草坪和桌面同步互动")
+                .accessibilityHint(state.desktopHidden ? PawL10n.tr("仅在草坪上互动", "Plays in the meadow") : PawL10n.tr("草坪和桌面同步互动", "Plays in the meadow and on the desktop"))
             }
         }
         .padding(.horizontal, 9).padding(.vertical, 7)
@@ -122,12 +122,12 @@ struct PawHomeView: View {
             ForEach(ActiveToy.choices, id: \.self) { toy in
                 let active = state.activeToy == toy
                 MeadowKey(icon: active ? "stop.fill" : toy.icon,
-                          title: active ? "停止\(toy.title)" : toy.title,
+                          title: active ? PawL10n.tr("停止\(toy.title)", "Stop \(toy.title)") : toy.title,
                           selected: active, tint: PawTheme.mint) {
                     state.playOrStop(toy)
                 }
                 .accessibilityIdentifier("meadow.toy.\(toy)")
-                .accessibilityHint(state.desktopHidden ? "开始时显示桌宠" : "再次点击收起")
+                .accessibilityHint(state.desktopHidden ? PawL10n.tr("开始时显示桌宠", "Shows your pet on the desktop") : PawL10n.tr("再次点击收起", "Click again to stop"))
             }
         }
         .padding(6)
@@ -249,26 +249,26 @@ struct PawMeadowNote: Equatable {
     var taskStatuses: [PawAgentStatus] = []
     var completed = false
     var showsThought: Bool { !tasks.isEmpty || completed || taskStatuses.contains { $0.pluginID != nil } }
-    var openLabel = "查看"
+    var openLabel = PawL10n.tr("查看", "Open")
     var isDemo = false
 
     /// This preview lives entirely in the window, outside the shared bridge.
     init(demoPet: Pet?, selected: PawAskAction? = nil) {
         pet = demoPet
-        source = "本机演示"
+        source = PawL10n.tr("本机演示", "Local demo")
         isDemo = true
         if let selected {
             mood = .happy
-            text = selected.id == "park" ? "去公园！带上水，我们出发吧。" : "去看展！出门前记得看开馆时间。"
-            openLabel = "回到 AI 互联"
+            text = selected.id == "park" ? PawL10n.tr("去公园！带上水，我们出发吧。", "To the park! Bring some water.") : PawL10n.tr("去看展！出门前记得看开馆时间。", "The gallery! Let’s check the opening hours.")
+            openLabel = PawL10n.tr("回到 AI 互联", "Back to AI Hub")
             return
         }
-        text = "周末想去哪儿？"
+        text = PawL10n.tr("周末想去哪儿？", "Where should we go this weekend?")
         mood = .alert
         let now = Date()
         question = PawAskRequest(id: UUID().uuidString, source: source, prompt: text, mood: mood,
-            actions: [PawAskAction(id: "park", label: "去公园散步", style: .primary),
-                      PawAskAction(id: "gallery", label: "去看展")],
+            actions: [PawAskAction(id: "park", label: PawL10n.tr("去公园散步", "A park walk"), style: .primary),
+                      PawAskAction(id: "gallery", label: PawL10n.tr("去看展", "The gallery"))],
             allowInput: false, timeout: 45, sound: false, createdAt: now, expiresAt: now.addingTimeInterval(45))
     }
 
@@ -284,21 +284,21 @@ struct PawMeadowNote: Equatable {
             mood = .alert
             progress = status?.progress
             question = ask
-            openLabel = "回复"
+            openLabel = PawL10n.tr("回复", "Reply")
         } else if hub.settings.allowInteractiveAsk, let target = hub.receivers.first(where: { !$0.isDesktopTask }) {
             let status = hub.activeStatuses.singleTask(for: target.source)
             let waits = hub.receivers.filter { !$0.isDesktopTask }.count
             pet = resolvePet(status?.pet)
             source = target.displayName
-            text = waits == 1 ? "还有什么要补充的吗？" : "另有 \(waits - 1) 位助手在等你，点此查看"
+            text = waits == 1 ? PawL10n.tr("还有什么要补充的吗？", "Anything to add?") : PawL10n.tr("另有 \(waits - 1) 位助手在等你，点此查看", "Other agents waiting · \(waits - 1)")
             mood = .curious
             progress = status?.progress
             receiver = target
-            openLabel = "补充一句"
+            openLabel = PawL10n.tr("补充一句", "Add a note")
         } else if let hint = hub.inboxHint {
             pet = resolvePet(nil)
             source = hint.source
-            text = hint.text ?? (hint.suggestions.isEmpty ? hint.language ?? "输入提示" : "有新的写作建议")
+            text = hint.text ?? (hint.suggestions.isEmpty ? hint.language ?? PawL10n.tr("输入提示", "Typing hint") : PawL10n.tr("有新的写作建议", "New writing suggestions"))
             mood = .ime
         } else if let message = hub.activeBubble {
             pet = resolvePet(message.pet)
@@ -310,7 +310,7 @@ struct PawMeadowNote: Equatable {
             let status = hub.displayStatuses.singleTask(for: target.source)
             pet = resolvePet(status?.pet)
             source = target.displayName
-            text = status?.label ?? "正在执行"
+            text = status?.label ?? PawL10n.tr("正在执行", "Working")
             mood = status?.state.mood ?? .working
             progress = status?.progress
             receiver = target
@@ -521,7 +521,7 @@ private struct PawMeadowSpeech: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("打开 AI 互联查看完整内容  ⇧⌘A")
+            .help(PawL10n.tr("打开 AI 互联查看完整内容  ⇧⌘A", "Open AI Hub for details  ⇧⌘A"))
             if let question = note.quickQuestion {
                 ForEach(question.actions) { action in
                     Button {
@@ -533,10 +533,10 @@ private struct PawMeadowSpeech: View {
                     .fixedSize()
                     .buttonStyle(PawActionButtonStyle(style: action.style))
                     .disabled(!ready)
-                    .accessibilityLabel("回复 \(note.source)，\(action.label)")
+                    .accessibilityLabel(PawL10n.tr("回复 \(note.source)，\(action.label)", "Reply to \(note.source) with \(action.label)"))
                 }
             } else if let target = note.receiver {
-                PawTaskIcon(label: "给 \(target.displayName) \(note.openLabel)") {
+                PawTaskIcon(label: PawL10n.tr("给 \(target.displayName) \(note.openLabel)", "\(note.openLabel) · \(target.displayName)")) {
                     guard currentHub(for: target) != nil else { return }
                     // Long names need the full inbox to verify the recipient.
                     let width = (target.displayName as NSString).size(withAttributes: [
@@ -576,23 +576,23 @@ private struct PawMeadowComposer: View {
     private var text: String { field.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var valid: Bool { PawBridgeJSON.validContent(text, limit: 240) }
     private var placeholder: String {
-        guard receiver.isDesktopTask else { return "说点什么，最多 240 字…" }
+        guard receiver.isDesktopTask else { return PawL10n.tr("说点什么，最多 240 字…", "Write up to 240 characters…") }
         return hub.activeStatuses.singleTask(for: receiver.source)?.state == .waiting
-            ? "选择请在 Codex 确认…" : "输入新指令，最多 240 字…"
+            ? PawL10n.tr("选择请在 Codex 确认…", "Confirm choices in Codex…") : PawL10n.tr("输入新指令，最多 240 字…", "Send instructions (up to 240 characters)…")
     }
 
     var body: some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 7) {
-                    Text(verbatim: "只发给 \(receiver.displayName)").lineLimit(1)
+                    Text(verbatim: PawL10n.tr("只发给 \(receiver.displayName)", "Only to \(receiver.displayName)")).lineLimit(1)
                     if !receiver.isDesktopTask { PawDeadline(until: receiver.expiresAt) }
                     if let progress {
                         Text(progress, format: .percent.precision(.fractionLength(0))).monospacedDigit()
                     }
                     Spacer(minLength: 0)
                     if !valid && text.count <= 240 {
-                        Text("请移除特殊字符").foregroundStyle(PawTheme.danger).fixedSize()
+                        Text(PawL10n.tr("请移除特殊字符", "Remove unsupported characters")).foregroundStyle(PawTheme.danger).fixedSize()
                     } else if text.count > 200 {
                         Text("\(text.count)/240").monospacedDigit()
                             .foregroundStyle(valid ? PawTheme.muted : PawTheme.danger)
@@ -605,7 +605,7 @@ private struct PawMeadowComposer: View {
                     .focused($focused)
                     .padding(.vertical, 6).padding(.horizontal, 10)
                     .background(NeuInsetSurface(radius: 11, depth: 2))
-                    .accessibilityLabel("给 \(receiver.displayName) 的补充")
+                    .accessibilityLabel(PawL10n.tr("给 \(receiver.displayName) 的补充", "Add a note for \(receiver.displayName)"))
                     .task(id: receiver.id) {
                         // Let the pencil's click finish before moving keyboard
                         // focus. A dismissed editor must not retake focus.
@@ -614,11 +614,11 @@ private struct PawMeadowComposer: View {
                         focused = true
                     }
             }
-            PawTaskIcon(symbol: "arrow.up", label: "发送给 \(receiver.displayName)", action: send)
+            PawTaskIcon(symbol: "arrow.up", label: PawL10n.tr("发送给 \(receiver.displayName)", "Send to \(receiver.displayName)"), action: send)
                 .disabled(!valid || text.isEmpty)
                 .opacity(!valid || text.isEmpty ? 0.52 : 1)
             Button(action: close) { Image(systemName: "chevron.up").frame(width: 24, height: 28) }
-                .buttonStyle(.plain).accessibilityLabel("收起补充输入框").help("收起，保留草稿")
+                .buttonStyle(.plain).accessibilityLabel(PawL10n.tr("收起补充输入框", "Hide input")).help(PawL10n.tr("收起，保留草稿", "Hide and keep draft"))
         }
         .onAppear { initialUnsentID = drafts.unsent.first?.id }
         .onDisappear {
@@ -630,7 +630,7 @@ private struct PawMeadowComposer: View {
     }
 
     private var endedMessage: String {
-        receiver.isDesktopTask ? "任务已结束，未发送的草稿可在 AI 互联查看" : "等待已结束，未发送的草稿可在 AI 互联查看"
+        receiver.isDesktopTask ? PawL10n.tr("任务已结束，未发送的草稿可在 AI 互联查看", "Task ended. Your unsent draft is in AI Hub.") : PawL10n.tr("等待已结束，未发送的草稿可在 AI 互联查看", "The agent stopped waiting. Find your draft in AI Hub.")
     }
 
     private func send() {
@@ -645,9 +645,9 @@ private struct PawMeadowComposer: View {
         if receiver.isDesktopTask, ok {
             close()
         } else if receiver.isDesktopTask, hub.currentReceiver(receiver) != nil, receiver.expiresAt > Date() {
-            state.showToast("暂时无法排队，草稿已保留，请稍后重试", error: true)
+            state.showToast(PawL10n.tr("暂时无法排队，草稿已保留，请稍后重试", "Could not queue your message. Draft saved for retry."), error: true)
         } else {
-            state.showToast(ok ? "已发送给 \(receiver.displayName)" : endedMessage, error: !ok)
+            state.showToast(ok ? PawL10n.tr("已发送给 \(receiver.displayName)", "Sent to \(receiver.displayName)") : endedMessage, error: !ok)
         }
     }
 }

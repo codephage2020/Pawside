@@ -184,13 +184,86 @@ private final class ImageService: URLProtocol {
         check(properties[kCGImagePropertyGPSDictionary as String] == nil &&
               properties[kCGImagePropertyExifDictionary as String] == nil, "photo metadata")
         let sheets = (0..<4).map(sheet)
+        try await checkReferencePhotos(sheets)
         try checkSettings()
         try await checkAPI(photo.jpeg, sheets)
         try await checkErrors(photo.jpeg, sheets)
         try await checkAgent(photo.jpeg, sheets)
         try await checkModel(photo.jpeg, sheets)
+        try await checkPreview(sheets)
         try await checkDrawings(sheets)
         print("Pet maker OK · API, recovery, cancellation, Agent, template rejection, 48 frames")
+    }
+
+    static func checkReferencePhotos(_ sheets: [Data]) async throws {
+        let files = FileManager.default
+        let model = PetMakerModel()
+        model.choose([portraits.appendingPathComponent("fan.png")])
+        while model.running { try await Task.sleep(for: .milliseconds(25)) }
+        guard let first = model.photos.first else { fatalError("missing reference photo") }
+        let square = CGContext(data: nil, width: 320, height: 320, bitsPerComponent: 8, bytesPerRow: 1280,
+                               space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        let blank = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".png")
+        defer { try? files.removeItem(at: blank) }
+        try NSBitmapImageRep(cgImage: square.makeImage()!).representation(using: .png, properties: [:])!.write(to: blank)
+        check((try? PhotoSource.Photo(blank)) == nil, "transparent reference accepted")
+        model.choose([portraits.appendingPathComponent("missing.jpg")])
+        while model.running { try await Task.sleep(for: .milliseconds(25)) }
+        check(model.photos.first?.id == first.id && model.problem != nil, "invalid replacement discarded previous photo")
+        check(await model.close() && model.photos.isEmpty, "reference cleanup")
+        let record = PetRecord(id: UUID().uuidString.lowercased(), name: "团子", dog: false)
+        check((try? record.install([first.jpeg])) == nil && PetRecord.list().isEmpty, "single image installed as a pet")
+        try record.install(sheets)
+        let renamed = try record.renamed("团团")
+        check(PetRecord.list() == [renamed], "profile rename")
+        check((try? record.checkedFolder()) == nil && (try? record.renamed("stale")) == nil, "stale profile changed")
+        check(try renamed.checkedFolder() == renamed.folder, "current profile was rejected")
+        let pet = try PhotoPet(renamed, sheets: renamed.sheets())
+        check(try renamed.thumbnail()?.width == 320 && !pet.hasInbetweens, "gallery thumbnail")
+        check(pet.frames.count == 48 && pet.frames.allSatisfy { $0.width == 320 && $0.height == 320 }, "48 artwork frames")
+        check(try !PawActionFrames.reference(pet.frames).isEmpty, "drawing reference")
+        let held = PetRecord.library.appendingPathComponent("held")
+        try files.moveItem(at: renamed.checkedFolder(), to: held)
+        try files.createSymbolicLink(at: renamed.folder, withDestinationURL: held)
+        check((try? renamed.checkedFolder()) == nil && PetRecord.list().isEmpty, "linked profile allowed")
+        try files.removeItem(at: renamed.folder)
+        try files.removeItem(at: held)
+        print("Reference selection, four-sheet install and profile rename OK")
+    }
+
+    static func checkPreview(_ sheets: [Data]) async throws {
+        ImageService.configure(.edits, sheets)
+        let model = PetMakerModel()
+        let client = try api(edits)
+        model.choose([portraits.appendingPathComponent("liu.png")])
+        while model.running { try await Task.sleep(for: .milliseconds(25)) }
+        model.start(name: "小六", dog: false, api: client, previewFirst: true)
+        while model.running { try await Task.sleep(for: .milliseconds(25)) }
+        check(model.problem == nil && !model.installed && model.frames[0]?.count == 12, model.problem ?? "first preview")
+        check(ImageService.counts.0 == 1 && model.frames.count == 1, "preview submitted more than one group")
+        let pending = PetMakerJob.load()!
+        check(pending.previewFirst == true && pending.apiSettings == edits, "lost original endpoint or preview choice")
+        let saved = try String(contentsOf: PetMakerJob.current, encoding: .utf8)
+        check(!saved.contains("local-test-key"), "credential in job")
+        let restored = PetMakerModel()
+        restored.restore()
+        while restored.running { try await Task.sleep(for: .milliseconds(25)) }
+        check(ImageService.counts.0 == 1 && restored.frames[0]?.count == 12 && !restored.installed, "automatic charge on reopen")
+        let first = pending.output.appendingPathComponent(PetMakerJob.outputNames[0])
+        let data = try Data(contentsOf: first)
+        try FileManager.default.removeItem(at: first)
+        restored.resume(api: client)
+        while restored.running { try await Task.sleep(for: .milliseconds(25)) }
+        check(ImageService.counts.0 == 1 && restored.frames.isEmpty && restored.problem != nil, "silent preview regeneration")
+        try data.write(to: first)
+        restored.resume()
+        while restored.running { try await Task.sleep(for: .milliseconds(25)) }
+        check(restored.frames[0]?.count == 12 && ImageService.counts.0 == 1, "recovered preview")
+        restored.resume(api: client)
+        while restored.running { try await Task.sleep(for: .milliseconds(25)) }
+        check(restored.installed && restored.frames.count == 4 && ImageService.counts.0 == 4, "paid twice for the first group")
+        check(await restored.close() && PetMakerJob.load() == nil, "preview completion")
+        print("Preview-first OK · one request, offline restore, missing file blocked, three more only after confirmation")
     }
 
     static func checkDrawings(_ sheets: [Data]) async throws {
@@ -310,6 +383,8 @@ private final class ImageService: URLProtocol {
             check(form.url == nil, "unsafe API endpoint accepted")
         }
         check((try? edits.save(newKey: "")) == nil, "missing key accepted for remote host")
+        _ = try edits.client(newKey: "temporary")
+        check(PetMakerSecret.read(edits).isEmpty && PetMakerConfiguration.load() == .apiMart, "temporary key or settings saved")
         var local = edits
         local.endpoint = "http://127.0.0.1:8080/v1/images/edits"
         _ = try local.save(newKey: "")
@@ -343,6 +418,11 @@ private final class ImageService: URLProtocol {
                 check(ImageService.counts == (2, 2, 1), "unexpected retry")
                 check(try maker.job.taskID(index: 1, endpoint: client.settings.endpoint) == "task-1", "lost poll token")
                 check(try maker.job.taskID(index: 1, endpoint: edits.endpoint) == nil, "task ID on different endpoint")
+                do {
+                    _ = try await maker.render(api: api(edits)) { _ in }
+                    check(false, "overwrote a pending task at another endpoint")
+                } catch is PetFailure {}
+                check(ImageService.counts == (2, 2, 1), "changed endpoints with an outstanding request")
                 check(PetMakerJob.load()?.record == maker.job.record, "lost pending job")
                 check(try await !maker.render(api: nil) { _ in }, "partial installation")
                 check(ImageService.counts == (2, 2, 1), "restore made a billable request")
@@ -365,7 +445,8 @@ private final class ImageService: URLProtocol {
     static func checkErrors(_ jpeg: Data, _ sheets: [Data]) async throws {
         let maker = try await prepare(jpeg)
         let client = try api()
-        for (mode, message) in [(ImageService.Mode.denied, "401"), (.forbidden, "403"), (.expired, "失败"), (.missing, "找不到"), (.invalidHost, "域名")] {
+        for (mode, message) in [(ImageService.Mode.denied, "401"), (.forbidden, "403"), (.expired, PawL10n.tr("失败", "failed")),
+                                (.missing, PawL10n.tr("找不到", "not found")), (.invalidHost, PawL10n.tr("域名", "domain"))] {
             ImageService.configure(mode, sheets)
             do {
                 _ = try await maker.render(api: client) { _ in }

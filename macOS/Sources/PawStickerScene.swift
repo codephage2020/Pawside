@@ -232,7 +232,7 @@ extension PawStickerScene {
     }
 
     func render(source: PawPortraitSource, look: PetWardrobe, caption: String, animated: Bool) throws -> [CGImage] {
-        guard (1...3).contains(beats.count) else { throw PetFailure("这组动作不完整，请重新生成。") }
+        guard (1...3).contains(beats.count) else { throw PetFailure(PawL10n.tr("这组动作不完整，请重新生成。", "This sequence is incomplete. Try creating it again.")) }
         var cache: [SpriteKey: CGImage] = [:]
         var frames: [CGImage] = []
         for beat in beats {
@@ -260,7 +260,7 @@ extension PawStickerScene {
     }
 
     private func renderFrame(_ image: CGImage, beat: Beat, step: Int, count: Int, caption: String) throws -> CGImage {
-        guard let g = PawSticker.context(480) else { throw PetFailure("无法创建表情画布。") }
+        guard let g = PawSticker.context(480) else { throw PetFailure(PawL10n.tr("无法创建表情画布。", "Could not create a sticker canvas.")) }
         let phase = CGFloat(step) * 2 * .pi / CGFloat(count)
         let motion = StickerMotion(beat.move, step: step, phase: phase)
         let ink = StickerInk(g: g, phase: phase, palette: palette)
@@ -284,7 +284,7 @@ extension PawStickerScene {
         g.restoreGState()
         ink.foreground(beat: beat, prop: prop, left: left, centerX: cx)
         if !caption.isEmpty { PawSticker.drawLabel(caption, in: g) }
-        guard let result = g.makeImage() else { throw PetFailure("无法生成表情。") }
+        guard let result = g.makeImage() else { throw PetFailure(PawL10n.tr("无法生成表情。", "Could not create the sticker.")) }
         return result
     }
 }

@@ -18,7 +18,7 @@ final class PawPhotoDrop {
         panel.allowedContentTypes = PhotoSource.types
         panel.allowsMultipleSelection = true
         panel.message = PhotoSource.selectionHint
-        panel.prompt = "选择照片"
+        panel.prompt = PawL10n.tr("选择照片", "Choose photos")
         guard panel.runModal() == .OK else { return [] }
         return panel.urls
     }
@@ -41,6 +41,9 @@ final class PawPhotoDrop {
     private func receive(_ url: URL?, at index: Int) {
         if let url, url.isFileURL { slots[index] = url }
         remaining -= 1
-        if remaining == 0 { finish(slots.compactMap { $0 }) }
+        if remaining == 0 {
+            let photos = slots.compactMap { $0 }
+            finish(photos.count == slots.count ? photos : [])
+        }
     }
 }

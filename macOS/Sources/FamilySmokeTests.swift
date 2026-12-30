@@ -205,9 +205,9 @@ extension Family {
             print("Codex pointer preferences, display edges and independent targets OK")
 #endif
             self.appState.onSetPawCursor?(true)
-            precondition(self.pawCursorEnabled && self.desktopSettings().item(withTitle: "爪爪指针")?.state == .on)
+            precondition(self.pawCursorEnabled && self.desktopSettings().item(withTitle: PawL10n.tr("爪爪指针", "Paw cursor"))?.state == .on)
             self.togglePawCursor()
-            precondition(!self.appState.pawCursorEnabled && self.desktopSettings().item(withTitle: "爪爪指针")?.state == .off)
+            precondition(!self.appState.pawCursorEnabled && self.desktopSettings().item(withTitle: PawL10n.tr("爪爪指针", "Paw cursor"))?.state == .off)
             print("Paw cursor defaults, assets, hotspots, settings and menu sync OK (43 native roles, animation strips, lossless restore)")
         }
     }
@@ -307,11 +307,11 @@ extension Family {
                 precondition(index>=0 && menu.item(at:index)?.state==expected)
                 menu.performActionForItem(at:index)
             }
-            select("高帧率跟随",.off)
+            select(PawL10n.tr("高帧率跟随", "High refresh rate"),.off)
             precondition(state.highFrameRate && state.expandedMotion)
             checkRate(.fast,120)
             for expanded in [true,false] {
-                if !expanded {select("动作扩帧",.on)}
+                if !expanded {select(PawL10n.tr("动作扩帧", "Extra poses"),.on)}
                 precondition(state.expandedMotion == expanded)
                 for pet in Pet.allCases {
                     for run in [0.0,1.0] {
@@ -325,7 +325,77 @@ extension Family {
             print("60/120 Hz tracking, 60 FPS painting, idle rates, 48/60 artwork and menu sync OK")
         }
     }
+    @MainActor private func testLanguage() {
+        // --check uses a fresh defaults suite, just like a first launch.
+        precondition(appState.language == .system && PawL10n.preference == .system)
+        prefs.set("unknown", forKey: PawL10n.storageKey)
+        precondition(PawL10n.preference == .system)
+        prefs.removeObject(forKey: PawL10n.storageKey)
+        let draft = PawStickerDraft(member: .builtin(.bai))
+        draft.editCaption("My caption")
+        draft.select(1)
+        draft.editCaption("")
+        for selected in [PawLanguage.zhHans, .en, .system] {
+            appState.setLanguage(selected)
+            precondition(appState.language == selected && PawL10n.preference == selected)
+            draft.refreshLanguage()
+            precondition(draft.featured.count == 18 && draft.featured[0].caption == "My caption" && draft.featured[1].caption.isEmpty)
+            precondition(draft.featured[2].caption == PawL10n.tr("在敲了", "Typing…"))
+            precondition(draft.featured.allSatisfy { $0.caption.count <= 12 })
+            let sample = PawStickerComposer.local("Wave, then a shy kiss, pink background, caption ‘Miss you’")
+            guard let sample, case .scene(let scene) = sample.art else { preconditionFailure("Missing sticker example") }
+            precondition(sample.caption == "Miss you" && scene.beats.map(\.move) == [.wave, .kiss] && scene.palette == .pink)
+            precondition(PawStickerScene.Move.wave.rawValue == "挥爪" && PawStickerScene.label("挥爪") == PawL10n.tr("挥爪", "Wave"))
+            let serialized = try! JSONEncoder().encode(scene)
+            precondition((try? JSONDecoder().decode(PawStickerScene.self, from: serialized)) == scene)
+        }
+        print("System language default, saved choices, sticker ideas, localized labels and custom captions OK")
+    }
+
+    @MainActor private func testPhotoRoster() {
+        precondition(smoke && PetRecord.testing && PetRecord.list().isEmpty)
+        let original = activeRoster
+        defer { applyRoster(original, persist: false, animateShift: false) }
+        do {
+            let record = PetRecord(id: UUID().uuidString.lowercased(), name: "Demo", dog: false)
+            let member = RosterMember.custom(id: record.id)
+            let sheets = try Atlas.suffixes.map { suffix in
+                let url = Bundle.main.url(forResource: "fan" + suffix, withExtension: "png", subdirectory: "Portraits")!
+                return try Data(contentsOf: url)
+            }
+            try record.install(sheets)
+            appState.refreshRecords()
+            applyRoster(ActiveRoster(members: [member]), persist: false)
+            guard let photo = PhotoPet.current else { preconditionFailure("Missing desktop photo pet") }
+            precondition(photo.record == record && photo.frames.count == 48 && !photo.hasInbetweens)
+            guard let artwork = PawActionArtwork(member: member, photo: photo) else { preconditionFailure("Missing photo frames") }
+            precondition(artwork.poses == Array(PawCustomAction.poses.prefix(48)))
+            let wave = PawL10n.tr("挥爪", "Wave")
+            precondition(artwork.poses[3] == wave && artwork.poses[8] == PawL10n.tr("左爪打字", "Type left"))
+            precondition(PawCustomAction.prompt(poses: artwork.poses).contains("4 " + wave))
+            precondition(PawCustomAction.highFive.beats[2].label(in: artwork.poses) == wave)
+            precondition(PawPortraitSource(member: member, custom: photo) != nil)
+            let renamed = try record.renamed("Renamed")
+            appState.profileChanged(record.id)
+            precondition(PhotoPet.current?.record == renamed && activeRoster.members == [member])
+            applyRoster(original, persist: false)
+            precondition(PhotoPet.current == nil)
+            applyRoster(ActiveRoster(members: [member]), persist: false)
+            precondition(PhotoPet.current?.record == renamed)
+            // Simulate removing only our fixture in --check's temporary library.
+            try FileManager.default.removeItem(at: renamed.checkedFolder())
+            appState.profileChanged(record.id)
+            precondition(PhotoPet.current == nil && activeRoster.members == [.builtin(.bai)])
+            precondition(appState.customRecords.isEmpty && PetRecord.list().isEmpty)
+        } catch { preconditionFailure("Photo roster failed: \(error)") }
+        print("Desktop photo pet, sharing, rename, reload and removal OK")
+    }
+
     func test(){
+        MainActor.assumeIsolated {
+            self.testLanguage()
+            self.testPhotoRoster()
+        }
         testPawCursor()
         testFrameOptions()
         let originalMode=mode
@@ -366,16 +436,16 @@ extension Family {
             precondition(cast == (selection==0 ? Pet.allCases:[Pet.allCases[selection-1]]))
             menuNeedsUpdate(menu)
             precondition(menu.items.first{$0.action == #selector(selectPet(_:)) && $0.state == .on}?.tag==selection)
-            precondition(menu.item(withTitle:"桌面互动")?.submenu?.items.count==PhotoActivity.allCases.count)
+            precondition(menu.item(withTitle:PawL10n.tr("桌面互动", "Pet actions"))?.submenu?.items.count==PhotoActivity.allCases.count)
             for b in active {b.sprite.displayIfNeeded()}
         }
         menuNeedsUpdate(menu)
         precondition(menu.items.allSatisfy { !$0.title.contains("订单") && !$0.title.contains("照片") && !$0.title.contains("档案") })
-        precondition(menu.item(withTitle:"宠物叫声…") != nil)
+        precondition(menu.item(withTitle:PawL10n.tr("宠物叫声…", "Pet sounds…")) != nil)
         MainActor.assumeIsolated {
             let actions = NSMenu()
             self.addAIItems(to: actions)
-            precondition(actions.items.contains { $0.title.contains("AI 互联") })
+            precondition(actions.items.contains { $0.title.contains(PawL10n.tr("AI 互联", "AI Hub")) })
             precondition(self.appState.bridgeHub === self.bridgeHub && !self.bridgeHub.settings.enabled)
             precondition(SettingsTab.allCases == [.desktop, .ai, .plugins, .maker])
         }

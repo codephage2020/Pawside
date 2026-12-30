@@ -10,9 +10,13 @@ struct PawAIHubView: View {
     @PawViewState private var showPermissions = false
     @PawViewState private var checking = false
 
-    private enum StopAction: String, Identifiable {
-        case connection = "关闭本机连接", replies = "关闭提问和传话"
+    private enum StopAction: Identifiable {
+        case connection, replies
         var id: Self { self }
+        var title: String {
+            self == .connection ? PawL10n.tr("关闭本机连接？", "Turn off the local connection?")
+                                : PawL10n.tr("关闭提问和传话？", "Turn off questions and messages?")
+        }
     }
 
     private var setup: PawAgentSetup { PawAgentSetup(cliPath: PawBridgePaths.bundledCLIPath) }
@@ -49,7 +53,7 @@ struct PawAIHubView: View {
                 PawCodexDesktopGuide(state: state, hub: hub, setup: setup, activity: nil)
                     .padding(.horizontal, 12)
                 if !hub.settings.enabled {
-                    Text("开启本机连接后，可单独接入 Claude Code、输入法或其他 MCP 助手。")
+                    Text(PawL10n.tr("开启本机连接后，可单独接入 Claude Code、输入法或其他 MCP 助手。", "Turn on the local connection to link Claude Code, an input method or another MCP agent."))
                         .font(.system(size: 12))
                         .foregroundStyle(PawTheme.muted)
                         .padding(.horizontal, 12)
@@ -58,13 +62,13 @@ struct PawAIHubView: View {
         }
         .foregroundStyle(PawTheme.ink)
         .alert(item: $pendingStop) { action in
-            Alert(title: Text(action.rawValue + "？"),
-                  message: Text("会结束当前提问和传话，并清除排队中的补充和本机草稿。请先复制需要保留的文字。"),
-                  primaryButton: .destructive(Text("确认关闭")) {
+            Alert(title: Text(action.title),
+                  message: Text(PawL10n.tr("会结束当前提问和传话，并清除排队中的补充和本机草稿。请先复制需要保留的文字。", "This ends open questions and messages, and clears queued instructions and local drafts. Copy any text you want to keep first.")),
+                  primaryButton: .destructive(Text(PawL10n.tr("确认关闭", "Turn off"))) {
                       hub.updateSettings {
                           if action == .connection { $0.enabled = false } else { $0.allowInteractiveAsk = false }
                       }
-                  }, secondaryButton: .cancel(Text("保留")))
+                  }, secondaryButton: .cancel(Text(PawL10n.tr("保留", "Keep on"))))
         }
     }
 
@@ -101,32 +105,32 @@ struct PawAIHubView: View {
                     .background(Circle().fill(hub.isRunning ? PawTheme.mintSoft : PawTheme.well))
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 10) {
-                        Text("本机连接").font(.system(size: 15, weight: .semibold))
+                        Text(PawL10n.tr("本机连接", "Local connection")).font(.system(size: 15, weight: .semibold))
                         if hub.isRunning {
-                            Label(hub.quiet ? "桌面静默，消息在这里" : "已开启", systemImage: hub.quiet ? "moon.fill" : "checkmark.circle.fill")
+                            Label(hub.quiet ? PawL10n.tr("桌面静默，消息在这里", "Quiet mode · messages here") : PawL10n.tr("已开启", "On"), systemImage: hub.quiet ? "moon.fill" : "checkmark.circle.fill")
                                 .font(.system(size: 11.5, weight: .medium)).foregroundStyle(PawTheme.mint)
                         }
                     }
                     if hub.settings.enabled && !hub.isRunning {
-                        Text("连接失败。请确认只打开了一份爪爪，再试一次。")
+                        Text(PawL10n.tr("连接失败。请确认只打开了一份爪爪，再试一次。", "Connection failed. Keep one copy of Pawside open and retry."))
                             .font(.system(size: 12.5)).foregroundStyle(PawTheme.danger)
                     } else {
-                        Text("同一 Mac 账户下的应用可查看宠物、任务、气泡和输入提示。助手名称由对方提供，请只向信任的助手回复。")
+                        Text(PawL10n.tr("同一 Mac 账户下的应用可查看宠物、任务、气泡和输入提示。助手名称由对方提供，请只向信任的助手回复。", "Apps in this Mac account can see pets, tasks, bubbles and typing hints. Agents supply their own names. Reply only to agents you trust."))
                             .font(.system(size: 12.5)).lineSpacing(2).foregroundStyle(PawTheme.muted)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 Spacer(minLength: 0)
                 if hub.isRunning {
-                    Button(checking ? "检查中…" : (codexTool == nil ? "检查连接" : "检查 Codex"), action: checkConnection)
+                    Button(checking ? PawL10n.tr("检查中…", "Checking…") : (codexTool == nil ? PawL10n.tr("检查连接", "Check connection") : PawL10n.tr("检查 Codex", "Check Codex")), action: checkConnection)
                         .buttonStyle(PawSoftButtonStyle(compact: true)).disabled(checking || state.registrationPending)
                         .fixedSize()
-                        .help(codexTool.map { "检查本机连接，并用 \($0.path) 查询爪爪的登记路径。仅查看，不添加。" }
-                              ?? "用内置工具检查本机连接")
+                        .help(codexTool.map { PawL10n.tr("检查本机连接，并用 \($0.path) 查询爪爪的登记路径。仅查看，不添加。", "Check the connection and read the registered Pawside path using \($0.path).") }
+                              ?? PawL10n.tr("用内置工具检查本机连接", "Check the connection with Pawside’s built-in tool"))
                 } else if hub.settings.enabled {
-                    Button("重试") { hub.retryConnection() }.buttonStyle(PawSoftButtonStyle(compact: true))
+                    Button(PawL10n.tr("重试", "Retry")) { hub.retryConnection() }.buttonStyle(PawSoftButtonStyle(compact: true))
                 }
-                toggle(\.enabled, label: "允许本机应用连接")
+                toggle(\.enabled, label: PawL10n.tr("允许本机应用连接", "Allow local apps to connect"))
             }
         }
     }
@@ -158,8 +162,8 @@ struct PawAIHubView: View {
                 state.codexDesktop = desktop
                 state.codexGuidance = guidance
                 if hub.plugins.entry(PawPlugin.codexID) == nil {
-                    let note = registration.succeeded ? "MCP 已登记。可安装「\(PawPlugin.codexName)」插件跟随桌面任务。" :
-                        registration == .unregistered ? "本机连接正常。请在「\(PawPlugin.codexName)」插件里选择连接方式。" : registration.message
+                    let note = registration.succeeded ? PawL10n.tr("MCP 已登记。可安装「\(PawPlugin.codexName)」插件跟随桌面任务。", "MCP registered. Install the \(PawPlugin.codexName) plugin to follow desktop tasks.") :
+                        registration == .unregistered ? PawL10n.tr("本机连接正常。请在「\(PawPlugin.codexName)」插件里选择连接方式。", "Connected. Choose a connection method in the \(PawPlugin.codexName) plugin.") : registration.message
                     state.showToast(note, error: !registration.succeeded && registration != .unregistered)
                     return
                 }
@@ -167,7 +171,7 @@ struct PawAIHubView: View {
                 state.showToast(feedback.message, error: feedback.error)
                 return
             }
-            state.showToast(ok ? "本机工具已成功读取桌宠状态" : "本机工具连接失败，请重新开启连接", error: !ok)
+            state.showToast(ok ? PawL10n.tr("本机工具已成功读取桌宠状态", "The local tool read your pet’s status") : PawL10n.tr("本机工具连接失败，请重新开启连接", "The local tool could not connect. Turn the connection off and on again."), error: !ok)
         }
     }
 
@@ -179,8 +183,8 @@ struct PawAIHubView: View {
                         Label(hint.source, systemImage: "keyboard").font(.system(size: 13, weight: .medium))
                         if let badge = hint.badge { Text(verbatim: badge).foregroundStyle(PawTheme.mint) }
                         Spacer()
-                        if hint.copyOnPick && !hint.suggestions.isEmpty { caption("点击建议复制，按 ⌘V 粘贴") }
-                        close("收起输入提示") {
+                        if hint.copyOnPick && !hint.suggestions.isEmpty { caption(PawL10n.tr("点击建议复制，按 ⌘V 粘贴", "Click a suggestion to copy it. Paste with ⌘V.")) }
+                        close(PawL10n.tr("收起输入提示", "Dismiss typing hint")) {
                             if hub.activeIMEHint == hint { hub.dismissIMEHint() }
                         }
                     }
@@ -206,7 +210,7 @@ struct PawAIHubView: View {
                         Label(item.source, systemImage: item.mood.symbol).foregroundStyle(PawTheme.accent)
                         if let title = item.title { Text(verbatim: title).fontWeight(.semibold) }
                         Spacer()
-                        close("收起消息") { if hub.activeBubble == item { hub.dismissBubble(id: item.id) } }
+                        close(PawL10n.tr("收起消息", "Dismiss message")) { if hub.activeBubble == item { hub.dismissBubble(id: item.id) } }
                     }
                     Text(verbatim: item.text).font(.system(size: 15)).textSelection(.enabled)
                     if let note = item.subtitle { caption(note) }
@@ -237,7 +241,7 @@ struct PawAIHubView: View {
                                 ProgressView(value: value).tint(PawTheme.mint).frame(width: 100)
                                 Text(value, format: .percent.precision(.fractionLength(0))).monospacedDigit()
                             }
-                            close("收起这条进度") { hub.clearStatus(id: status.id) }
+                            close(PawL10n.tr("收起这条进度", "Hide this update")) { hub.clearStatus(id: status.id) }
                         }
                     }
                 }
@@ -271,19 +275,21 @@ struct PawAIHubView: View {
         PawCard(padding: 18) {
             DisclosureGroup(isExpanded: $showPermissions) {
                 VStack(spacing: 16) {
-                    option(\.allowInteractiveAsk, "提问和传话", "让助手等待你的选项或文字回复。应用名称由对方提供，请核对后再发送。")
-                    option(\.quietDuringFocus, "专注时保持安静", "专注期间隐藏桌面消息并暂停提示音。点菜单栏图标仍可回复。")
-                    option(\.showIMESwitchBadge, "输入法切换提示", "显示系统输入源名称和语言标记。只读取输入源信息，输入文字留在原应用。")
-                    option(\.enableSoundCues, "允许提示音", "收到带声音的提问和消息时，让桌宠轻声叫一下。")
+                    option(\.allowInteractiveAsk, PawL10n.tr("提问和传话", "Questions and messages"), PawL10n.tr("让助手等待你的选项或文字回复。应用名称由对方提供，请核对后再发送。", "Let agents wait for your choice or reply. Apps provide their own names. Check the recipient before sending."))
+                    option(\.quietDuringFocus, PawL10n.tr("专注时保持安静", "Quiet during Focus"), PawL10n.tr("专注期间隐藏桌面消息并暂停提示音。点菜单栏图标仍可回复。", "Hide desktop messages and mute alerts during Focus. You can reply from the menu bar."))
+                    option(\.showIMESwitchBadge, PawL10n.tr("输入法切换提示", "Input source badge"), PawL10n.tr("显示系统输入源名称和语言标记。只读取输入源信息，输入文字留在原应用。", "Show the input source name and language. Typed text stays in your app."))
+                    option(\.enableSoundCues, PawL10n.tr("允许提示音", "Sound alerts"), PawL10n.tr("收到带声音的提问和消息时，让桌宠轻声叫一下。", "Let your pet chirp when a message or question requests a sound."))
                     Divider()
-                    option(\.allowShortcuts, "快捷指令与系统链接", "允许来自网址或本机通知的短消息、进度和表情。任何网站都可能请求打开链接。")
-                    option(\.shareFrontmostApp, "共享当前应用标识", "允许同一账户的连接读取前台应用的标识符。")
-                    option(\.allowControls, "允许控制桌宠和专注计时", "允许本机连接切换宠物、显示或隐藏桌宠、控制游戏与专注时间。")
-                    option(\.allowActionCreation, "允许助手画新动作", "让本机连接获取出场宠物的四张外观参考图，生成、添加和试播动作。助手可能使用云端生图。使用爪爪的生图 API 时，每次都会请你确认。")
+                    option(\.allowShortcuts, PawL10n.tr("快捷指令与系统链接", "Shortcuts and links"), PawL10n.tr("允许来自网址或本机通知的短消息、进度和表情。任何网站都可能请求打开链接。", "Accept short messages, progress and moods from URLs or local notifications. Any site can request to open a link."))
+                    option(\.shareFrontmostApp, PawL10n.tr("共享当前应用标识", "Share active app ID"), PawL10n.tr("允许同一账户的连接读取前台应用的标识符。", "Let connections in this Mac account read the frontmost app’s identifier."))
+                    option(\.allowControls, PawL10n.tr("允许控制桌宠和专注计时", "Pet and Focus controls"), PawL10n.tr("允许本机连接切换宠物、显示或隐藏桌宠、控制游戏与专注时间。", "Let connected apps change, show and hide pets and control games and the focus timer."))
+                    option(\.allowActionCreation, PawL10n.tr("允许助手画新动作", "Let agents draw new actions"),
+                           PawL10n.tr("助手可读取出场宠物的四张参考图、添加和试播动作，可能使用云端服务。使用爪爪的生图 API 时，每次都会请你确认。",
+                                      "Agents can read four reference poses, use cloud services, and add and play new actions. Using Pawside’s image API requires your approval each time."))
                 }
                 .padding(.top, 14)
             } label: {
-                Label("互动与隐私", systemImage: "hand.raised").font(.system(size: 14, weight: .semibold))
+                Label(PawL10n.tr("互动与隐私", "Interaction and privacy"), systemImage: "hand.raised").font(.system(size: 14, weight: .semibold))
             }
         }
     }
@@ -293,9 +299,9 @@ struct PawAIHubView: View {
             DisclosureGroup(isExpanded: $showActivity) {
                 VStack(alignment: .leading, spacing: 11) {
                     HStack {
-                        caption("最近 60 条动态仅保留在内存中。关闭本机连接会清空记录和回执。")
+                        caption(PawL10n.tr("最近 60 条动态仅保留在内存中。关闭本机连接会清空记录和回执。", "The last 60 events stay in memory. Turning off the connection clears events and receipts."))
                         Spacer()
-                        Button("清空动态") { hub.clearActivity() }.buttonStyle(PawSoftButtonStyle(compact: true))
+                        Button(PawL10n.tr("清空动态", "Clear activity")) { hub.clearActivity() }.buttonStyle(PawSoftButtonStyle(compact: true))
                     }
                     ForEach(hub.recentEvents.suffix(12).reversed()) { event in
                         HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -307,44 +313,44 @@ struct PawAIHubView: View {
                     }
                 }.padding(.top, 12)
             } label: {
-                Label("最近动态", systemImage: "clock.arrow.circlepath").font(.system(size: 14, weight: .semibold))
+                Label(PawL10n.tr("最近动态", "Recent activity"), systemImage: "clock.arrow.circlepath").font(.system(size: 14, weight: .semibold))
             }
         }
     }
 
     private func description(_ event: PawBridgeEvent) -> String {
         switch event.type {
-        case "bridge.started": return "已开启本机连接"
-        case "status.updated": return event.payload["label"] ?? "更新了进度"
-        case "status.cleared": return "收起了进度"
-        case "say": return event.payload["text"] ?? "收到消息"
-        case "ask.queued": return "提问已排队"
-        case "ask.opened": return "等待你的回复"
+        case "bridge.started": return PawL10n.tr("已开启本机连接", "Local connection enabled")
+        case "status.updated": return event.payload["label"] ?? PawL10n.tr("更新了进度", "Progress updated")
+        case "status.cleared": return PawL10n.tr("收起了进度", "Progress hidden")
+        case "say": return event.payload["text"] ?? PawL10n.tr("收到消息", "Message received")
+        case "ask.queued": return PawL10n.tr("提问已排队", "Question queued")
+        case "ask.opened": return PawL10n.tr("等待你的回复", "Waiting for your reply")
         case "ask.resolved": return outcome(event)
-        case "listen.opened": return "正在等你传话"
+        case "listen.opened": return PawL10n.tr("正在等你传话", "Waiting for a message")
         case "listen.closed": return outcome(event)
-        case "codex.started": return "开始跟随这轮任务"
-        case "codex.queued": return "补充已排队"
-        case "codex.collected": return "Codex 已取走补充"
-        case "codex.closed": return "已停止跟随"
-        case "codex.finished": return "任务已完成"
-        case "ime.hint": return "收到输入提示"
-        case "ime.picked": return "已选取输入建议"
-        case "ime.changed": return "切换了输入法"
-        case "act": return event.payload["ok"] == "true" ? "桌宠做了个动作" : "动作未执行"
-        case "roster.changed": return "出场的宠物变了"
-        case "focus.changed": return "专注状态已更新"
-        default: return "状态已更新"
+        case "codex.started": return PawL10n.tr("开始跟随这轮任务", "Following this task")
+        case "codex.queued": return PawL10n.tr("补充已排队", "Instructions queued")
+        case "codex.collected": return PawL10n.tr("Codex 已取走补充", "Codex received your instructions")
+        case "codex.closed": return PawL10n.tr("已停止跟随", "Stopped following")
+        case "codex.finished": return PawL10n.tr("任务已完成", "Task complete")
+        case "ime.hint": return PawL10n.tr("收到输入提示", "Typing hint received")
+        case "ime.picked": return PawL10n.tr("已选取输入建议", "Suggestion selected")
+        case "ime.changed": return PawL10n.tr("切换了输入法", "Input source changed")
+        case "act": return event.payload["ok"] == "true" ? PawL10n.tr("桌宠做了个动作", "Action played") : PawL10n.tr("动作未执行", "Action skipped")
+        case "roster.changed": return PawL10n.tr("出场的宠物变了", "Desktop pets changed")
+        case "focus.changed": return PawL10n.tr("专注状态已更新", "Focus updated")
+        default: return PawL10n.tr("状态已更新", "Status updated")
         }
     }
 
     private func outcome(_ event: PawBridgeEvent) -> String {
         switch event.payload["status"] {
-        case "answered": return "已回复"
-        case "received": return "已传话"
-        case "timeout": return "等待已超时"
-        case "dismissed": return "已略过"
-        default: return "等待已结束"
+        case "answered": return PawL10n.tr("已回复", "Replied")
+        case "received": return PawL10n.tr("已传话", "Message sent")
+        case "timeout": return PawL10n.tr("等待已超时", "Timed out")
+        case "dismissed": return PawL10n.tr("已略过", "Skipped")
+        default: return PawL10n.tr("等待已结束", "Wait ended")
         }
     }
 }
@@ -384,7 +390,16 @@ private struct PawInboxMeadow: View {
 
 private struct PawLocalPreview: View {
     @ObservedObject var state: AppState
-    private enum Example: String, CaseIterable { case ask = "帮我选", work = "报进度", ime = "输入建议" }
+    private enum Example: CaseIterable {
+        case ask, work, ime
+        var title: String {
+            switch self {
+            case .ask: return PawL10n.tr("帮我选", "Ask")
+            case .work: return PawL10n.tr("报进度", "Progress")
+            case .ime: return PawL10n.tr("输入建议", "Hints")
+            }
+        }
+    }
     @PawViewState private var example: Example = .ask
     @PawViewState private var selection: String?
     @PawViewState private var run = 0
@@ -406,13 +421,13 @@ private struct PawLocalPreview: View {
                 PawInboxMeadow(state: state, selector: nil, mood: mood, nonce: run)
                 VStack(alignment: .leading, spacing: 15) {
                     HStack(spacing: 10) {
-                        Label("本机演示", systemImage: "play.circle")
+                        Label(PawL10n.tr("本机演示", "Local demo"), systemImage: "play.circle")
                             .font(.system(size: 12, weight: .semibold)).foregroundStyle(PawTheme.muted)
                             .fixedSize()
                         if example == .ask && !state.isFocusing {
                             Button { state.startMeadowDemo() } label: {
                                 HStack(spacing: 4) {
-                                    Text("到草坪体验")
+                                    Text(PawL10n.tr("到草坪体验", "Try in meadow"))
                                     Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .semibold))
                                 }
                                 .font(.system(size: 12, weight: .semibold))
@@ -421,12 +436,12 @@ private struct PawLocalPreview: View {
                                 .background(PawTheme.accentSoft, in: Capsule())
                             }
                             .buttonStyle(.plain).fixedSize()
-                            .help("在草坪上和桌宠选一次周末去处，答案只留在本机")
+                            .help(PawL10n.tr("在草坪上和桌宠选一次周末去处，答案只留在本机", "Choose a weekend trip with your pet. Your answer stays on this Mac."))
                         }
                         Spacer(minLength: 2)
                         HStack(spacing: 3) {
                             ForEach(Example.allCases, id: \.self) { choice in
-                                Button(choice.rawValue) { start(choice) }
+                                Button(choice.title) { start(choice) }
                                     .buttonStyle(PawDemoTab(selected: choice == example))
                                     .accessibilityAddTraits(choice == example ? .isSelected : [])
                             }
@@ -438,8 +453,8 @@ private struct PawLocalPreview: View {
                             VStack(alignment: .leading, spacing: 10) {
                                 Text(verbatim: selection).font(.system(size: 17, weight: .semibold))
                                 HStack(spacing: 12) {
-                                    Text("这次演示只在小屋里进行。").font(.system(size: 12)).foregroundStyle(PawTheme.muted)
-                                    Button("再试一次") { start(example) }.buttonStyle(PawSoftButtonStyle(compact: true))
+                                    Text(PawL10n.tr("这次演示只在小屋里进行。", "This demo runs inside the house.")).font(.system(size: 12)).foregroundStyle(PawTheme.muted)
+                                    Button(PawL10n.tr("再试一次", "Try again")) { start(example) }.buttonStyle(PawSoftButtonStyle(compact: true))
                                 }
                             }
                         } else {
@@ -463,20 +478,20 @@ private struct PawLocalPreview: View {
         switch example {
         case .ask:
             VStack(alignment: .leading, spacing: 12) {
-                Text("周末想去哪儿？来选一个吧。").font(.system(size: 18, weight: .semibold))
+                Text(PawL10n.tr("周末想去哪儿？来选一个吧。", "Where should we go this weekend?")).font(.system(size: 18, weight: .semibold))
                 HStack(spacing: 12) {
-                    Button("去公园散步") { choose("选好了，周末去公园散步！") }.buttonStyle(PawPrimaryButtonStyle())
-                    Button("去看展") { choose("选好了，周末去看展！") }.buttonStyle(PawSoftButtonStyle())
+                    Button(PawL10n.tr("去公园散步", "A park walk")) { choose(PawL10n.tr("选好了，周末去公园散步！", "A walk in the park it is!")) }.buttonStyle(PawPrimaryButtonStyle())
+                    Button(PawL10n.tr("去看展", "The gallery")) { choose(PawL10n.tr("选好了，周末去看展！", "We’re off to the gallery!")) }.buttonStyle(PawSoftButtonStyle())
                 }
             }
         case .work:
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text(progress == 100 ? "行程整理好了，出发吧！" : "正在整理周末行程…")
+                    Text(progress == 100 ? PawL10n.tr("行程整理好了，出发吧！", "Plans ready. Let’s go!") : PawL10n.tr("正在整理周末行程…", "Planning our weekend…"))
                         .font(.system(size: 17, weight: .semibold))
                     Spacer()
                     if progress == 100 {
-                        Button("重播") { start(.work) }.buttonStyle(PawSoftButtonStyle(compact: true))
+                        Button(PawL10n.tr("重播", "Replay")) { start(.work) }.buttonStyle(PawSoftButtonStyle(compact: true))
                     } else {
                         Text("\(progress)%").monospacedDigit()
                     }
@@ -486,8 +501,8 @@ private struct PawLocalPreview: View {
             }
         case .ime:
             VStack(alignment: .leading, spacing: 12) {
-                Text("“周末见” 用英文怎么说？").font(.system(size: 17, weight: .semibold))
-                Button { choose("选中了 “See you this weekend!”") } label: {
+                Text(PawL10n.tr("“周末见” 用英文怎么说？", "How do I say “周末见” in English?")).font(.system(size: 17, weight: .semibold))
+                Button { choose(PawL10n.tr("选中了 “See you this weekend!”", "You picked “See you this weekend!”")) } label: {
                     Label("See you this weekend!", systemImage: "character.bubble")
                 }
                 .buttonStyle(PawSoftButtonStyle())
@@ -783,10 +798,10 @@ private struct PawConnectionGuide: View {
                     HStack(spacing: 10) {
                         Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(PawTheme.muted)
-                        Label("连接其他应用", systemImage: "link.badge.plus")
+                        Label(PawL10n.tr("连接其他应用", "Connect other apps"), systemImage: "link.badge.plus")
                             .font(.system(size: 14, weight: .semibold))
                         Spacer()
-                        Text("助手、输入法与快捷指令").font(.system(size: 12)).foregroundStyle(PawTheme.muted)
+                        Text(PawL10n.tr("助手、输入法与快捷指令", "Agents, input methods and Shortcuts")).font(.system(size: 12)).foregroundStyle(PawTheme.muted)
                     }.contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -799,10 +814,10 @@ private struct PawConnectionGuide: View {
         }
         .alert(item: $pending) { registration in
             let name = registration.host.rawValue
-            return Alert(title: Text("添加到 \(name)？"),
-                         message: Text("会调用 \(registration.executable.path) 在当前用户的 \(name) 配置中添加 pawside。助手可以通过爪爪报告进度、向你提问，并接收你主动发出的回复。"),
-                         primaryButton: .default(Text("添加爪爪")) { register(registration) },
-                         secondaryButton: .cancel(Text("取消")))
+            return Alert(title: Text(PawL10n.tr("添加到 \(name)？", "Add Pawside to \(name)?")),
+                         message: Text(PawL10n.tr("会调用 \(registration.executable.path) 在当前用户的 \(name) 配置中添加 pawside。助手可以通过爪爪报告进度、向你提问，并接收你主动发出的回复。", "This runs \(registration.executable.path) to add pawside to your \(name) configuration. The agent can report progress, ask questions and receive replies you choose to send.")),
+                         primaryButton: .default(Text(PawL10n.tr("添加爪爪", "Add Pawside"))) { register(registration) },
+                         secondaryButton: .cancel(Text(PawL10n.tr("取消", "Cancel"))))
         }
     }
 
@@ -813,7 +828,7 @@ private struct PawConnectionGuide: View {
             VStack(alignment: .leading, spacing: 13) {
                 HStack {
                     if illustrated {
-                        Text("连接应用").font(.system(size: 15, weight: .semibold))
+                        Text(PawL10n.tr("连接应用", "Connect an app")).font(.system(size: 15, weight: .semibold))
                     } else {
                         Button { openDuringTask = false; details = false } label: {
                             Label("收起", systemImage: "chevron.up").font(.system(size: 13, weight: .medium))

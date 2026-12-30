@@ -49,7 +49,7 @@ extension Family {
         if paused { paused = false; show() }
         if activeRoster.members == [member] && pendingRoster == nil {
             let name = activeRoster.title(records: PetRecord.list())
-            MainActor.assumeIsolated { self.appState.showToast("「\(name)」正在值班中～") }
+            MainActor.assumeIsolated { self.appState.showToast(PawL10n.tr("「\(name)」正在值班中～", "\(name) is already on your desktop.")) }
             return
         }
         applyRoster(ActiveRoster(members: [member]), forceStyle: forceStyle)
@@ -85,8 +85,8 @@ extension Family {
         let total = Double(shiftAutoMinutes) * 60.0
         let remaining = max(0, total - (now() - lastAutoShiftAt))
         let mins = Int(ceil(remaining / 60.0))
-        if mins <= 1 { return "即将自动换班" }
-        return "约 \(mins) 分钟后换班"
+        if mins <= 1 { return PawL10n.tr("即将自动换班", "Switching pets soon") }
+        return PawL10n.tr("约 \(mins) 分钟后换班", "Next pet in about \(mins) min")
     }
 
     func checkAutoShift() {
@@ -187,7 +187,7 @@ extension Family {
         lastMove = t
         MainActor.assumeIsolated {
             self.appState.isShifting = true
-            self.appState.showToast("换班中：\(outgoing.name) → \(incoming.name)（\(scenario.title)）", duration: 3.4)
+            self.appState.showToast(PawL10n.tr("换班中：\(outgoing.name) → \(incoming.name)（\(scenario.title)）", "\(outgoing.name) → \(incoming.name) · \(scenario.title)"), duration: 3.4)
         }
         if !clock.isRunning { startClock() }
         stepShiftChange(t)
@@ -282,8 +282,8 @@ extension Family {
     }
 
     func buildShiftMenu() -> NSMenu {
-        let m = NSMenu(title: "换班")
-        let nextItem = m.addItem(withTitle: activeRoster.members.count > 1 ? "编辑桌面小队…" : "立即轮换下一位", action: #selector(shiftNextAction), keyEquivalent: "")
+        let m = NSMenu(title: PawL10n.tr("换班", "Switch pets"))
+        let nextItem = m.addItem(withTitle: activeRoster.members.count > 1 ? PawL10n.tr("编辑桌面小队…", "Edit desktop squad…") : PawL10n.tr("立即轮换下一位", "Switch to next pet"), action: #selector(shiftNextAction), keyEquivalent: "")
         nextItem.target = self
         nextItem.image = NSImage(systemSymbolName: "arrow.left.arrow.right", accessibilityDescription: nil)
         m.addItem(.separator())
@@ -310,24 +310,24 @@ extension Family {
         }
 
         m.addItem(.separator())
-        let styleMenu = NSMenu(title: "换班剧情")
+        let styleMenu = NSMenu(title: PawL10n.tr("换班剧情", "Handoff"))
         for style in ShiftStyle.allCases {
             let si = styleMenu.addItem(withTitle: style.title, action: #selector(shiftPickStyle(_:)), keyEquivalent: "")
             si.target = self; si.tag = style.rawValue
             si.state = shiftStyle == style ? .on : .off
             si.image = NSImage(systemSymbolName: style.icon, accessibilityDescription: nil)
         }
-        let styleItem = NSMenuItem(title: "换班剧情 · \(shiftStyle.shortTitle)", action: nil, keyEquivalent: "")
+        let styleItem = NSMenuItem(title: PawL10n.tr("换班剧情 · \(shiftStyle.shortTitle)", "Handoff · \(shiftStyle.shortTitle)"), action: nil, keyEquivalent: "")
         styleItem.submenu = styleMenu
         m.addItem(styleItem)
 
-        let autoMenu = NSMenu(title: "自动定时换班")
-        for (mins, title) in [(0, "关闭"), (15, "每 15 分钟"), (30, "每 30 分钟"), (60, "每 60 分钟"), (120, "每 2 小时")] {
+        let autoMenu = NSMenu(title: PawL10n.tr("自动定时换班", "Auto-switch"))
+        for (mins, title) in [(0, PawL10n.tr("关闭", "Off")), (15, PawL10n.tr("每 15 分钟", "Every 15 minutes")), (30, PawL10n.tr("每 30 分钟", "Every 30 minutes")), (60, PawL10n.tr("每 60 分钟", "Every hour")), (120, PawL10n.tr("每 2 小时", "Every 2 hours"))] {
             let ai = autoMenu.addItem(withTitle: title, action: #selector(shiftPickAutoInterval(_:)), keyEquivalent: "")
             ai.target = self; ai.tag = mins
             ai.state = shiftAutoMinutes == mins ? .on : .off
         }
-        let autoTitle = shiftAutoMinutes > 0 ? "自动换班 · 每 \(shiftAutoMinutes) 分钟" : "自动定时换班"
+        let autoTitle = shiftAutoMinutes > 0 ? PawL10n.tr("自动换班 · 每 \(shiftAutoMinutes) 分钟", "Auto-switch · Every \(shiftAutoMinutes) min") : PawL10n.tr("自动定时换班", "Auto-switch")
         let autoItem = NSMenuItem(title: autoTitle, action: nil, keyEquivalent: "")
         autoItem.submenu = autoMenu
         m.addItem(autoItem)

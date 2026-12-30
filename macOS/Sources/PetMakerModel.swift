@@ -29,16 +29,15 @@ final class PetMakerModel: ObservableObject {
         let request = VNRecognizeAnimalsRequest()
         try? VNImageRequestHandler(cgImage: image, orientation: .up).perform([request])
         guard let results = request.results, results.count == 1,
-              let label = results.first?.labels.first, label.confidence >= 0.8 else { return nil }
+              let label = results.first?.labels.first, label.confidence >= 0.7 else { return nil }
         if label.identifier == VNAnimalIdentifier.cat.rawValue { return false }
         if label.identifier == VNAnimalIdentifier.dog.rawValue { return true }
         return nil
     }
 
     func choose(_ urls: [URL]) {
-        guard !urls.isEmpty, job == nil, !running else { return }
+        guard !urls.isEmpty, job == nil, !running, !stopping else { return }
         problem = nil
-        photos = []
         running = true
         work = Task {
             defer { running = false }
@@ -46,8 +45,8 @@ final class PetMakerModel: ObservableObject {
                 let selected = try await Self.read(urls)
                 let hint = await Self.animalHint(selected[0].thumbnail)
                 try Task.checkCancellation()
-                photos = selected
                 if let hint { dog = hint }
+                photos = selected
             } catch {
                 if !Task.isCancelled { problem = error.localizedDescription }
             }
@@ -64,17 +63,27 @@ final class PetMakerModel: ObservableObject {
         run(pending)
     }
 
-    func start(name: String, dog: Bool, api: PetMakerAPI? = nil, runtime: PetAgentRuntime? = nil) {
+    func start(name: String, dog: Bool, api: PetMakerAPI? = nil, runtime: PetAgentRuntime? = nil, previewFirst: Bool = false) {
         guard !running, job == nil, !photos.isEmpty else { return }
         let title = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard PetRecord.validName(title) else { problem = "请填写 1–16 个字的名字。"; return }
+        guard PetRecord.validName(title) else { problem = PawL10n.tr("请填写 1–16 个字的名字。", "Enter a name with 1–16 characters."); return }
         let record = PetRecord(id: UUID().uuidString.lowercased(), name: title, dog: dog)
-        let next = PetMakerJob(record: record, photoCount: photos.count, agent: api == nil ? runtime?.name ?? "手动工作区" : nil)
+        let next = PetMakerJob(record: record, photoCount: photos.count,
+                               agent: api == nil ? runtime?.name ?? PawL10n.tr("手动工作区", "Manual workspace") : nil,
+                               apiSettings: api?.settings, previewFirst: api != nil && previewFirst)
         run(next, creating: true, api: api, runtime: runtime)
     }
 
     func resume(api: PetMakerAPI? = nil) {
-        guard let job, !running, !installed else { return }
+        guard var job, !running, !installed, !stopping else { return }
+        if let api, !job.isAgent {
+            do {
+                try job.checkTaskEndpoint(api.settings.endpoint)
+                job.apiSettings = api.settings
+                try job.remember()
+            } catch { problem = error.localizedDescription; return }
+            self.job = job
+        }
         run(job, api: api)
     }
 
@@ -105,7 +114,8 @@ final class PetMakerModel: ObservableObject {
                     photos = images.compactMap { try? PhotoSource.Photo(jpeg: $0) }
                 }
                 try Task.checkCancellation()
-                let complete = try await maker.render(api: api) { [weak self] update in
+                let previewOnly = next.previewFirst == true && frames[0] == nil
+                let complete = try await maker.render(api: api, previewOnly: previewOnly, preserving: Set(frames.keys)) { [weak self] update in
                     guard let self, !Task.isCancelled else { return }
                     switch update {
                     case .drawing(let index):
@@ -126,7 +136,7 @@ final class PetMakerModel: ObservableObject {
                 }
             } catch {
                 if !Task.isCancelled {
-                    if error is URLError { problem = "网络连接中断。请检查网络，再继续未完成的动作。" }
+                    if error is URLError { problem = PawL10n.tr("网络连接中断。请检查网络，再继续未完成的动作。", "Check your connection and resume the unfinished groups.") }
                     else { problem = error.localizedDescription }
                 }
             }
@@ -149,7 +159,7 @@ final class PetMakerModel: ObservableObject {
             if !installed { try job?.stopAgent() }
             try job?.forget()
         } catch {
-            problem = "本机处理已停止，请检查工作区和本机目录的写入权限。"
+            problem = PawL10n.tr("本机处理已停止，请检查工作区和本机目录的写入权限。", "Processing stopped. Check that Pawside can write to the workspace and local folders.")
             return false
         }
         work = nil
