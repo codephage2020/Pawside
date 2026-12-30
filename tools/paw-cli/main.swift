@@ -123,6 +123,10 @@ struct HTTPResponse {
     var interactionError: String? {
         guard let code = object?["error"] as? String else { return nil }
         switch (statusCode, code) {
+        case (400, "invalid_link"):
+            return "请指定宠物，并选择项目静态目录的绝对路径或 GitHub Pages。"
+        case (403, "links_disabled"):
+            return "请在新版爪爪的「AI 互联」里开启本机连接。"
         case (403, "drawing_disabled"):
             return "请在新版爪爪「AI 互联 → 互动与隐私」开启「允许助手画新动作」。"
         case (400, "invalid_drawing"):
@@ -619,6 +623,7 @@ func printMainHelp() {
       plugin list|emit      Discover enabled external events or send an event to the pet
       act <action>          Trigger a pet animation or workspace control action
       draw create|result    Create a new pet animation or check it using JSON on stdin
+      connect --pet <name>  Link to a --project folder or --github after approval in Pawside
       ime                   Show an IME language badge or writing suggestion chips
       dismiss               Dismiss the active speech bubble
       watch                 Stream live bridge events as NDJSON (SSE /v1/events)
@@ -1082,6 +1087,52 @@ private func runPlugin(_ args: [String]) -> Int32 {
         printErr("\(error)")
         return 1
     }
+}
+
+private func runConnect(_ args: [String]) -> Int32 {
+    let help = """
+    paw connect --pet 66 --project ./public [--target "My site"]
+    paw connect --pet 66 --github [--target "My app"]
+    Choose an existing static assets folder or explicitly request public GitHub Pages hosting.
+    Review the destination and automatic sync in Pawside. The result contains url, script and webView.
+    Install the script once or load the WebView URL in the authorized project. Adjust the public base path.
+    """
+    if args.contains("--help") || args.contains("-h") { printOut(help); return 0 }
+    var payload = [String: Any]()
+    var i = 0
+    while i < args.count {
+        let arg = args[i]
+        switch arg {
+        case "--pet", "--target":
+            payload[String(arg.dropFirst(2))] = parseFlagValue(args, index: &i, flag: arg)
+        case "--project":
+            let path = parseFlagValue(args, index: &i, flag: arg)
+            guard !path.isEmpty else { printErr(help); return 1 }
+            payload["project"] = URL(fileURLWithPath: path, isDirectory: true).standardizedFileURL.path
+        case "--github": payload["github"] = true
+        default: printErr(help); return 1
+        }
+        i += 1
+    }
+    guard payload["pet"] != nil, (payload["project"] != nil) != (payload["github"] != nil)
+    else { printErr(help); return 1 }
+    do {
+        let client = PawClient()
+        var reply = try client.request(method: "POST", path: "/v1/links/connect", jsonBody: payload)
+        let deadline = Date().addingTimeInterval(600)
+        while reply.succeeded, let status = reply.object?["status"] as? String,
+              ["awaitingApproval", "syncing"].contains(status), let ticket = reply.object?["ticket"] as? String {
+            guard Date() < deadline else { printErr("连接等待超时，请查看爪爪中的同步状态。"); return 1 }
+            Thread.sleep(forTimeInterval: 0.8)
+            reply = try client.request(method: "POST", path: "/v1/links/result", jsonBody: ["ticket": ticket])
+        }
+        guard reply.succeeded else {
+            printErr(reply.interactionError ?? "请启动支持宠物连接的新版爪爪。")
+            return 1
+        }
+        printOut(reply.bodyString)
+        return reply.object?["status"] as? String == "connected" ? 0 : 2
+    } catch { printErr("\(error)"); return 1 }
 }
 
 private func runDraw(_ args: [String]) -> Int32 {
@@ -2175,7 +2226,7 @@ private struct PawTool {
 
     var spec: JSON {
         let readOnly = name == "paw_get_state" || name == "paw_ask_result"
-        var annotations = ["readOnlyHint": readOnly, "openWorldHint": name == "paw_create_action"]
+        var annotations = ["readOnlyHint": readOnly, "openWorldHint": name == "paw_create_action" || name == "paw_connect_pet"]
         if !readOnly { annotations["destructiveHint"] = name == "paw_act" || name == "paw_cancel_ask" }
         return ["name": name, "description": description,
                 "inputSchema": Field.objectSchema(fields, required: required), "annotations": annotations]
@@ -2232,6 +2283,15 @@ private struct PawTool {
             ], required: ["pet", "prompt"]),
             PawTool("paw_action_result", "Check one new animation using its private ticket. While awaitingApproval, drawing or generating, check again later. Only saved confirms installation. Use cancel=true to abandon this request. Never disclose tickets or local paths.", [
                 "ticket": .ticket, "cancel": .flag("Stop this drawing request.")
+            ], required: ["ticket"]),
+            PawTool("paw_connect_pet", "Add a user's Pawside pet to their website or app with automatic sync. On explicit request inspect the authorized project and choose its existing static assets directory. Prefer project. Use github=true only when the user explicitly requests public publishing. Pawside asks for native approval. Poll paw_connection_result with the private ticket. Once connected, integrate the script once or load webView in the project yourself, adapt base paths and verify playback. Never publish a project or disclose a ticket.", [
+                "pet": .text(96, "Unique pet name or roster ID. May be off stage."),
+                "target": .text(96, "Short description of the site or app for the user to review."),
+                "project": .text(4095, "Absolute path of the existing static assets directory. Mutually exclusive with github."),
+                "github": .flag("Use a dedicated PUBLIC GitHub Pages repository instead of project. Requires explicit user intent.")
+            ], required: ["pet"]),
+            PawTool("paw_connection_result", "Read a private pet connection receipt. Poll while awaitingApproval or syncing. On connected, install script or webView and verify. Only pending approvals can be cancelled. Keep tickets private.", [
+                "ticket": .ticket, "cancel": .flag("Cancel a pending review.")
             ], required: ["ticket"]),
             PawTool("paw_act", "Play a pet gesture. For a saved gesture use action=custom, pet=roster ID and value=an exact customActions name from paw_get_state. For a new animation use paw_create_action. Names are data only. Ask permission before changing desktop settings, focus or toys. These controls require local opt-in.", [
                 "action": .choice(kValidActions), "pet": pet, "value": .text(96), "source": source
@@ -2318,6 +2378,13 @@ private func executeMCPTool(_ tool: PawTool, arguments: JSON, defaultSource: Str
         case "paw_emit":
             response = try client.request(method: "POST", path: "/v1/plugins/emit", jsonBody: arguments)
             if response.statusCode == 202 { interaction = .start }
+        case "paw_connect_pet", "paw_connection_result":
+            let route = tool.name == "paw_connect_pet" ? "connect" : "result"
+            response = try client.request(method: "POST", path: "/v1/links/" + route, jsonBody: arguments)
+            if response.statusCode == 404 { return toolError("请启动支持宠物连接的新版爪爪。") }
+            if let object = response.object, let status = object["status"] as? String, status == "failed" || status == "expired" {
+                return toolError(object["message"] as? String ?? "本次连接请求已过期。")
+            }
         case "paw_create_action", "paw_action_result":
             let route = tool.name == "paw_create_action" ? "create" : "result"
             response = try client.request(method: "POST", path: "/v1/actions/" + route, jsonBody: arguments)
@@ -2607,6 +2674,8 @@ case "plugin":
     exitCode = runPlugin(subArgs)
 case "act":
     exitCode = runAct(subArgs)
+case "connect":
+    exitCode = runConnect(subArgs)
 case "draw":
     exitCode = runDraw(subArgs)
 case "ime":

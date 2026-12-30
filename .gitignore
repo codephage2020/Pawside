@@ -86,6 +86,7 @@
 !/integrations/portable/
 /integrations/portable/*
 !/integrations/portable/paw.js
+!/integrations/portable/live.js
 !/integrations/portable/index.html
 !/integrations/portable/pet.html
 !/integrations/portable/README.md
@@ -153,6 +154,8 @@
 /tests/*
 !/tests/VoiceDSP.cpp
 !/tests/PawPortableCheck.swift
+!/tests/PawLinkCheck.swift
+!/tests/pet-links.sh
 !/tests/WindowsResources.cpp
 !/tests/windows_bridge.py
 !/tests/windows-wardrobe.js

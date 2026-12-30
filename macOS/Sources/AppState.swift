@@ -107,6 +107,7 @@ final class AppState: ObservableObject {
     @Published var inspectedMember: RosterMember? = nil
     @Published var showMaker = false
     let maker = PetMakerModel()
+    let petLinks = PawPetLinks()
 
     func setLanguage(_ next: PawLanguage) {
         guard language != next else { return }

@@ -76,7 +76,7 @@ paw_preview_prepare() {
 
 # Fixed list, shared by the copy step and the final bundle check.
 bridge_files=(
-    integrations/portable/{paw.js,index.html,pet.html,README.md}
+    integrations/portable/{paw.js,live.js,index.html,pet.html,README.md}
     integrations/{README.md,PROTOCOL.md,SKILL.md,claude-code-hooks.json,codex-hooks.json,codex-desktop.json,mcp-config.json,hammerspoon-paw.lua}
     integrations/plugins/{README.md,writer.pawplugin,notes.pawplugin,terminal.pawplugin,preview.pawplugin,finder.pawplugin,reminders.pawplugin}
     plugin/{pawkit.py,schema.json,README.md,CONTRIBUTING.md}
@@ -194,7 +194,8 @@ run = subprocess.run([sys.argv[1], "--check"], check=True, timeout=120, stdout=s
 print(run.stdout, end="")
 for milestone in ("144 portrait frames + 36 extra poses for all three", "48/60 artwork and menu sync OK",
                   "Free AI hub, plugins and opt-in connection OK",
-                  "Offline reply, settings pages and 7 bundled plugins OK", "Trio roster", "mouse passthrough, greeting and pause/resume OK"):
+                  "Offline reply, settings pages and 7 bundled plugins OK", "Trio roster", "mouse passthrough, greeting and pause/resume OK",
+                  "66 live project link, approval cancellation, action and outfit sync, restart and withdrawal OK"):
     if milestone not in run.stdout:
         sys.exit("Incomplete app check: " + milestone)
 PYTHON

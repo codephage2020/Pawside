@@ -391,6 +391,101 @@ extension Family {
         print("Desktop photo pet, sharing, rename, reload and removal OK")
     }
 
+    @MainActor private func testPetLinks() async throws {
+        precondition(smoke && PetRecord.testing)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        let suite = "LinkCheck-" + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        let member = RosterMember.builtin(.liu)
+        let original = appState.wardrobe(for: member)
+        defer {
+            PawWardrobeStore.shared.set(original, for: member)
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let offline = PawPages { _, _, _ in preconditionFailure("Unexpected network operation in local link test") }
+        var prompt: PawLinkApproval?
+        let links = PawPetLinks(defaults: defaults, pages: offline) { approval in
+            prompt = approval
+            return NSPanel(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: false)
+        }
+        links.start(state: appState)
+        func wait(_ condition: () -> Bool) async throws {
+            for _ in 0..<300 {
+                if condition() { return }
+                if let error = links.issues.values.first { preconditionFailure(error) }
+                try await Task.sleep(for: .milliseconds(50))
+            }
+            preconditionFailure("Pet link timed out")
+        }
+        let request = links.handle(.init(pet: "66", target: "Demo", project: folder.path))
+        precondition(request.status == "awaitingApproval" && request.url == nil && links.records.isEmpty)
+        precondition(links.handle(.init(ticket: request.ticket, cancel: true)).status == "cancelled")
+        let page = folder.appendingPathComponent("demo.html")
+        try "<!doctype html><body></body>".write(to: page, atomically: true, encoding: .utf8)
+        try links.connectProject(member, at: folder, page: page)
+        try await wait { links.records.first?.revision != nil && links.working.isEmpty }
+        let first = links.records[0]
+        precondition(first.folder != nil && first.memberID == member.id)
+        let html = try String(contentsOf: page, encoding: .utf8)
+        precondition(html.contains(first.id + "/paw.js"))
+        try PawActionFrames.save([.highFive], owner: member.id, defaults: defaults)
+        try await wait { links.records[0].revision != first.revision }
+        let animated = links.records[0]
+        PawWardrobeStore.shared.set(PetWardrobe(hat: .beret), for: member)
+        appState.wardrobeRevision &+= 1
+        try await wait { links.records[0].revision != animated.revision }
+        let dressed = links.records[0]
+        precondition(dressed.id == first.id && dressed.webView == first.webView)
+        let again = links.handle(.init(pet: "liu", target: "Demo", project: folder.path))
+        try await wait { prompt != nil }
+        precondition(again.ticket != nil && prompt?.name == "66" && prompt?.destination == first.destination)
+        prompt?.respond(true)
+        try await wait { links.handle(.init(ticket: again.ticket)).status == "connected" }
+        let receipt = links.handle(.init(ticket: again.ticket))
+        precondition(receipt.ticket == nil && receipt.script == first.script && receipt.webView == first.webView)
+        precondition(links.records.count == 1 && links.records[0].revision == dressed.revision)
+        links.cancelRequests()
+        precondition(links.handle(.init(ticket: again.ticket)).status == "expired")
+        links.pause(dressed)
+        try PawActionFrames.save([], owner: member.id, defaults: defaults)
+        let restored = PawPetLinks(defaults: defaults, pages: offline)
+        restored.start(state: appState)
+        precondition(restored.records[0].paused && restored.records[0].revision == dressed.revision)
+        restored.retry(restored.records[0])
+        try await wait { restored.records[0].revision != dressed.revision }
+        precondition(restored.records[0].id == first.id)
+        restored.withdraw(restored.records[0])
+        try await wait { restored.records.isEmpty }
+        let marker = try String(contentsOf: first.folder!.appendingPathComponent("version.json"), encoding: .utf8)
+        precondition(marker.contains("revoked"))
+        print("66 live project link, approval cancellation, action and outfit sync, restart and withdrawal OK")
+        // A personal profile can be off stage, renamed and removed without another
+        // pet taking over its link. Use only the temporary library created by --check.
+        let record = PetRecord(id: UUID().uuidString.lowercased(), name: "Demo", dog: false)
+        let personal = RosterMember.custom(id: record.id)
+        try record.install(Atlas.suffixes.map { suffix in
+            try Data(contentsOf: Bundle.main.url(forResource: "fan" + suffix, withExtension: "png", subdirectory: "Portraits")!)
+        })
+        appState.refreshRecords()
+        try restored.connectProject(personal, at: folder)
+        try await wait { restored.records.first?.revision != nil }
+        let existing = restored.records[0]
+        precondition(existing.id != first.id && existing.memberID == personal.id)
+        let updated = try record.renamed("Pudding")
+        appState.profileChanged(record.id)
+        try await wait { restored.records[0].revision != existing.revision }
+        let embedded = try String(contentsOf: existing.folder!.appendingPathComponent("paw.js"), encoding: .utf8)
+        precondition(restored.records[0].id == existing.id && embedded.contains("Pudding") && !embedded.contains(record.id))
+        try FileManager.default.removeItem(at: updated.checkedFolder())
+        appState.profileChanged(record.id)
+        precondition(restored.records[0].paused && restored.missing(existing))
+        restored.withdraw(existing)
+        try await wait { restored.records.isEmpty }
+        print("Off-stage personal pet, stable link through rename and safe profile removal OK")
+    }
+
     func test(){
         MainActor.assumeIsolated {
             self.testLanguage()
@@ -594,7 +689,11 @@ extension Family {
             precondition(self.buddies.allSatisfy{!$0.panel.isVisible})
             self.togglePause()
             print("mouse passthrough, greeting and pause/resume OK",self.active.map{$0.panel.frame.origin})
-            NSApp.terminate(nil)
+            Task { @MainActor in
+                do { try await self.testPetLinks() }
+                catch { preconditionFailure("Pet link check failed: \(error)") }
+                NSApp.terminate(nil)
+            }
         }
     }
 }

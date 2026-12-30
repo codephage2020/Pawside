@@ -358,6 +358,12 @@ extension Family {
             })
             self.bridgeHub.onDrawing = { drawings.handle($0) }
             self.bridgeHub.onCancelDrawings = { drawings.reset() }
+            if !self.smoke {
+                let links = self.appState.petLinks
+                links.start(state: self.appState)
+                self.bridgeHub.onPetLink = { links.handle($0) }
+                self.bridgeHub.onCancelPetLinks = { links.cancelRequests() }
+            }
             self.bridgeHub.onAct = { [weak self] req in
                 self?.handleBridgeAct(req) ?? false
             }

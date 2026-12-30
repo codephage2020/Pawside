@@ -319,6 +319,26 @@ struct PawDrawingReceipt: Codable, Sendable {
     var played: Bool?
 }
 
+/// An agent can request a native approval or read its own receipt. It cannot approve,
+/// enumerate, redirect, resume or revoke another connection via the bridge.
+struct PawLinkRequest: Codable, Sendable {
+    var pet: String?
+    var target: String?
+    var project: String?
+    var github: Bool?
+    var ticket: String?
+    var cancel: Bool?
+}
+
+struct PawLinkReceipt: Codable, Sendable {
+    var status: String
+    var ticket: String?
+    var url: String?
+    var script: String?
+    var webView: String?
+    var message: String?
+}
+
 struct PawActRequest: Codable, Equatable {
     var action: String
     var pet: String?

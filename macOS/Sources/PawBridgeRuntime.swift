@@ -138,6 +138,8 @@ final class PawBridgeHub: ObservableObject {
     var onAct: ((PawActRequest) -> Bool)?
     var onDrawing: ((PawDrawingRequest) -> PawDrawingReceipt)?
     var onCancelDrawings: (() -> Void)?
+    var onPetLink: ((PawLinkRequest) -> PawLinkReceipt)?
+    var onCancelPetLinks: (() -> Void)?
     var onPlaySoundForPet: ((String?) -> Void)?
     var onMoodReaction: ((PawMood, String?) -> Void)?
     var onStateChanged: (() -> Void)?
@@ -260,6 +262,7 @@ final class PawBridgeHub: ObservableObject {
 
     private func disconnect() {
         onCancelDrawings?()
+        onCancelPetLinks?()
         stopCleanupTimer()
         plugins.resetRemote()
         removeObservers()

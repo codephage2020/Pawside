@@ -42,10 +42,11 @@ struct PawPortableView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            PawLinkView(links: state.petLinks, member: member, name: name, connected: state.bridgeRunning)
             PawCard(padding: 18) {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
-                        Label(PawL10n.tr("放到网站或应用里", "Use on your site or in an app"), systemImage: "globe")
+                        Label(PawL10n.tr("导出离线副本", "Export an offline copy"), systemImage: "square.and.arrow.up")
                             .font(.system(size: 16, weight: .bold))
                         Spacer()
                         if busy || loading {

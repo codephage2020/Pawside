@@ -157,6 +157,21 @@ struct BridgeHostMain {
             return PawDrawingReceipt(status: "drawing", name: "接星星", ticket: drawing)
         }
         bridgeHub.onCancelDrawings = { drawing = nil }
+        var pendingLink: String?
+        bridgeHub.onPetLink = { request in
+            if let ticket = request.ticket {
+                guard ticket == pendingLink else { return PawLinkReceipt(status: "expired") }
+                if request.cancel == true { pendingLink = nil; return PawLinkReceipt(status: "cancelled") }
+                return PawLinkReceipt(status: "connected", url: "/test-link/",
+                    script: #"<script src="/test-link/paw.js" defer></script>"#, webView: "/test-link/pet.html")
+            }
+            guard request.pet == "66", request.project?.hasPrefix("/") == true else {
+                return PawLinkReceipt(status: "failed")
+            }
+            pendingLink = String(repeating: "b", count: 64)
+            return PawLinkReceipt(status: "awaitingApproval", ticket: pendingLink)
+        }
+        bridgeHub.onCancelPetLinks = { pendingLink = nil }
         bridgeHub.onSnapshotBase = {
             PawBridgeHub.BaseState(
                 hidden: false,
@@ -286,7 +301,7 @@ assert info["protocolVersion"] == 1
 assert info["socketPath"] == sys.argv[2]
 assert info["httpUrl"].startswith("http://127.0.0.1:")
 assert len(info["token"]) == 64
-assert {"ask-ticket", "listen", "mcp", "events"}.issubset(info["capabilities"])
+assert {"ask-ticket", "listen", "mcp", "events", "connect-pet"}.issubset(info["capabilities"])
 PY
 pass "BridgeHost started with 0600 bridge.sock & runtime.json"
 
@@ -557,6 +572,20 @@ with events_path.open("w") as stream, start("watch", "--since", "0", output=stre
             assert error["isError"] and "「提问和传话」已关闭" in error["content"][0]["text"]
         def invoke(i, name, **args):
             return call(i, "tools/call", {"name": name, "arguments": args})
+        linked = run("connect", "--pet", "66", "--project", ".", "--target", "演示网站")
+        assert linked["status"] == "connected" and "ticket" not in linked
+        assert linked["script"] == '<script src="/test-link/paw.js" defer></script>'
+        for index, args in enumerate(({}, {"project": "relative"}, {"project": "/tmp", "github": True},
+                                      {"project": "/tmp", "approve": True}, {"project": "/tmp", "target": "bad\nname"})):
+            assert invoke(300 + index, "paw_connect_pet", pet="66", **args)["isError"]
+        pending = invoke(310, "paw_connect_pet", pet="66", project="/tmp", target="演示网站")["structuredContent"]
+        assert pending["status"] == "awaitingApproval" and "url" not in pending
+        assert invoke(311, "paw_connection_result", ticket="bad")["isError"]
+        assert invoke(312, "paw_connection_result", ticket="a"*64)["isError"]
+        done = invoke(313, "paw_connection_result", ticket=pending["ticket"])["structuredContent"]
+        assert done["webView"] == "/test-link/pet.html" and "ticket" not in done
+        assert invoke(314, "paw_connection_result", ticket=pending["ticket"], cancel=True)["structuredContent"]["status"] == "cancelled"
+        assert invoke(315, "paw_connection_result", ticket=pending["ticket"])["isError"]
         catalog = invoke(4, "paw_plugins")["structuredContent"]["plugins"]
         assert catalog[0]["id"] == "paw.companion"
         assert invoke(5, "paw_emit", plugin="paw.companion", event="choose")["isError"]
@@ -646,7 +675,8 @@ assert "tools" in r1["capabilities"] and "resources" in r1["capabilities"], r1
 # 2: tools/list
 tool_names = {t["name"] for t in resps[2]["result"]["tools"]}
 expected_tools = {"paw_get_state", "paw_say", "paw_set_status", "paw_ask_user", "paw_act", "paw_ime_hint",
-                  "paw_ask_result", "paw_cancel_ask", "paw_listen", "paw_task", "paw_plugins", "paw_emit", "paw_create_action", "paw_action_result"}
+                  "paw_ask_result", "paw_cancel_ask", "paw_listen", "paw_task", "paw_plugins", "paw_emit", "paw_create_action", "paw_action_result",
+                  "paw_connect_pet", "paw_connection_result"}
 assert expected_tools == tool_names, tool_names
 
 # 3: resources/list

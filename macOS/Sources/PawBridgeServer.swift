@@ -205,7 +205,7 @@ fileprivate final class PawBridgeTransport: @unchecked Sendable {
             socketPath: unix != nil ? socketPath : "",
             httpUrl: tcp.map { "http://127.0.0.1:\($0.1)" } ?? "",
             token: token, cliPath: PawBridgePaths.bundledCLIPath, startedAt: Date(),
-            capabilities: ["say", "status", "ask", "ask-ticket", "listen", "act", "create-action", "ime",
+            capabilities: ["say", "status", "ask", "ask-ticket", "listen", "act", "create-action", "connect-pet", "ime",
                            "events", "mcp", "url", "distributed-notification", "plugins"]
         )
         self.info = runtime
@@ -685,6 +685,26 @@ fileprivate final class PawBridgeTransport: @unchecked Sendable {
                 let receipt = try decoder.decode(PawCodexAcknowledgement.self, from: body)
                 guard receipt.valid else { return error(client, 400, "invalid_receipt") }
                 onMain(client) { hub in self.reply(client, ["ok": hub.codex.acknowledge(receipt)]) }
+            case ("POST", "/v1/links/connect"), ("POST", "/v1/links/result"):
+                let request = try decoder.decode(PawLinkRequest.self, from: body)
+                let connect = req.path.hasSuffix("/connect")
+                let keys: Set<String> = connect ? ["pet", "target", "project", "github"] : ["ticket", "cancel"]
+                guard let raw = try JSONSerialization.jsonObject(with: body) as? [String: Any],
+                      Set(raw.keys).isSubset(of: keys) else { return error(client, 400, "invalid_link") }
+                if connect {
+                    guard request.pet != nil, valid(request.pet, 96), valid(request.target, 96),
+                          valid(request.project, 4095),
+                          request.github == true ? request.project == nil : request.project?.hasPrefix("/") == true
+                    else { return error(client, 400, "invalid_link") }
+                } else if !Self.validTicket(request.ticket ?? "") {
+                    return error(client, 400, "invalid_link")
+                }
+                onMain(client) { hub in
+                    guard hub.settings.enabled, let handle = hub.onPetLink else {
+                        return self.error(client, 403, "links_disabled")
+                    }
+                    self.reply(client, handle(request))
+                }
             case ("POST", "/v1/actions/create"), ("POST", "/v1/actions/result"):
                 let request = try decoder.decode(PawDrawingRequest.self, from: body)
                 let create = req.path.hasSuffix("/create")

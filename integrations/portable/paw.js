@@ -1,5 +1,5 @@
 // Pawside portable pet. The exported copy contains its own transparent sprite sheet.
-(function mountPawPet(art, previousOptions) {
+(function mountPawPet(art, previousOptions, linked) {
   "use strict";
   const options = previousOptions || document.currentScript.dataset;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -115,7 +115,7 @@
 
   // Remount only after the entire new library passes validation. The preview
   // must explicitly reconnect AI so the assistant sees the updated schema.
-  if (previousOptions) window.PawPet.destroy();
+  if (previousOptions && !linked) window.PawPet.destroy();
   const sheet = new Image();
   sheet.src = "data:image/png;base64," + art.png;
   if (options.editor === undefined) art.png = "";
@@ -248,7 +248,7 @@
     });
   }
   function act(action, text = "") { return play({steps: [{action, text}]}); }
-  button.addEventListener("click", () => act("petting"));
+  button.addEventListener("click", () => act(actions.includes(options.click) ? options.click : "petting"));
 
   // A host can supply its agent's target independently of the main pet.
   // A visual marker only. No pointer tracking, selector lookup or synthetic input.
@@ -446,10 +446,13 @@
       }
     })
   };
-  window.PawPet = Object.freeze({
+  const api = Object.freeze({
+    get mounted() { return !destroyed && (!loaded || host.isConnected); },
     name: art.name, frameCount: art.count, actions, customActions, labels, ready, play, act,
     moveTo: to => play({steps: [{action: "walk", to}]}),
     say: text => act("idle", text), stop() { clearPointer(); finish(false); }, destroy,
     tool, pointAt, clearPointer, pointerTool, connectAI, disconnectAI, ...editing
   });
+  if (!linked) window.PawPet = api;
+  return api;
 })(/*PAW_ASSET*/);

@@ -1099,6 +1099,10 @@ private struct PetProfileMenu: View {
         } message: {
             Text(PawL10n.tr("档案和宠物图会一起移走。照片原件、录音、自定义动作和创作工作区会保留。",
                             "This moves the profile and pet artwork to Trash. Original photos, recordings, custom actions and project folders are kept."))
+            if state.petLinks.records.contains(where: { $0.memberID == RosterMember.custom(id: record.id).id }) {
+                Text(PawL10n.tr("已有连接会暂停，网站上的宠物会保留。可在任意宠物的「嵌入」页断开连接。",
+                                "Sync pauses and existing sites keep showing the pet. Disconnect under Embed in any profile."))
+            }
         }
         .alert(PawL10n.tr("档案更新失败", "Could not update the profile"),
                isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {

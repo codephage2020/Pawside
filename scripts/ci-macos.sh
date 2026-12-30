@@ -31,6 +31,7 @@ clang++ -O2 -std=c++17 windows/src/fetch_check.cpp work/Fetch.cpp -o "$temp/fetc
 "$temp/fetch"
 swiftc -target arm64-apple-macosx14.0 -warnings-as-errors macOS/Sources/{PawCustomAction,PawL10n,PawPortablePet}.swift tests/PawPortableCheck.swift -o "$temp/portable"
 "$temp/portable"
+bash tests/pet-links.sh
 
 bash tests/mac-signing.sh
 bash tests/pet-maker.sh

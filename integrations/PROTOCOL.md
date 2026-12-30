@@ -61,6 +61,8 @@ Use one request per connection. Send UTF-8 JSON objects with `Content-Length` in
 | `POST /v1/act` | `paw act` | `paw_act` |
 | `POST /v1/actions/create` | `paw draw create` (JSON on stdin) | `paw_create_action` |
 | `POST /v1/actions/result` | `paw draw result` (JSON on stdin) | `paw_action_result` |
+| `POST /v1/links/connect` | `paw connect --pet 66 --project ./public` | `paw_connect_pet` |
+| `POST /v1/links/result` | `paw connect` waits for the result | `paw_connection_result` |
 | `POST /v1/dismiss` | `paw dismiss` | Use finite display times |
 | `DELETE /v1/status` | `paw status clear` | `paw_set_status` with `state: "idle"` |
 | `GET /v1/events` | `paw watch` | Read `paw://state` for a snapshot |
@@ -233,6 +235,18 @@ Send this body to `POST /v1/actions/create`. Supply a visual description of 1–
 * `api` returns `awaitingApproval` and a private `ticket`. The app displays the description and service for up to 180 seconds. The user's local approval starts a potentially billable generation and changes the status to `generating`. Credentials stay in the app.
 
 Poll `POST /v1/actions/result` with `{"ticket":"<private ticket>"}`. Add `"cancel":true` to stop a pending request. A remote job already submitted may still cost credits. Only `saved` confirms installation. Read `name` for replay and `played` to tell whether playback started. Other terminal states are `failed`, `cancelled` and `expired`. Completed receipts are held in memory for up to five minutes (32 most recent). Turning off the permission or bridge clears pending requests and receipts. Keep tickets, temporary paths and references private.
+
+### Connect a pet on Mac
+
+Use an authenticated local connection and a project the user has authorized. `POST /v1/links/connect` takes a unique `pet` name or roster ID, an optional `target` label, and exactly one destination. `project` is the absolute path to an existing static folder. `github: true` requests a dedicated public GitHub Pages repository and public history. Use that mode only upon an explicit public hosting request.
+
+```json
+{"pet":"66","target":"Portfolio","project":"/path/to/site/public"}
+```
+
+Poll `POST /v1/links/result` with `{"ticket":"<private ticket>"}`. The native panel is the only approval surface. An unanswered review expires after three minutes. `cancel: true` withdraws a pending review. `awaitingApproval` and `syncing` are pending states. `cancelled`, `expired` and `failed` stop the workflow. A successful `connected` receipt contains `url` (the transparent player), `script` and `webView`. Project URLs assume a static root mounted at `/`. Adapt the public prefix to the app. A public receipt indicates submission to Pages. Pawside tracks the matching Pages build in the app. Verify the public player separately before reporting it live.
+
+The bridge creates a dedicated asset directory or publishes the approved pet. The coding agent edits the authorized project, tests the integration and keeps the ticket private. Bridge shutdown clears pending approvals and receipts. Manage ongoing sync and withdrawal in the pet’s Embed tab.
 
 ### Events and errors
 

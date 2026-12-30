@@ -88,21 +88,26 @@ enum PawPortablePet {
         }
     }
 
+    static func artworkJSON(name: String, frames: [CGImage], actions: [PawCustomAction],
+                            drawings: [UUID: [CGImage]], paw: CGImage?) throws -> String {
+        let artwork = try Artwork(name: name, frames: frames, actions: actions, drawings: drawings, paw: paw)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.withoutEscapingSlashes, .sortedKeys]
+        return String(decoding: try encoder.encode(artwork), as: UTF8.self)
+            .replacingOccurrences(of: "<", with: "\\u003c")
+            .replacingOccurrences(of: "\u{2028}", with: "\\u2028")
+            .replacingOccurrences(of: "\u{2029}", with: "\\u2029")
+    }
+
     static func export(name: String, frames: [CGImage], actions: [PawCustomAction] = [],
                        drawings: [UUID: [CGImage]] = [:], paw: CGImage? = nil, into parent: URL,
                        templates: URL? = Bundle.main.resourceURL?.appendingPathComponent("Integrations/portable"),
                        meadow: URL? = Bundle.main.url(forResource: "Day", withExtension: "png")) throws -> URL {
-        let artwork = try Artwork(name: name, frames: frames, actions: actions, drawings: drawings, paw: paw)
         let marker = "/*PAW_ASSET*/"
         guard let templates,
               var runtime = try? String(contentsOf: templates.appendingPathComponent("paw.js"), encoding: .utf8),
               let range = runtime.range(of: marker) else { throw Failure.resources }
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.withoutEscapingSlashes]
-        let json = String(decoding: try encoder.encode(artwork), as: UTF8.self)
-            .replacingOccurrences(of: "<", with: "\\u003c")
-            .replacingOccurrences(of: "\u{2028}", with: "\\u2028")
-            .replacingOccurrences(of: "\u{2029}", with: "\\u2029")
+        let json = try artworkJSON(name: name, frames: frames, actions: actions, drawings: drawings, paw: paw)
         runtime.replaceSubrange(range, with: json)
 
         let files = FileManager.default
