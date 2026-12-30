@@ -24,7 +24,7 @@
 
 - **Native & Lightweight (No Electron)** — Built natively in **SwiftUI + AppKit** on macOS (Apple Silicon, macOS 14+, up to 120 Hz follow, throttles to 30 Hz idle / 12 Hz sleep) and **Win32 + WebView2 + Go** on Windows 10/11 x64, sharing C++17 fetch physics (`work/Fetch.cpp`) and voice DSP (`voice/Voice.cpp`).
 - **Embodied AI Agent Companion (Free & Local-First)** — Local HTTP/Unix-socket bridge, `paw` CLI, and native stdio **MCP server** (`paw mcp`). Connect **Codex**, **Claude Code**, or any MCP agent to show multi-task thought bubbles, answer choice prompts, steer active turns, switch outfits per agent, or follow Codex Computer Use cursors. Local connection is **opt-in and off by default**.
-- **Bring Your Own Pet from Photos (macOS Source Build)** — Drop 1–4 photos of your cat or dog (EXIF & GPS stripped locally) and generate a 48-frame desktop companion using your own image API key (APIMart / OpenAI `/images/edits` compatible) or a local **Codex / Claude Code** workspace.
+- **Bring Your Own Pet from Photos (macOS Preview 3+)** — Drop 1–4 photos of your cat or dog (EXIF & GPS stripped locally) and generate a 48-frame desktop companion using your own image API key (APIMart / OpenAI `/images/edits` compatible) or a local **Codex / Claude Code** workspace.
 - **Custom Actions, Stickers & Web/WebView Embed** — Compose custom frame sequences, generate new 12-frame motions from a prompt, export animated GIF/JPG stickers, or export a standalone `paw.js` bundle with [WebMCP](integrations/portable/README.md) support for websites and apps.
 - **Bilingual Ready** — Switch between **中文 / English / System** in macOS `Settings → Desktop`, or launch with `PAW_LANG=en`.
 
@@ -34,10 +34,10 @@ The [interactive web demo](https://codephage2020.github.io/Pawside/#meadow) and 
 
 | Preview | Requirements | Download |
 | --- | --- | --- |
-| macOS Preview 2 | Apple Silicon, macOS 14+ | [DMG](https://github.com/codephage2020/Pawside/releases/download/v1.0.0-preview.2/Pawside-macOS-arm64.dmg) · [Install & Verify](macOS/README.md#安装与使用) |
+| macOS Preview 3 | Apple Silicon, macOS 14+ | [DMG](https://github.com/codephage2020/Pawside/releases/download/v1.0.0-preview.3/Pawside-macOS-arm64.dmg) · [Install & Verify](macOS/README.md#安装与使用) |
 | Windows Preview 4 | Windows 10/11 x64, WebView2 | [Installer](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.4/Pawside-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.4/Pawside-Windows-x64-Portable.zip) · [Install & Verify](windows/README.md#安装与校验) |
 
-> **Note:** Preview binaries are currently ad-hoc signed / unsigned (not yet Apple-notarized or Authenticode-signed). Verify the downloaded files against `SHA256SUMS` before running. Photo-to-pet, AI action painting, Agent outfits, Codex pet cursor, and Web export are available in the **macOS source build** below.
+> **Note:** Preview binaries are currently ad-hoc signed / unsigned (not yet Apple-notarized or Authenticode-signed). Verify the downloaded files against `SHA256SUMS` before running. macOS Preview 3 includes photo-to-pet, AI action painting, Agent outfits, Codex pet cursor, bilingual UI, and Web/WebView export out of the box.
 
 <details>
 <summary>Preview the Windows console meadow (Day / Night)</summary>

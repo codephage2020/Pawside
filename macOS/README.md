@@ -1,4 +1,4 @@
-[爪爪首页](../README.md) · [下载预览版 2](https://github.com/codephage2020/Pawside/releases/tag/v1.0.0-preview.2) · [Windows 版](../windows/README.md)
+[爪爪首页](../README.md) · [下载预览版 3](https://github.com/codephage2020/Pawside/releases/tag/v1.0.0-preview.3) · [Windows 版](../windows/README.md)
 
 # 爪爪 Mac 版
 
@@ -39,7 +39,7 @@
 
 ## 安装与使用
 
-Mac 预览版 2 可用内置桌宠体验互动。用自家照片制作请按[源码构建步骤](#从源码构建)安装。
+Mac 预览版 3 已内置照片制宠、AI 画动作、Agent 穿搭、Codex 宠物鼠标、网页嵌入导出与中英双语切换。
 
 1. 在 [Releases](https://github.com/codephage2020/Pawside/releases) 选择一个版本，下载 `Pawside-macOS-arm64.dmg` 和同版本的 `SHA256SUMS`。
 2. 打开 DMG，把「爪爪」拖到「应用程序」。更新时，先右键点菜单栏爪印，选择「退出爪爪」。
