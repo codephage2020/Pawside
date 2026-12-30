@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>爪爪 Pawside · 把你的毛孩子带回桌面</title>
-  <meta name="description" content="选 1–4 张自家猫咪或狗狗的照片，用 Pawside 的 Mac 源码版制作会挥爪、打字、打盹的桌宠。网页和桌面预览版提供内置示例。">
+  <meta name="description" content="选 1–4 张自家猫咪或狗狗的照片，用 Pawside 的 Mac 预览版 3 制作会挥爪、打字、打盹的桌宠。网页和桌面预览版提供内置示例。">
   <meta name="theme-color" content="#142921" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#faf7ed">
   <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -12,7 +12,7 @@
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://codephage2020.github.io/Pawside/">
   <meta property="og:title" content="爪爪 Pawside · 把你的毛孩子带回桌面">
-  <meta property="og:description" content="从相册里选几张自家猫狗的照片，在 Mac 源码版里做一只会陪你打字、打盹的桌宠。">
+  <meta property="og:description" content="从相册里选几张自家猫狗的照片，在 Mac 预览版 3 里做一只会陪你打字、打盹的桌宠。">
   <meta property="og:image" content="https://codephage2020.github.io/Pawside/assets/pawside.jpg?v=fantuan">
   <meta property="og:image:alt" content="照片里的饭团从纸箱探出头，桌面上的饭团抬爪打招呼。">
   <meta property="og:image:width" content="1200">
@@ -56,7 +56,7 @@
           <a class="primary" href="./try.html#meadow" id="start">和饭团打招呼 <span aria-hidden="true">→</span></a>
           <a class="link" href="#make">制作我的桌宠 <span aria-hidden="true">↓</span></a>
         </div>
-        <small>网页用饭团做示范 · 用自家照片制作需 Mac 源码版</small>
+        <small>网页用饭团做示范 · Mac 预览版 3 支持用自家照片制作</small>
       </div>
       <div class="journey" hidden>
         <div class="progress">
@@ -131,14 +131,15 @@
       <div class="wrap guide">
         <div>
           <h2 id="guide" tabindex="-1">接你家毛孩子回桌面</h2>
-          <p>在搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac 上，从源码构建并安装爪爪。</p>
-          <a class="primary" href="https://github.com/codephage2020/Pawside/blob/main/macOS/README.md#从源码构建">查看 Mac 构建步骤 <span aria-hidden="true">↗</span></a>
+          <p>适用于 Apple 芯片、macOS 14 或更高版本。制作需要自备生图 API 或能画图的助手，服务商可能收费。</p>
+          <a class="primary" href="https://github.com/codephage2020/Pawside/releases/download/v1.0.0-preview.3/Pawside-macOS-arm64.dmg">下载 Mac 预览版 3 <span aria-hidden="true">↓</span></a>
+          <small>26.5 MB · <a href="https://github.com/codephage2020/Pawside/releases/download/v1.0.0-preview.3/SHA256SUMS">SHA256SUMS</a> · <a href="https://github.com/codephage2020/Pawside/blob/main/macOS/README.md#安装与使用">安装与校验 ↗</a></small>
         </div>
         <ol>
           <li><h3>挑一张最像它的照片</h3>
             <p>在爪爪小屋按 <kbd>⌘ N</kbd>，选 1–4 张同一只猫咪或狗狗的照片。挑一张能看清脸和花纹的，再补一张全身照。</p></li>
           <li><h3>填上你每天叫它的名字</h3>
-            <p>确认种类和照片使用权，使用自己的生图 API，或交给具备生图能力的 Codex 或 Claude Code。照片可能交给云端处理并产生费用。</p>
+            <p>核对猫狗种类和照片使用权。预览版 3 用 API 时会在本机保存密钥，直接请求四组动作。也可以交给能画图的 Codex 或 Claude Code。照片可能交给云端处理。</p>
             <a href="https://github.com/codephage2020/Pawside/blob/main/macOS/README.md#照片桌宠源码版">查看制作配置和隐私说明 ↗</a></li>
           <li><h3>预览动作，点「接回家」</h3>
             <p>从抬爪到蜷起身子，四组动作共 48 帧。通过校验后，点「接回家」让它出现在桌面上。关掉小屋，它还在。</p></li>
