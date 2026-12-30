@@ -306,7 +306,7 @@ button:disabled { opacity: 0.42; cursor: default; }
   .header-dl:hover { filter: brightness(1.06); transform: translateY(-1px); }
 }
 .header-dl:active { transform: scale(0.97); }
-.header-dl-icon { display: inline-flex; align-items: center; }
+.make-link { color: var(--forest); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 
 /* ============================================================
    Main Stage & Step Intro
