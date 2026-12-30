@@ -122,6 +122,10 @@ final class AppState: ObservableObject {
             self?.showToast(PawL10n.tr("「\(record.name)」的 48 帧动作已就绪，可在「毛孩子」中查看。",
                                        "All 48 poses for \(record.name) are ready in Pets."))
         }
+        maker.onReplaced = { [weak self] record in
+            PetAvatarCache.shared.invalidate(record.id)
+            self?.onRecordsMutated?([record.id])
+        }
         maker.restore()
     }
 

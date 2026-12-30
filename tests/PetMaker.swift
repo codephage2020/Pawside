@@ -191,6 +191,7 @@ private final class ImageService: URLProtocol {
         try await checkAgent(photo.jpeg, sheets)
         try await checkModel(photo.jpeg, sheets)
         try await checkPreview(sheets)
+        try await checkRedraw(photo.jpeg, sheets)
         try await checkDrawings(sheets)
         print("Pet maker OK · API, recovery, cancellation, Agent, template rejection, 48 frames")
     }
@@ -198,9 +199,23 @@ private final class ImageService: URLProtocol {
     static func checkReferencePhotos(_ sheets: [Data]) async throws {
         let files = FileManager.default
         let model = PetMakerModel()
+        check(PetMakerModel.agreedSpecies([nil, false]) == false &&
+              PetMakerModel.agreedSpecies([false, nil]) == false &&
+              PetMakerModel.agreedSpecies([true, nil, true]) == true, "species depends on order")
+        check(PetMakerModel.agreedSpecies([nil, nil]) == nil &&
+              PetMakerModel.agreedSpecies([true, false]) == nil, "ambiguous species preselected")
+        check(model.dog == nil && model.requirement(name: "", authorized: false) == .photos, "fresh project defaults")
         model.choose([portraits.appendingPathComponent("fan.png")])
         while model.running { try await Task.sleep(for: .milliseconds(25)) }
         guard let first = model.photos.first else { fatalError("missing reference photo") }
+        check(model.requirement(name: "  ", authorized: false) == .name, "missing name hint")
+        model.dog = nil
+        check(model.requirement(name: "饭团", authorized: true) == .species, "missing species hint")
+        model.start(name: "饭团", dog: model.dog, api: try api(edits))
+        check(!model.running && model.job == nil && model.problem != nil, "started without species")
+        model.dog = false
+        check(model.requirement(name: "饭团", authorized: false) == .consent &&
+              model.requirement(name: "饭团", authorized: true) == nil, "manual choice or permission")
         let square = CGContext(data: nil, width: 320, height: 320, bitsPerComponent: 8, bytesPerRow: 1280,
                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         let blank = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".png")
@@ -210,6 +225,20 @@ private final class ImageService: URLProtocol {
         model.choose([portraits.appendingPathComponent("missing.jpg")])
         while model.running { try await Task.sleep(for: .milliseconds(25)) }
         check(model.photos.first?.id == first.id && model.problem != nil, "invalid replacement discarded previous photo")
+        check(model.dog == false, "failed selection changed the manual choice")
+        square.setFillColor(gray: 0.5, alpha: 1)
+        square.fill(CGRect(x: 0, y: 0, width: 320, height: 320))
+        try NSBitmapImageRep(cgImage: square.makeImage()!).representation(using: .png, properties: [:])!.write(to: blank)
+        model.choose([blank])
+        while model.running { try await Task.sleep(for: .milliseconds(25)) }
+        check(model.photos.first?.id != first.id && model.dog == nil, "unknown photo used previous species")
+        let sample = portraits.appendingPathComponent("fan.png")
+        model.choose([blank, sample])
+        while model.running { try await Task.sleep(for: .milliseconds(25)) }
+        model.dog = true
+        model.choose([sample, blank])
+        while model.running { try await Task.sleep(for: .milliseconds(25)) }
+        check(model.dog == true, "reordering the same photos lost the manual choice")
         check(await model.close() && model.photos.isEmpty, "reference cleanup")
         let record = PetRecord(id: UUID().uuidString.lowercased(), name: "团子", dog: false)
         check((try? record.install([first.jpeg])) == nil && PetRecord.list().isEmpty, "single image installed as a pet")
@@ -264,6 +293,137 @@ private final class ImageService: URLProtocol {
         check(restored.installed && restored.frames.count == 4 && ImageService.counts.0 == 4, "paid twice for the first group")
         check(await restored.close() && PetMakerJob.load() == nil, "preview completion")
         print("Preview-first OK · one request, offline restore, missing file blocked, three more only after confirmation")
+    }
+
+    static func checkRedraw(_ jpeg: Data, _ sheets: [Data]) async throws {
+        func wait(_ model: PetMakerModel) async throws {
+            while model.running { try await Task.sleep(for: .milliseconds(20)) }
+        }
+        let client = try api(edits), replacement = sheet(4)
+        let model = PetMakerModel()
+        model.choose([portraits.appendingPathComponent("fan.png")])
+        try await wait(model)
+        ImageService.configure(.edits, sheets)
+        model.start(name: "团子", dog: false, api: client, previewFirst: true)
+        try await wait(model)
+        let job = model.job!
+        let files = PetMakerJob.outputNames.map { job.output.appendingPathComponent($0) }
+        ImageService.configure(.edits, [replacement])
+        model.redraw(0, api: client)
+        try await wait(model)
+        check(model.candidate?.frames.count == 12 && model.frames.count == 1, model.problem ?? "no candidate")
+        check(try PetRecord.readFile(files[0]) == sheets[0] && ImageService.counts.0 == 1, "premature replacement")
+        model.resume(api: client)
+        check(!model.running, "submitted more while candidate open")
+        let recovered = PetMakerModel()
+        recovered.restore()
+        try await wait(recovered)
+        check(recovered.candidate != nil && ImageService.counts.0 == 1, "lost candidate or resubmitted on restart")
+        recovered.finishRedraw(accept: false)
+        check(try PetRecord.readFile(files[0]) == sheets[0] && recovered.job?.redraw == nil, "discard changed original")
+        ImageService.configure(.edits, Array(sheets.dropFirst()))
+        recovered.resume(api: client)
+        try await wait(recovered)
+        check(try job.record.sheets() == sheets && ImageService.counts.0 == 3, "did not preserve first preview")
+        for bad in [sheets[3], try Data(contentsOf: portraits.appendingPathComponent("fan.png")), Data("invalid".utf8)] {
+            ImageService.configure(.edits, [bad])
+            recovered.redraw(1, api: client)
+            try await wait(recovered)
+            check(recovered.problem != nil && recovered.candidate == nil, "invalid replacement accepted")
+            check(try job.record.sheets() == sheets && ImageService.counts.0 == 1, "bad candidate changed installed pet")
+        }
+        ImageService.configure(.edits, [replacement])
+        recovered.redraw(1, api: client)
+        try await wait(recovered)
+        let installed = PetMakerModel()
+        installed.restore()
+        try await wait(installed)
+        check(installed.installed && installed.candidate != nil && ImageService.counts.0 == 1, "installed candidate recovery")
+        try sheets[3].write(to: files[1], options: .atomic)
+        installed.finishRedraw(accept: true)
+        check(try installed.problem != nil && job.record.sheets() == sheets, "overwrote a changed file")
+        try sheets[1].write(to: files[1], options: .atomic)
+        installed.finishRedraw(accept: true)
+        var expected = sheets
+        expected[1] = replacement
+        check(try job.record.sheets() == expected && files.map { try PetRecord.readFile($0) } == expected, "wrong group replaced")
+        check(await installed.close() && PetMakerJob.load() == nil, "redraw cleanup")
+
+        let pending = try await prepare(jpeg)
+        try sheets[0].write(to: pending.job.output.appendingPathComponent(PetMakerJob.outputNames[0]))
+        let first = PetMakerModel()
+        first.restore()
+        try await wait(first)
+        let mart = try api()
+        try pending.job.saveTask("task-1", index: 1, endpoint: mart.settings.endpoint)
+        ImageService.configure(.interrupted, [sheets[0], replacement])
+        first.redraw(0, api: mart)
+        check(first.problem != nil && first.job?.redraw == nil && ImageService.counts.0 == 0, "stole pending ticket")
+        try pending.job.clearTask()
+        first.redraw(0, api: mart)
+        try await wait(first)
+        check(first.problem != nil && first.candidate == nil, "accepted exact duplicate")
+        first.redraw(0, api: mart)
+        try await wait(first)
+        check(ImageService.counts == (2, 2, 1) && first.problem != nil, "missing interruption")
+        let retry = PetMakerModel()
+        retry.restore()
+        try await wait(retry)
+        retry.redraw(0, api: client)
+        check(retry.problem != nil && ImageService.counts.0 == 2, "switched endpoint while polling")
+        retry.redraw(0, api: mart)
+        try await wait(retry)
+        check(retry.candidate != nil && ImageService.counts == (2, 3, 2), "repaid on interrupted redraw")
+        retry.finishRedraw(accept: true)
+        check(try PetRecord.readFile(pending.job.output.appendingPathComponent("companion.png")) == replacement, "preview not replaced")
+        check(await retry.close(), "could not close redraw")
+
+        let stopped = try await prepare(jpeg)
+        let original = stopped.job.output.appendingPathComponent(PetMakerJob.outputNames[0])
+        try sheets[0].write(to: original)
+        let cancelling = PetMakerModel()
+        cancelling.restore()
+        try await wait(cancelling)
+        ImageService.configure(.pending, [replacement])
+        cancelling.redraw(0, api: mart)
+        for _ in 0..<500 where ImageService.counts.1 == 0 && cancelling.running {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        check(ImageService.counts.1 > 0 && cancelling.running, "redraw never started")
+        await cancelling.cancelRedraw()
+        check(!cancelling.running && !cancelling.stopping && cancelling.job?.redraw == nil, "cancel did not return to preview")
+        check(try PetRecord.readFile(original) == sheets[0] && cancelling.frames[0]?.count == 12, "cancel changed original")
+        check(try stopped.job.checkTaskEndpoint(mart.settings.endpoint) == nil && PetMakerJob.load()?.redraw == nil, "stale redraw ticket")
+        check(await cancelling.close(), "cancel cleanup")
+
+        let agent = try await prepare(jpeg, agent: true)
+        let outputs = PetMakerJob.outputNames.map { agent.job.output.appendingPathComponent($0) }
+        for (file, bytes) in zip(outputs, sheets) { try bytes.write(to: file) }
+        let manual = PetMakerModel()
+        manual.restore()
+        try await wait(manual)
+        check(manual.installed, "agent project did not load")
+        let requests = ImageService.counts
+        manual.redraw(3)
+        try await wait(manual)
+        let edit = manual.job!.redraw!
+        check(edit.index == 3 && manual.problem == nil && manual.candidate == nil, "failed to prepare single-group prompt")
+        manual.redraw(3)
+        try await wait(manual)
+        check(manual.problem != nil && manual.candidate == nil, "missing agent result silently ignored")
+        let draft = agent.job.folder.appendingPathComponent(edit.filename)
+        try replacement.write(to: draft)
+        manual.redraw(3)
+        try await wait(manual)
+        check(try manual.candidate != nil && agent.job.record.sheets() == sheets, "premature agent replacement")
+        manual.finishRedraw(accept: true)
+        expected = sheets
+        expected[3] = replacement
+        check(try agent.job.record.sheets() == expected && outputs.map { try PetRecord.readFile($0) } == expected, "agent overwrote another group")
+        check(ImageService.counts == requests && !FileManager.default.fileExists(atPath: draft.path), "agent made API calls or kept accepted draft")
+        check(await manual.close(), "agent redraw cleanup")
+        print("Stop pending redraw, keep originals and replace a single Agent group offline OK")
+        print("Single-group redraw, preview, discard, installed replacement, invalid files and interrupted polling OK")
     }
 
     static func checkDrawings(_ sheets: [Data]) async throws {

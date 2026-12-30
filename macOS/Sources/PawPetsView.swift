@@ -75,10 +75,18 @@ struct PawPetsView: View {
                 .foregroundStyle(PawTheme.ink)
 
                 personalGrid(mine, layout: layout)
-                Text(PawL10n.tr("内置伙伴", "Meet the residents"))
-                    .font(.system(size: 17 + 2 * layout.scale, weight: .bold))
-                    .foregroundStyle(PawTheme.ink)
-                    .accessibilityAddTraits(.isHeader)
+                HStack {
+                    Text(PawL10n.tr("内置伙伴", "Meet the residents"))
+                        .font(.system(size: 17 + 2 * layout.scale, weight: .bold))
+                        .foregroundStyle(PawTheme.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    if mine.isEmpty {
+                        Spacer()
+                        Button(PawL10n.tr("先去草地玩", "Play in the meadow")) { state.selectTab(.home) }
+                            .buttonStyle(.plain).foregroundStyle(PawTheme.accent)
+                            .accessibilityIdentifier("maker.playFirst")
+                    }
+                }
                 LazyVGrid(columns: columns, spacing: layout.gap) {
                     ForEach(residents) { member in
                         residentCard(member, layout: layout)
@@ -300,8 +308,8 @@ private struct CreatePetTile: View {
             if maker.running { return PawL10n.tr("制作中，点此查看进度", "In progress. Click to see the latest poses.") }
             return PawL10n.tr("查看预览，继续或取消制作", "Review, resume or cancel the project")
         }
-        return PawL10n.tr("选择或拖入同一只猫狗的 1–\(PhotoSource.photoCount.upperBound) 张照片",
-                          "Choose or drop 1–\(PhotoSource.photoCount.upperBound) photos of the same cat or dog.")
+        return PawL10n.tr("选择或拖入同一只猫狗的 1–\(PhotoSource.photoCount.upperBound) 张照片。",
+                          "Choose or drop 1–\(PhotoSource.photoCount.upperBound) photos of the same cat or dog. ") + PawPhotoDrop.requirement
     }
 
     var body: some View {

@@ -3,6 +3,10 @@ import UniformTypeIdentifiers
 
 @MainActor
 final class PawPhotoDrop {
+    static var requirement: String {
+        PawL10n.tr("需自备生图 API 或能画图的助手，可能收费。",
+                   "Bring an image API or an agent that can draw. Charges may apply.")
+    }
     private var slots: [URL?]
     private var remaining: Int
     private let finish: @MainActor ([URL]) -> Void
@@ -17,7 +21,7 @@ final class PawPhotoDrop {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = PhotoSource.types
         panel.allowsMultipleSelection = true
-        panel.message = PhotoSource.selectionHint
+        panel.message = PhotoSource.selectionHint + "\n" + requirement
         panel.prompt = PawL10n.tr("选择照片", "Choose photos")
         guard panel.runModal() == .OK else { return [] }
         return panel.urls

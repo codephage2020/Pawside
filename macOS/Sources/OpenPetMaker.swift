@@ -19,6 +19,13 @@ struct PetMakerJob: Codable, Sendable {
     // Save the destination and preview choice with the job, never its key.
     var apiSettings: PetImageEndpoint?
     var previewFirst: Bool?
+    struct Redraw: Codable, Sendable {
+        let index: Int
+        let installed: Bool
+        let id: UUID
+        var filename: String { "redraw-\(id.uuidString).png" }
+    }
+    var redraw: Redraw?
     var folder: URL { Self.root.appendingPathComponent(record.id, isDirectory: true) }
     var isAgent: Bool { agent != nil }
     var output: URL { folder.appendingPathComponent("output", isDirectory: true) }
@@ -38,7 +45,8 @@ struct PetMakerJob: Codable, Sendable {
         guard let data = try? PetRecord.readFile(current, limit: 8192),
               let job = try? JSONDecoder().decode(Self.self, from: data),
               UUID(uuidString: job.record.id) != nil, PetRecord.validName(job.record.name),
-              PhotoSource.photoCount.contains(job.photoCount) else { return nil }
+              PhotoSource.photoCount.contains(job.photoCount),
+              job.redraw.map({ outputNames.indices.contains($0.index) }) ?? true else { return nil }
         return job
     }
 
@@ -74,9 +82,10 @@ struct PetMakerJob: Codable, Sendable {
         let task: String
     }
     private var taskFile: URL { PetMakerSecret.directory.appendingPathComponent(record.id + ".json") }
+    var hasPendingTask: Bool { FileManager.default.fileExists(atPath: taskFile.path) }
 
     private func pendingTask() throws -> Pending? {
-        guard FileManager.default.fileExists(atPath: taskFile.path) else { return nil }
+        guard hasPendingTask else { return nil }
         return try JSONDecoder().decode(Pending.self, from: PetRecord.readFile(taskFile, limit: 4096))
     }
 
@@ -90,6 +99,12 @@ struct PetMakerJob: Codable, Sendable {
         return pending.index
     }
 
+    func checkRedrawEndpoint(_ endpoint: String) throws {
+        if let pending = try checkTaskEndpoint(endpoint), redraw?.index != pending {
+            throw PetFailure(PawL10n.tr("请先继续取回上次提交的动作。", "Resume the outstanding group first."))
+        }
+    }
+
     func taskID(index: Int, endpoint: String) throws -> String? {
         guard let pending = try pendingTask(), pending.index == index, pending.endpoint == endpoint else { return nil }
         return pending.task
@@ -100,9 +115,11 @@ struct PetMakerJob: Codable, Sendable {
         if let task {
             let pending = Pending(index: index, endpoint: endpoint, task: task)
             try JSONEncoder().encode(pending).write(to: taskFile, options: .atomic)
-        } else if FileManager.default.fileExists(atPath: taskFile.path) {
-            try FileManager.default.removeItem(at: taskFile)
-        }
+        } else { try clearTask() }
+    }
+
+    func clearTask() throws {
+        if hasPendingTask { try FileManager.default.removeItem(at: taskFile) }
     }
 }
 
@@ -173,6 +190,137 @@ struct OpenPetMaker: Sendable {
         return digest.finalize()
     }
 
+    private func templateFingerprints() throws -> Set<SHA256.Digest> {
+        var seen = Set<SHA256.Digest>()
+        for name in ["bai", "liu", "fan"] {
+            for suffix in Atlas.suffixes {
+                try Task.checkCancellation()
+                let url = portraits.appendingPathComponent(name + suffix + ".png")
+                seen.insert(try fingerprint(Atlas.decode(PetRecord.readFile(url))))
+            }
+        }
+        return seen
+    }
+
+    private func validate(_ data: Data, seen: inout Set<SHA256.Digest>) throws -> [CGImage] {
+        let frames = try Atlas.validatedFrames(data)
+        let digest = try fingerprint(frames)
+        guard seen.insert(digest).inserted else {
+            throw PetFailure(PawL10n.tr("动作图与模板或已有动作重复，请按参考照片重新生成。", "This group repeats a template or existing poses. Generate it again using the reference photos."))
+        }
+        return frames
+    }
+
+    struct Candidate: Sendable {
+        let frames: [CGImage]
+        let data: Data
+        let original: Data
+    }
+
+    private var changed: PetFailure {
+        PetFailure(PawL10n.tr("原动作文件已变化，请检查工作区。", "The original artwork changed. Check the project folder."))
+    }
+
+    // A redraw owns the job's single polling ticket. Restoring with no API is
+    // strictly local, including when all four original groups are installed.
+    func candidate(api: PetMakerAPI?, groups: [Int: [CGImage]]) async throws -> Candidate? {
+        guard let edit = job.redraw, groups[edit.index] != nil else { throw changed }
+        try PetMakerJob.checkDirectory(job.folder)
+        try PetMakerJob.checkDirectory(job.output)
+        let draft = job.folder.appendingPathComponent(edit.filename)
+        let saved = FileManager.default.fileExists(atPath: draft.path)
+        guard saved || api != nil else { return nil }
+        var seen = try templateFingerprints()
+        var original = Data()
+        for index in PetMakerJob.outputNames.indices {
+            try Task.checkCancellation()
+            let target = job.output.appendingPathComponent(PetMakerJob.outputNames[index])
+            guard let current = groups[index] else {
+                if edit.installed { throw changed }
+                continue
+            }
+            let data = try PetRecord.readFile(target)
+            let frames = try validate(data, seen: &seen)
+            guard try fingerprint(frames) == fingerprint(current) else { throw changed }
+            if index == edit.index { original = data }
+        }
+        if edit.installed {
+            let file = try job.record.checkedFolder().appendingPathComponent("pet" + Atlas.suffixes[edit.index] + ".png")
+            guard try PetRecord.readFile(file) == original else { throw changed }
+        }
+        let data: Data
+        if saved {
+            data = try PetRecord.readFile(draft)
+        } else if let api, !job.isAgent {
+            let endpoint = api.settings.endpoint
+            if let other = try job.checkTaskEndpoint(endpoint), other != edit.index { throw changed }
+            let task = try job.taskID(index: edit.index, endpoint: endpoint)
+            let photos = try await loadPhotos()
+            try Task.checkCancellation()
+            data = try await api.generate(guide: guide(edit.index), references: photos, prompt: job.prompts[edit.index],
+                                          existingTask: task) { id in
+                try job.saveTask(id, index: edit.index, endpoint: endpoint)
+            }
+        } else { return nil }
+        try Task.checkCancellation()
+        let frames: [CGImage]
+        do { frames = try validate(data, seen: &seen) }
+        catch {
+            if !saved && !job.isAgent { try job.clearTask() }
+            throw error
+        }
+        if !saved {
+            try PetMakerJob.checkDirectory(job.folder)
+            try data.write(to: draft, options: .atomic)
+        }
+        if !job.isAgent { try job.clearTask() }
+        return Candidate(frames: frames, data: data, original: original)
+    }
+
+    func finishRedraw(_ reviewed: Candidate?, accept: Bool) throws -> PetMakerJob {
+        guard let edit = job.redraw, !accept || reviewed != nil else { throw changed }
+        let candidate = accept ? reviewed : nil
+        var next = job
+        next.redraw = nil
+        let target = job.output.appendingPathComponent(PetMakerJob.outputNames[edit.index])
+        var installed: URL?
+        if let candidate {
+            try PetMakerJob.checkDirectory(job.folder)
+            try PetMakerJob.checkDirectory(job.output)
+            guard try PetRecord.readFile(target) == candidate.original else { throw changed }
+            if edit.installed {
+                let file = try job.record.checkedFolder().appendingPathComponent("pet" + Atlas.suffixes[edit.index] + ".png")
+                guard try PetRecord.readFile(file) == candidate.original else { throw changed }
+                installed = file
+            }
+            try candidate.data.write(to: target, options: .atomic)
+        }
+        var installedChanged = false
+        do {
+            if let candidate, let installed {
+                try candidate.data.write(to: installed, options: .atomic)
+                installedChanged = true
+            }
+            if edit.installed { try next.forget() }
+            else {
+                try job.clearTask()
+                try next.remember()
+            }
+        } catch {
+            if let candidate {
+                try candidate.original.write(to: target, options: .atomic)
+                if installedChanged, let installed { try candidate.original.write(to: installed, options: .atomic) }
+            }
+            throw error
+        }
+        let draft = job.folder.appendingPathComponent(edit.filename)
+        if let reviewed, (try? PetMakerJob.checkDirectory(job.folder)) != nil,
+           (try? PetRecord.readFile(draft)) == reviewed.data {
+            try? FileManager.default.removeItem(at: draft)
+        }
+        return next
+    }
+
     enum Update: Sendable {
         case drawing(Int)
         case ready(Int, [CGImage])
@@ -191,24 +339,9 @@ struct OpenPetMaker: Sendable {
         // Collect it before a replacement submission could overwrite it.
         if let pendingIndex, !completed.contains(pendingIndex) { order.append(pendingIndex) }
         order += indices.filter { !completed.contains($0) && $0 != pendingIndex }
-        var seen = Set<SHA256.Digest>()
-        for name in ["bai", "liu", "fan"] {
-            for suffix in Atlas.suffixes {
-                try Task.checkCancellation()
-                let url = portraits.appendingPathComponent(name + suffix + ".png")
-                seen.insert(try fingerprint(Atlas.decode(PetRecord.readFile(url))))
-            }
-        }
+        var seen = try templateFingerprints()
         var sheets = [Int: Data]()
         var inspected = [Int: Date]()
-        func validate(_ data: Data) throws -> [CGImage] {
-            let frames = try Atlas.validatedFrames(data)
-            let digest = try fingerprint(frames)
-            guard seen.insert(digest).inserted else {
-                throw PetFailure(PawL10n.tr("动作图与模板或已有动作重复，请按参考照片重新生成。", "This group repeats a template or existing poses. Generate it again using the reference photos."))
-            }
-            return frames
-        }
 
         repeat {
             try Task.checkCancellation()
@@ -221,7 +354,7 @@ struct OpenPetMaker: Sendable {
                     inspected[index] = date
                     do {
                         let data = try PetRecord.readFile(target)
-                        let frames = try validate(data)
+                        let frames = try validate(data, seen: &seen)
                         sheets[index] = data
                         await progress(.ready(index, frames))
                         continue
@@ -229,7 +362,7 @@ struct OpenPetMaker: Sendable {
                         await progress(.invalid(index, error.localizedDescription))
                     }
                 }
-                guard let api, !job.isAgent else { continue }
+                guard let api, !job.isAgent, job.redraw == nil else { continue }
                 if completed.contains(index) {
                     let note = PawL10n.tr("已完成的动作文件丢失或损坏。请还原文件，或再次点击继续以重新生成，可能产生费用。",
                                           "A completed group is missing or damaged. Restore the file or resume again to regenerate it. Charges may apply.")
@@ -246,7 +379,7 @@ struct OpenPetMaker: Sendable {
                 }
                 try Task.checkCancellation()
                 let frames: [CGImage]
-                do { frames = try validate(data) }
+                do { frames = try validate(data, seen: &seen) }
                 catch {
                     try job.saveTask(nil, index: index, endpoint: endpoint)
                     throw error
@@ -258,6 +391,9 @@ struct OpenPetMaker: Sendable {
                 sheets[index] = data
                 await progress(.ready(index, frames))
             }
+            // A restored redraw only reads the original groups. The user decides
+            // whether the separate candidate should replace one of them.
+            if job.redraw != nil { return false }
             if sheets.count == indices.count {
                 try job.record.install(indices.compactMap { sheets[$0] })
                 return true

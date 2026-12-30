@@ -5,9 +5,10 @@ import Vision
 @MainActor
 final class PetMakerModel: ObservableObject {
     @Published private(set) var photos = [PhotoSource.Photo]()
-    @Published var dog = true
+    @Published var dog: Bool?
     @Published private(set) var job: PetMakerJob?
     @Published private(set) var frames = [Int: [CGImage]]()
+    @Published private(set) var candidate: OpenPetMaker.Candidate?
     @Published private(set) var issues = [Int: String]()
     @Published private(set) var drawing: Int?
     @Published private(set) var running = false
@@ -15,7 +16,28 @@ final class PetMakerModel: ObservableObject {
     @Published private(set) var stopping = false
     @Published var problem: String?
     var onInstalled: ((PetRecord) -> Void)?
+    var onReplaced: ((PetRecord) -> Void)?
     private var work: Task<Void, Never>?
+
+    enum Requirement {
+        case photos, name, species, consent, key
+        var prompt: String {
+            switch self {
+            case .photos: return PawL10n.tr("请选择照片", "Choose photos")
+            case .name: return PawL10n.tr("请填写 1–16 个字的名字", "Enter a name with 1–16 characters")
+            case .species: return PawL10n.tr("请确认是猫咪还是狗狗", "Choose Cat or Dog")
+            case .consent: return PawL10n.tr("请确认照片使用权", "Confirm permission to use the photos")
+            case .key: return PawL10n.tr("使用此接口需填写密钥", "Enter a key to use this API")
+            }
+        }
+    }
+
+    func requirement(name: String, authorized: Bool) -> Requirement? {
+        if photos.isEmpty { return .photos }
+        if !PetRecord.validName(name.trimmingCharacters(in: .whitespacesAndNewlines)) { return .name }
+        if dog == nil { return .species }
+        return authorized ? nil : .consent
+    }
 
     private nonisolated static func read(_ urls: [URL]) async throws -> [PhotoSource.Photo] {
         guard PhotoSource.photoCount.contains(urls.count) else { throw PetFailure(PhotoSource.selectionHint) }
@@ -25,14 +47,24 @@ final class PetMakerModel: ObservableObject {
         }
     }
 
-    private nonisolated static func animalHint(_ image: CGImage) async -> Bool? {
-        let request = VNRecognizeAnimalsRequest()
-        try? VNImageRequestHandler(cgImage: image, orientation: .up).perform([request])
-        guard let results = request.results, results.count == 1,
-              let label = results.first?.labels.first, label.confidence >= 0.7 else { return nil }
-        if label.identifier == VNAnimalIdentifier.cat.rawValue { return false }
-        if label.identifier == VNAnimalIdentifier.dog.rawValue { return true }
-        return nil
+    nonisolated static func agreedSpecies(_ hints: [Bool?]) -> Bool? {
+        let recognized = Set(hints.compactMap { $0 })
+        return recognized.count == 1 ? recognized.first : nil
+    }
+
+    private nonisolated static func animalHint(_ photos: [PhotoSource.Photo]) async throws -> Bool? {
+        var hints = [Bool?]()
+        for photo in photos {
+            try Task.checkCancellation()
+            let request = VNRecognizeAnimalsRequest()
+            try? VNImageRequestHandler(cgImage: photo.thumbnail, orientation: .up).perform([request])
+            guard let results = request.results, !results.isEmpty else { continue }
+            guard results.count == 1 else { return nil }
+            guard let label = results[0].labels.first, label.confidence >= 0.7 else { continue }
+            if label.identifier == VNAnimalIdentifier.cat.rawValue { hints.append(false) }
+            if label.identifier == VNAnimalIdentifier.dog.rawValue { hints.append(true) }
+        }
+        return agreedSpecies(hints)
     }
 
     func choose(_ urls: [URL]) {
@@ -43,9 +75,12 @@ final class PetMakerModel: ObservableObject {
             defer { running = false }
             do {
                 let selected = try await Self.read(urls)
-                let hint = await Self.animalHint(selected[0].thumbnail)
+                // Reordering the same references preserves a manual choice.
+                let samePhotos = selected.map(\.jpeg).sorted { $0.lexicographicallyPrecedes($1) } ==
+                    photos.map(\.jpeg).sorted { $0.lexicographicallyPrecedes($1) }
+                let hint = samePhotos ? dog : try await Self.animalHint(selected)
                 try Task.checkCancellation()
-                if let hint { dog = hint }
+                dog = hint
                 photos = selected
             } catch {
                 if !Task.isCancelled { problem = error.localizedDescription }
@@ -55,7 +90,11 @@ final class PetMakerModel: ObservableObject {
 
     func restore() {
         guard let pending = PetMakerJob.load() else { return }
-        if PetRecord.list().contains(where: { $0.id == pending.record.id }) {
+        let profile = PetRecord.list().first { $0.id == pending.record.id }
+        if pending.redraw?.installed == true {
+            guard profile == pending.record else { try? pending.forget(); return }
+            installed = true
+        } else if profile != nil {
             try? pending.forget()
             return
         }
@@ -63,8 +102,12 @@ final class PetMakerModel: ObservableObject {
         run(pending)
     }
 
-    func start(name: String, dog: Bool, api: PetMakerAPI? = nil, runtime: PetAgentRuntime? = nil, previewFirst: Bool = false) {
+    func start(name: String, dog: Bool?, api: PetMakerAPI? = nil, runtime: PetAgentRuntime? = nil, previewFirst: Bool = false) {
         guard !running, job == nil, !photos.isEmpty else { return }
+        guard let dog else {
+            problem = PawL10n.tr("请确认是猫咪还是狗狗。", "Choose Cat or Dog first.")
+            return
+        }
         let title = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard PetRecord.validName(title) else { problem = PawL10n.tr("请填写 1–16 个字的名字。", "Enter a name with 1–16 characters."); return }
         let record = PetRecord(id: UUID().uuidString.lowercased(), name: title, dog: dog)
@@ -75,7 +118,7 @@ final class PetMakerModel: ObservableObject {
     }
 
     func resume(api: PetMakerAPI? = nil) {
-        guard var job, !running, !installed, !stopping else { return }
+        guard var job, !running, !installed, !stopping, job.redraw == nil else { return }
         if let api, !job.isAgent {
             do {
                 try job.checkTaskEndpoint(api.settings.endpoint)
@@ -85,6 +128,61 @@ final class PetMakerModel: ObservableObject {
             self.job = job
         }
         run(job, api: api)
+    }
+
+    func redraw(_ index: Int, api: PetMakerAPI? = nil) {
+        guard var job, !running, !stopping, candidate == nil, frames[index] != nil,
+              job.isAgent == (api == nil), !job.isAgent || installed else { return }
+        let checkingAgent = job.isAgent && job.redraw != nil
+        do {
+            if let edit = job.redraw, edit.index != index { return }
+            if let api {
+                try job.checkRedrawEndpoint(api.settings.endpoint)
+                job.apiSettings = api.settings
+            }
+            if job.redraw == nil {
+                job.redraw = .init(index: index, installed: installed, id: UUID())
+            }
+            try job.remember()
+            self.job = job
+        } catch { problem = error.localizedDescription; return }
+        problem = nil
+        running = true
+        drawing = index
+        work = Task {
+            defer { running = false; drawing = nil }
+            do {
+                candidate = try await OpenPetMaker(job: job).candidate(api: api, groups: frames)
+                if checkingAgent && candidate == nil && !Task.isCancelled {
+                    problem = PawL10n.tr("还没找到新图。请让助手按提示词中的文件名保存到工作区，再点「检查新图」。",
+                                         "The new image is missing. Ask your agent to save it in the project folder with the filename in the prompt, then check again.")
+                }
+            } catch {
+                if !Task.isCancelled { problem = error.localizedDescription }
+            }
+        }
+    }
+
+    func cancelRedraw() async {
+        guard job?.redraw != nil, !stopping else { return }
+        stopping = true
+        work?.cancel()
+        await work?.value
+        stopping = false
+        finishRedraw(accept: false)
+    }
+
+    func finishRedraw(accept: Bool) {
+        guard let job, let edit = job.redraw, !running, !stopping, !accept || candidate != nil else { return }
+        do {
+            self.job = try OpenPetMaker(job: job).finishRedraw(candidate, accept: accept)
+            if accept, let candidate {
+                frames[edit.index] = candidate.frames
+                if installed { onReplaced?(job.record) }
+            }
+            candidate = nil
+            problem = nil
+        } catch { problem = error.localizedDescription }
     }
 
     private func run(_ next: PetMakerJob, creating: Bool = false, api: PetMakerAPI? = nil, runtime: PetAgentRuntime? = nil) {
@@ -129,7 +227,9 @@ final class PetMakerModel: ObservableObject {
                         issues[index] = nil
                     }
                 }
-                if complete {
+                if next.redraw != nil {
+                    candidate = try await maker.candidate(api: nil, groups: frames)
+                } else if complete {
                     installed = true
                     try? next.forget()
                     onInstalled?(next.record)
@@ -145,8 +245,19 @@ final class PetMakerModel: ObservableObject {
 
     func copyPrompt() {
         guard let job else { return }
+        let message: String
+        if let edit = job.redraw {
+            message = """
+            在爪爪工作区 \(job.folder.path) 仅重画「\(PetMakerJob.titles[edit.index])」这一组。
+            以 reference/ 中的照片为外观依据，使用 \(job.templates[edit.index]) 的动作布局。
+            将一张透明 PNG 写到工作区根目录的 \(edit.filename)，保留 output/ 全部原文件。
+            \(job.prompts[edit.index])
+            """
+        } else {
+            message = PetAgentLauncher.message(job: job.folder, prompts: job.instructions)
+        }
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(PetAgentLauncher.message(job: job.folder, prompts: job.instructions), forType: .string)
+        NSPasteboard.general.setString(message, forType: .string)
     }
 
     func close() async -> Bool {
@@ -165,8 +276,9 @@ final class PetMakerModel: ObservableObject {
         work = nil
         problem = nil
         photos.removeAll()
-        dog = true
+        dog = nil
         job = nil
+        candidate = nil
         frames.removeAll()
         issues.removeAll()
         installed = false

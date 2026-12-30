@@ -39,6 +39,8 @@ struct MakerAPIFields: View {
     @ObservedObject var form: MakerForm
     var forJob = false
     var resuming = false
+    var focus: FocusState<PetMakerModel.Requirement?>.Binding?
+    @FocusState private var localFocus: PetMakerModel.Requirement?
     @PawViewState private var expanded = false
     @PawViewState private var confirmRemoval = false
 
@@ -72,6 +74,7 @@ struct MakerAPIFields: View {
             HStack {
                 Text(PawL10n.tr("API 密钥", "API key"))
                 SecureField(keyPrompt, text: $form.key)
+                    .focused(focus ?? $localFocus, equals: .key)
                     .accessibilityLabel(PawL10n.tr("API 密钥", "API key"))
                     .accessibilityIdentifier("maker.key")
                 if form.saved {
