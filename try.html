@@ -13,10 +13,10 @@
   <link rel="icon" type="image/webp" href="./assets/pawside.webp">
   <link rel="stylesheet" href="./style.css?tour">
   <script src="./gif.js" defer></script>
-  <script src="./engine.js" defer></script>
-  <script src="./wizard-interactive.js" defer></script>
+  <script src="./engine.js?guide" defer></script>
+  <script src="./wizard-interactive.js?guide" defer></script>
   <script src="./wizard-demos.js" defer></script>
-  <script src="./wizard.js?tour" defer></script>
+  <script src="./wizard.js?guide" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#wiz-main">跳到功能体验</a>
@@ -60,9 +60,9 @@
         <div class="step-intro">
           <div class="step-heading">
             <span class="mode-badge live"><i aria-hidden="true"></i>网页互动</span>
-            <h1 id="s0-title">在草地上试试内置桌宠</h1>
+            <h1 id="s0-title">一起追萤火虫</h1>
           </div>
-          <p class="step-desc">点草地放出萤火虫，点桌宠摸摸头。用左上角的头像选择谁来玩。</p>
+          <p class="step-desc">点一下草地，看看谁先追上亮点。追到了，摸摸头奖励一下。</p>
         </div>
 
         <div class="meadow-stage" id="meadow-stage">
@@ -73,7 +73,7 @@
               <button type="button" class="chip-btn" id="meadow-sky-btn" aria-label="切换草地日夜"></button>
             </div>
           </div>
-          <div class="meadow-hint glass" id="meadow-hint" aria-live="polite">点草地任意处放出一只萤火虫</div>
+          <div class="meadow-hint glass" id="meadow-hint" aria-live="polite">点草地放一只萤火虫</div>
           <div class="meadow-dock glass" id="meadow-dock" role="group" aria-label="草地互动动作"></div>
         </div>
       </section>
@@ -84,7 +84,7 @@
             <span class="mode-badge live"><i aria-hidden="true"></i>网页互动</span>
             <h2 id="s1-title">给桌宠换身衣服</h2>
           </div>
-          <p class="step-desc">从 24 件服饰里挑一套。回到草地、做表情包或开始专注时，它也会穿着这身。</p>
+          <p class="step-desc">挑一套喜欢的衣服，试试让它走个秀。下一步，穿着这身拍表情包。</p>
         </div>
 
         <div class="studio-shell">
@@ -405,7 +405,7 @@
       </div>
       <div class="wiz-footer-nav">
         <button type="button" class="nav-btn ghost" id="btn-prev" title="上一步 (←)" disabled>上一步</button>
-        <button type="button" class="nav-btn next" id="btn-next" title="下一步 (→)">下一步：伙伴衣橱</button>
+        <button type="button" class="nav-btn next" id="btn-next" title="下一步 (→)">去换装 →</button>
       </div>
     </footer>
   </div>

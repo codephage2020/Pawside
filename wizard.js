@@ -8,14 +8,14 @@
   const darkQuery = matchMedia('(prefers-color-scheme: dark)');
 
   const STEPS = [
-    { slug: 'meadow',   label: '草地',     hint: '点头像切换示例宠物', mod: () => window.PawMeadow },
-    { slug: 'wardrobe', label: '伙伴衣橱', hint: '换好衣服后可以带着这身去做表情包', mod: () => window.PawWardrobe },
-    { slug: 'stickers', label: '动态表情包', hint: 'GIF 会动，JPG 适合做静态贴纸', mod: () => window.PawStickers },
-    { slug: 'focus',    label: '专注陪伴', hint: '切换步骤后计时继续', mod: () => window.PawFocus },
-    { slug: 'desktop',  label: '桌面玩法', hint: 'Mac 按 Option + P，Windows 按 Alt + P 打开玩耍盘', mod: () => window.PawDemos?.DesktopPlayDemo },
-    { slug: 'cursors',  label: '爪爪光标', hint: '点下方图标查看不同指针', mod: () => window.PawDemos?.CursorSetDemo },
-    { slug: 'ai',       label: 'AI 互联',  hint: '在桌面端开启本机连接后可接入助手', mod: () => window.PawDemos?.AIBridgeDemo },
-    { slug: 'download', label: '下载预览版', hint: '用自己的照片制作桌宠，请点右上角「制作我的桌宠」', mod: () => ClosingMeadow }
+    { slug: 'meadow',   next: '去换装',     hint: '点头像邀请其他伙伴一起玩', mod: () => window.PawMeadow },
+    { slug: 'wardrobe', next: '去做表情包', hint: '换好衣服后可以带着这身去做表情包', mod: () => window.PawWardrobe },
+    { slug: 'stickers', next: '一起专注', hint: 'GIF 会动，JPG 适合做静态贴纸', mod: () => window.PawStickers },
+    { slug: 'focus',    next: '回桌面玩', hint: '切换步骤后计时继续', mod: () => window.PawFocus },
+    { slug: 'desktop',  next: '试试小爪子', hint: 'Mac 按 Option + P，Windows 按 Alt + P 打开玩耍盘', mod: () => window.PawDemos?.DesktopPlayDemo },
+    { slug: 'cursors',  next: '连接助手演示', hint: '点下方图标查看不同指针', mod: () => window.PawDemos?.CursorSetDemo },
+    { slug: 'ai',       next: '下载预览版',  hint: '在桌面端开启本机连接后可接入助手', mod: () => window.PawDemos?.AIBridgeDemo },
+    { slug: 'download', next: '制作我的桌宠', hint: '用自己的照片制作桌宠，请点右上角「制作我的桌宠」', mod: () => ClosingMeadow }
   ];
 
   const views = STEPS.map((_, i) => document.getElementById(`step-${i}`));
@@ -152,7 +152,7 @@
   soundBtn.addEventListener('click', () => {
     state.audible = !state.audible;
     syncSound();
-    if (state.audible) playVoice(0);
+    if (state.audible) playVoice(state.editPet);
   });
   syncSound();
 
@@ -177,11 +177,7 @@
     counterEl.textContent = `${String(current + 1).padStart(2, '0')} / ${String(STEPS.length).padStart(2, '0')}`;
     hintEl.textContent = STEPS[current].hint;
     prevBtn.disabled = current === 0;
-    if (current === STEPS.length - 1) {
-      nextBtn.textContent = '回到第 1 步';
-    } else {
-      nextBtn.textContent = `下一步：${STEPS[current + 1].label}`;
-    }
+    nextBtn.textContent = STEPS[current].next + ' →';
 
     if (updateHash) {
       const slug = '#' + STEPS[current].slug;
@@ -201,7 +197,7 @@
   });
   prevBtn.addEventListener('click', () => goTo(current - 1));
   nextBtn.addEventListener('click', () => {
-    if (current === STEPS.length - 1) goTo(0);
+    if (current === STEPS.length - 1) location.assign('./index.html#make');
     else goTo(current + 1);
   });
 

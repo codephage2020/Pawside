@@ -445,11 +445,16 @@
     setTimeout(() => URL.revokeObjectURL(url), 1500);
   }
 
-  // Preload core meadow + base portraits immediately
-  loadSky();
-  [0, 1, 2].forEach(id => { loadBase(id, 0); loadBase(id, 1); });
+  // The homepage and the full playground share these starter outfits.
+  const starterLooks = {
+    plain: [0, 0, 0, 0],
+    scholar: [7, 10, 14, 0],
+    sailor: [3, 12, 0, 20],
+    royal: [6, 13, 0, 21]
+  };
 
   window.PawEngine = {
+    starterLooks,
     icon, PETS, ACTIVITIES, IMG, state,
     onArtChanged, notifyArtChanged, loadImg, loadBase, loadLayer, loadSky, ensurePetArt,
     getLook, desktopLook, setLook, activePetIds, gaitFrame,

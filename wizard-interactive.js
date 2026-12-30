@@ -16,6 +16,15 @@
   } = E;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
+  const outfit = new URLSearchParams(location.search).get('fantuan');
+  if (Object.hasOwn(E.starterLooks, outfit)) {
+    state.rosterMask = 4;
+    state.editPet = 2;
+    setLook(2, E.starterLooks[outfit]);
+  }
+  E.loadSky().catch(() => showToast('草地背景加载失败，请刷新重试'));
+  PETS.forEach(({ id }) => { loadBase(id, 0); loadBase(id, 1); });
+
   function sizeCanvas(canvas) {
     const dpr = window.devicePixelRatio || 1;
     const w = canvas.clientWidth;
@@ -72,6 +81,7 @@
         const btn = e.target.closest('[data-roster-mask]');
         if (!btn) return;
         state.rosterMask = Number(btn.dataset.rosterMask);
+        if (state.rosterMask !== 7) state.editPet = activePetIds()[0];
         syncRoster();
         m.pets = {};
         if (state.rosterMask !== 7) playVoice(activePetIds()[0]);
@@ -137,7 +147,7 @@
         m.act = 0;
         m.pat = null;
         m.firefly = { x: cx, y: cy, born: now, caughtAt: 0 };
-        hintEl.textContent = '萤火虫飞出来了，它们正跑过去抓！';
+        hintEl.textContent = ids.length === 1 ? PETS[ids[0]].name + '跑去追萤火虫啦！' : '萤火虫飞出来了，大家一起追！';
         wake();
       });
 
@@ -168,7 +178,7 @@
       window.PawFocus?.updateStats();
       const firstPet = activePetIds()[0];
       if (id === 7 || id === 5 || id === 6) playVoice(firstPet);
-      const titles = { 7: '伙伴们向你挥了挥爪', 6: '轻轻摸了摸头，开心得冒出爱心', 5: '抛出一颗小零食！', 1: '舔了舔鼻子', 4: '翻身露出软软的肚皮', 2: '舒舒服服伸了个大懒腰', 3: '蓄力起跳扑了过去！' };
+      const titles = { 7: '嗨，挥个爪！', 6: '轻轻摸了摸头，开心得冒出爱心', 5: '抛出一颗小零食！', 1: '舔了舔鼻子', 4: '翻身露出软软的肚皮', 2: '舒舒服服伸了个大懒腰', 3: '蓄力起跳扑了过去！' };
       hintEl.textContent = titles[id] || '';
       dockHost.querySelectorAll('button').forEach(b => b.classList.toggle('active', Number(b.dataset.meadowAct) === id));
       setTimeout(() => {
@@ -363,9 +373,9 @@
       ['丝绒蝴蝶结', 0, 3], ['主厨小高帽', 0, 1], ['冬日小红帽', 0, 5]
     ];
     const presets = [
-      ['软萌小熊', [2, 11, 0, 22]], ['学院小学霸', [7, 10, 14, 0]],
-      ['法式小画家', [1, 9, 0, 18]], ['夏日航海家', [3, 12, 0, 20]],
-      ['街头酷盖', [4, 11, 15, 0]], ['皇家小殿下', [6, 13, 0, 21]],
+      ['软萌小熊', [2, 11, 0, 22]], ['学院小学霸', E.starterLooks.scholar],
+      ['法式小画家', [1, 9, 0, 18]], ['夏日航海家', E.starterLooks.sailor],
+      ['街头酷盖', [4, 11, 15, 0]], ['皇家小殿下', E.starterLooks.royal],
       ['雨天小可爱', [8, 0, 0, 22]], ['牛仔飞行员', [5, 0, 17, 19]]
     ];
     const squads = [
@@ -419,6 +429,7 @@
         if (!btn) return;
         pet = Number(btn.dataset.wdPet);
         state.editPet = pet;
+        if (state.rosterMask !== 7) state.rosterMask = 1 << pet;
         stopRunway();
         pose = 0;
         poseStart = performance.now();
@@ -1248,6 +1259,7 @@
         if (!btn) return;
         pet = Number(btn.dataset.stPet);
         state.editPet = pet;
+        if (state.rosterMask !== 7) state.rosterMask = 1 << pet;
         syncPicker();
         loadArt();
       });
@@ -1680,6 +1692,7 @@
         const btn = e.target.closest('[data-f-mask]');
         if (!btn) return;
         state.rosterMask = Number(btn.dataset.fMask);
+        if (state.rosterMask !== 7) state.editPet = activePetIds()[0];
         syncUI();
       });
 
