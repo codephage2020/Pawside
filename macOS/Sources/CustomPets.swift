@@ -132,12 +132,6 @@ enum Atlas {
 
 struct PetRecord: Codable, Equatable {
     let id: String, name: String, dog: Bool
-    static let example = PetRecord(id: "", name: "", dog: false)
-    static let gecko = PetRecord(id: "", name: "", dog: false)
-    static let hasExample = false
-    static let hasGecko = false
-    var isGecko: Bool { false }
-    var isBundled: Bool { false }
     var speciesTitle: String { dog ? "狗狗" : "猫咪" }
     var symbol: String { dog ? "dog.fill" : "cat.fill" }
     // The smoke test must never enumerate the owner's voices or other data.
@@ -190,8 +184,7 @@ struct PetRecord: Codable, Equatable {
 
     func renamed(_ newName: String) throws -> PetRecord {
         let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard Self.validName(trimmed),
-            !isBundled, UUID(uuidString: id) != nil
+        guard Self.validName(trimmed), UUID(uuidString: id) != nil
         else {
             throw PetFailure("名字需要 1–16 个字。")
         }
@@ -236,7 +229,7 @@ final class PhotoPet {
         }
         frames = try sheets.prefix(required).flatMap(Atlas.decode)
 
-        if !record.isBundled, sheets.indices.contains(required) {
+        if sheets.indices.contains(required) {
             betweenFrames = (try? Atlas.validatedFrames(sheets[required], strictGutters: true)) ?? []
         } else {
             betweenFrames = []
@@ -260,6 +253,8 @@ final class PhotoPet {
 }
 
 enum PhotoSource {
+    static let photoCount = 1...4
+    static let selectionHint = "请选择同一只猫咪或狗狗的 1–\(photoCount.upperBound) 张照片。"
     static let types: [UTType] = [.jpeg, .png, .heic, .webP]
 
     private static func cleanJPEG(_ data: Data) -> Data? {

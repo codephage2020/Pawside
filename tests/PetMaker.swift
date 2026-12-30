@@ -19,7 +19,7 @@ private func check(_ condition: Bool, _ message: String, line: UInt = #line) {
 }
 
 private final class ImageService: URLProtocol {
-    enum Mode { case edits, interrupted, pending, denied, forbidden, missing, invalidHost, expired }
+    enum Mode { case edits, interrupted, pending, denied, forbidden, missing, invalidHost, expired, drawing, drawingMart }
     private static let lock = NSLock()
     private static var mode = Mode.edits
     private static var sheets = [Data]()
@@ -85,6 +85,14 @@ private final class ImageService: URLProtocol {
                 reply(["error": "sensitive body"], status: mode == .denied ? 401 : 403)
                 return
             }
+            if mode == .drawing {
+                let multipart = String(decoding: body(), as: UTF8.self)
+                check(multipart.contains("接住星星") && multipart.contains("FOUR equal columns"), "free drawing prompt")
+                check(multipart.components(separatedBy: "name=\"image[]\"").count == 2 &&
+                      !multipart.contains(".jpg") && !multipart.contains("reference-"), "only a rendered reference")
+                reply(["data": [["b64_json": Self.sheets[0].base64EncodedString()]]])
+                return
+            }
             if mode == .edits {
                 check(url.absoluteString == "https://images.example.test/v1/images/edits", "wrong edits URL")
                 let multipart = String(decoding: body(), as: UTF8.self)
@@ -105,6 +113,12 @@ private final class ImageService: URLProtocol {
                   json["quality"] as? String == "high" && json["background"] as? String == "transparent" &&
                   json["output_format"] as? String == "png" && json["n"] as? Int == 1, "APIMart format")
             let images = json["image_urls"] as! [String]
+            if mode == .drawingMart {
+                check(images.count == 1 && images[0].hasPrefix("data:image/png;base64,"), "one reference")
+                check((json["prompt"] as? String)?.contains("接住星星") == true, "missing action")
+                reply(["code": 0, "data": [["task_id": "task-\(index)"]]])
+                return
+            }
             check(images.count == 3 && images[0].hasPrefix("data:image/png;base64,") &&
                   images.dropFirst().allSatisfy { $0.hasPrefix("data:image/jpeg;base64,") }, "wrong input order")
             check((json["prompt"] as? String)?.contains("4 columns and 3 rows") == true, "missing grid prompt")
@@ -139,7 +153,11 @@ private final class ImageService: URLProtocol {
                                 space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         for index in 0..<12 {
             context.setFillColor(red: CGFloat(group + 1) / 5, green: CGFloat(index + 1) / 13, blue: 0.5, alpha: 1)
-            context.fillEllipse(in: CGRect(x: index % 4 * 200 + 34, y: index / 4 * 200 + 16, width: 130, height: 162))
+            if group == 4 {
+                context.fill(CGRect(x: index % 4 * 200 + 20, y: index / 4 * 200 + 16, width: 160, height: 55 + index * 6))
+            } else {
+                context.fillEllipse(in: CGRect(x: index % 4 * 200 + 34, y: index / 4 * 200 + 16, width: 130, height: 162))
+            }
         }
         return NSBitmapImageRep(cgImage: context.makeImage()!).representation(using: .png, properties: [:])!
     }
@@ -171,7 +189,117 @@ private final class ImageService: URLProtocol {
         try await checkErrors(photo.jpeg, sheets)
         try await checkAgent(photo.jpeg, sheets)
         try await checkModel(photo.jpeg, sheets)
+        try await checkDrawings(sheets)
         print("Pet maker OK · API, recovery, cancellation, Agent, template rejection, 48 frames")
+    }
+
+    static func checkDrawings(_ sheets: [Data]) async throws {
+        let owner = "builtin-0"
+        let frames = try sheets.flatMap(Atlas.decode)
+        let output = sheet(4)
+        let brief = try PawActionBrief(name: "星星", prompt: "接住星星", actions: [])
+        let used = ["送你红心", "送你红心2", "送你红心4"].map { PawCustomAction(name: $0, beats: PawCustomAction.highFive.beats) }
+        check(PawActionBrief.suggestedName("送你红心", actions: used) == "送你红心3", "repeated suggestion")
+        let auto = try PawActionBrief(name: nil, prompt: "送你红心，眨眼", actions: used)
+        check(auto.name == "送你红心3", "untitled drawing")
+        check((try? PawActionBrief(name: "送你红心", prompt: "眨眼", actions: used)) == nil, "explicit name collision")
+        let mock: [(ImageService.Mode, PetMakerConfiguration)] = [(.drawing, edits), (.drawingMart, .apiMart)]
+        for (mode, endpoint) in mock {
+            ImageService.configure(mode, [output])
+            let generated = try await brief.generate(api: api(endpoint), poses: frames)
+            check(ImageService.counts.0 == 1 && generated.frames.count == 12, "one drawing per request")
+            let action = brief.timeline(generated)
+            check(action.issue(frameCount: 48) == nil && !action.usesExtraFrames &&
+                  action.beats.compactMap(\.paintedIndex) == Array(0..<12), "sheet-local frame mapping")
+        }
+        for bad in [Data("not an image".utf8), sheets[0], try PawActionFrames.reference(frames)] {
+            check((try? PawActionFrames.decode(bad, originals: frames)) == nil, "accepted old or invalid art")
+        }
+        try await checkDrawingTools(frames, output)
+        let agent = PawDrawingInbox(lookup: { pet in
+            pet == "bai" ? .init(owner: owner, displayName: "小白", poses: frames) : nil
+        }, installed: { pet, stored, name in pet == "bai" && stored == owner && name == "星星" })
+        let request = PawDrawingRequest(pet: "bai", name: "星星", prompt: brief.description)
+        check(agent.handle(.init(pet:"小白", prompt:"画画")).status == "failed", "requires exact id")
+        let first = agent.handle(request)
+        check(first.status == "drawing" && first.ticket?.count == 64 &&
+              first.imagePrompt?.contains("接住星星") == true, "agent handoff")
+        check(agent.handle(request).status == "failed", "concurrent drawing")
+        let link = URL(fileURLWithPath: first.output!)
+        let input = URL(fileURLWithPath: first.reference!)
+        let reference = try Data(contentsOf: input)
+        check(reference.starts(with:[137,80,78,71]) && reference != sheets[0], "identity only")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: input)
+        func poll(_ ticket: String?) async throws -> PawDrawingReceipt {
+            for _ in 0..<60 {
+                let result = agent.handle(.init(ticket:ticket))
+                if result.status != "drawing" { return result }
+                try await Task.sleep(for: .milliseconds(80))
+            }
+            fatalError("drawing timeout")
+        }
+        let bad = try await poll(first.ticket)
+        check(bad.status == "failed" && PawCustomAction.load(owner, from:prefs).isEmpty, "link rejected")
+        let cancelled = agent.handle(request)
+        let stopped = agent.handle(.init(ticket: cancelled.ticket, cancel: true))
+        check(stopped.status == "cancelled" && !FileManager.default.fileExists(atPath: cancelled.reference!), "cleanup")
+        let job = agent.handle(request)
+        try output.write(to: URL(fileURLWithPath: job.output!), options: .atomic)
+        try PawActionFrames.save([.highFive], owner: owner)
+        let done = try await poll(job.ticket)
+        check(done.status == "saved" && done.played == true && done.output == nil, "saved and played")
+        let actions = PawCustomAction.load(owner, from: prefs)
+        check(actions.map(\.name) == ["星星","击掌"], "agent lost an editor change")
+        check(agent.handle(request).status == "failed", "overwrote existing name")
+        let id = actions[0].sheet!
+        check(PawActionFrames.load(id, owner: owner)?.frames.count == 12 &&
+              PawActionFrames.load(id, owner: "builtin-1") == nil, "wrong pet drawing")
+        var copy = actions[0]
+        copy.name = "小星星"
+        try PawActionFrames.save([copy], owner: owner)
+        check(PawActionFrames.available(id, owner: owner), "copy lost source art")
+        try PawActionFrames.save([], owner: owner)
+        check(PawActionFrames.load(id, owner: owner) == nil, "removed sheet still available")
+        let reset = agent.handle(request)
+        agent.reset()
+        check(agent.handle(.init(ticket:reset.ticket)).status == "expired" &&
+              !FileManager.default.fileExists(atPath:reset.reference!), "reset left a drawing alive")
+        print("AI actions OK · Edits + APIMart, Codex + Claude CLI fixtures, original rejection, agent handoff, cancellation, save + playback, isolation")
+    }
+
+    private static func checkDrawingTools(_ frames: [CGImage], _ result: Data) async throws {
+        let brief = try PawActionBrief(name: "星星", prompt: "接住星星，眨眼。'$(touch injected)'", actions: [])
+        for host in [PawAgentSetup.Host.codex, .claude] {
+            let workspace = try PawActionWorkspace(poses: frames)
+            defer { workspace.remove() }
+            let fixture = workspace.folder.appendingPathComponent("fixture.png")
+            try result.write(to: fixture)
+            let executable = workspace.folder.appendingPathComponent(host == .codex ? "codex" : "claude")
+            let script = """
+            #!/bin/sh
+            set -eu
+            test -s reference.png
+            case "$0" in
+              */codex) test "$1" = exec && test "$4" = --image && test -s "$5" && test "$6" = --sandbox && test "$7" = workspace-write && test "$8" = - || exit 2 ;;
+              */claude) test "$1" = -p && test "$2" = --no-session-persistence || exit 3 ;;
+            esac
+            grep -q '接住星星' || exit 4
+            cp fixture.png action.png
+            """
+            try Data(script.utf8).write(to: executable)
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)
+            let runtime = PetAgentRuntime(host: host, executable: executable)
+            let image = try await workspace.run(runtime, brief: brief, poses: frames)
+            check(image.frames.count == 12, "drawing CLI failed")
+            check(!FileManager.default.fileExists(atPath: workspace.folder.appendingPathComponent("injected").path),
+                  "drawing prompt executed")
+            try FileManager.default.removeItem(at: workspace.output)
+            try Data("#!/bin/sh\nexit 1\n".utf8).write(to: executable)
+            do {
+                _ = try await workspace.run(runtime, brief: brief, poses: frames)
+                check(false, "empty CLI output accepted")
+            } catch is PetFailure {}
+        }
     }
 
     static func checkSettings() throws {
@@ -338,6 +466,12 @@ private final class ImageService: URLProtocol {
         check(!model.running && model.job == nil && PetMakerJob.load() == nil, "cancelled job resurrected")
         check(FileManager.default.fileExists(atPath: maker.job.folder.appendingPathComponent(".paw-cancel").path), "Agent stop flag")
         let selected = portraits.appendingPathComponent("liu.png")
+        model.choose(Array(repeating: selected, count: 5))
+        while model.running { try await Task.sleep(for: .milliseconds(25)) }
+        check(model.photos.isEmpty && model.problem == PhotoSource.selectionHint, "too many photos")
+        model.choose(Array(repeating: selected, count: 4))
+        while model.running { try await Task.sleep(for: .milliseconds(25)) }
+        check(model.photos.count == 4 && model.problem == nil, "maximum photo count")
         model.choose([selected])
         while model.running { try await Task.sleep(for: .milliseconds(25)) }
         check(model.photos.count == 1 && model.job == nil, "photo selection")

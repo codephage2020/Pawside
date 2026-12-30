@@ -12,7 +12,7 @@ on:
       preview:
         description: 本版本的预览序号（已发布的序号会被保留）
         type: string
-        default: '1'
+        default: '3'
 
 permissions: {}
 concurrency:
@@ -49,6 +49,7 @@ jobs:
           persist-credentials: false
       - name: Test, build and run the app
         env:
+          PAW_REQUIRE_MAC_MINI: '1'
           RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.release }}
           PREVIEW: ${{ inputs.preview }}
         run: |

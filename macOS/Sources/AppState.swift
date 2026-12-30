@@ -7,12 +7,12 @@ enum PawTab: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .home: return "草坪"
-        case .pets: return "毛孩子"
-        case .wardrobe: return "换装"
-        case .stickers: return "表情包"
-        case .focus: return "专注"
-        case .settings: return "设置"
+        case .home: return PawL10n.tr("草坪", "Meadow")
+        case .pets: return PawL10n.tr("毛孩子", "Pets")
+        case .wardrobe: return PawL10n.tr("换装", "Wardrobe")
+        case .stickers: return PawL10n.tr("表情包", "Stickers")
+        case .focus: return PawL10n.tr("专注", "Focus")
+        case .settings: return PawL10n.tr("设置", "Settings")
         }
     }
 
@@ -42,10 +42,10 @@ enum ActiveToy: Hashable {
 
     var title: String {
         switch self {
-        case .none: return "未开启"
-        case .bubbles: return "扑泡泡"
-        case .feather: return "挥羽毛"
-        case .fetch: return "抛接球"
+        case .none: return PawL10n.tr("未开启", "Off")
+        case .bubbles: return PawL10n.tr("扑泡泡", "Bubbles")
+        case .feather: return PawL10n.tr("挥羽毛", "Feather")
+        case .fetch: return PawL10n.tr("抛接球", "Fetch")
         }
     }
 }
@@ -53,7 +53,13 @@ enum ActiveToy: Hashable {
 enum PawPlacement: Int, CaseIterable, Identifiable {
     case follow, left, right
     var id: Int { rawValue }
-    var title: String { ["跟随鼠标", "左下角", "右下角"][rawValue] }
+    var title: String {
+        switch self {
+        case .follow: return PawL10n.tr("跟随鼠标", "Follow Cursor")
+        case .left: return PawL10n.tr("左下角", "Bottom Left")
+        case .right: return PawL10n.tr("右下角", "Bottom Right")
+        }
+    }
     var icon: String {
         ["cursorarrow.motionlines", "rectangle.inset.bottomleft.filled", "rectangle.inset.bottomright.filled"][rawValue]
     }
@@ -64,9 +70,9 @@ enum StageSkyMode: Int, CaseIterable, Identifiable {
     var id: Int { rawValue }
     var title: String {
         switch self {
-        case .auto: return "随日夜"
-        case .day: return "阳光"
-        case .night: return "星夜"
+        case .auto: return PawL10n.tr("随日夜", "Auto")
+        case .day: return PawL10n.tr("阳光", "Day")
+        case .night: return PawL10n.tr("星夜", "Night")
         }
     }
     var icon: String {
@@ -83,10 +89,10 @@ enum SettingsTab: Int, CaseIterable, Identifiable {
     var id: Int { rawValue }
     var title: String {
         switch self {
-        case .desktop: return "桌面偏好"
-        case .ai: return "AI 互联"
-        case .plugins: return "插件"
-        case .maker: return "桌宠制作"
+        case .desktop: return PawL10n.tr("桌面偏好", "Desktop")
+        case .ai: return PawL10n.tr("AI 互联", "AI Hub")
+        case .plugins: return PawL10n.tr("插件", "Plugins")
+        case .maker: return PawL10n.tr("桌宠制作", "Pet Maker")
         }
     }
 }
@@ -96,10 +102,17 @@ final class AppState: ObservableObject {
     // MARK: - Navigation
     @Published var selectedTab: PawTab = .home
     @Published var settingsTab: SettingsTab = .desktop
+    @Published var language: PawLanguage = PawL10n.preference
     weak var houseWindow: StudioWindow?
     @Published var inspectedMember: RosterMember? = nil
     @Published var showMaker = false
     let maker = PetMakerModel()
+
+    func setLanguage(_ next: PawLanguage) {
+        guard language != next else { return }
+        PawL10n.preference = next
+        language = next
+    }
 
     init() {
         maker.onInstalled = { [weak self] record in
@@ -221,6 +234,7 @@ final class AppState: ObservableObject {
     var onToggleShiftSound: (() -> Void)?
     var onToggleToy: ((ActiveToy) -> Void)?
     var onPlayActivity: ((PhotoActivity) -> Void)?
+    var onPlayCustomAction: ((RosterMember, String) -> Bool)?
     var onStartGroupScene: ((Int) -> Void)?
     var onGreet: (() -> Void)?
     var onStartFocus: ((Int) -> Void)?
@@ -255,7 +269,7 @@ final class AppState: ObservableObject {
     // in focus across the house even when a built-in uses the first slot.
     var primarySlot: RosterSlot? {
         assignedSlots.first { $0.member == preferredMember } ??
-        assignedSlots.first { $0.record?.isBundled == false } ?? assignedSlots.first
+        assignedSlots.first { $0.record != nil } ?? assignedSlots.first
     }
 
     var focusProgress: Double {
@@ -340,7 +354,7 @@ final class AppState: ObservableObject {
         } else {
             if desktopHidden { onToggleHidden?() }
             current.append(member)
-            if let id = member.customID, record(for: id)?.isBundled == false {
+            if let id = member.customID, record(for: id) != nil {
                 preferredMember = member
             }
         }
@@ -555,8 +569,7 @@ final class AppState: ObservableObject {
 
     // MARK: - Data Refresh
     func refreshRecords() {
-        let all = PetRecord.list()
-        customRecords = all.filter { !$0.isBundled } + all.filter(\.isBundled)
+        customRecords = PetRecord.list()
         assignedSlots = roster.assign(records: customRecords)
         stickerDrafts = stickerDrafts.filter { member, _ in
             member.customID.map { record(for: $0) != nil } ?? true

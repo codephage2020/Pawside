@@ -193,10 +193,10 @@ func cli(args []string) (M, error) {
 	if cmd == "config" {
 		exe, _ := os.Executable()
 		if len(args) > 0 && args[0] == "codex" {
-			fmt.Printf("[mcp_servers.pawtrio]\ncommand = %s\nargs = [\"mcp\"]\n", encode(exe))
+			fmt.Printf("[mcp_servers.pawside]\ncommand = %s\nargs = [\"mcp\"]\n", encode(exe))
 			return nil, nil
 		}
-		return M{"mcpServers": M{"pawtrio": M{"command": exe, "args": []string{"mcp"}}}}, nil
+		return M{"mcpServers": M{"pawside": M{"command": exe, "args": []string{"mcp"}}}}, nil
 	}
 	c, e := discover()
 	if e != nil {

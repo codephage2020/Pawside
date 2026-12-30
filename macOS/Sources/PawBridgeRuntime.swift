@@ -136,6 +136,8 @@ final class PawBridgeHub: ObservableObject {
 
     var onSnapshotBase: (() -> BaseState)?
     var onAct: ((PawActRequest) -> Bool)?
+    var onDrawing: ((PawDrawingRequest) -> PawDrawingReceipt)?
+    var onCancelDrawings: (() -> Void)?
     var onPlaySoundForPet: ((String?) -> Void)?
     var onMoodReaction: ((PawMood, String?) -> Void)?
     var onStateChanged: (() -> Void)?
@@ -147,12 +149,12 @@ final class PawBridgeHub: ObservableObject {
     private static let resolvedAskCacheTTL: TimeInterval = 300
     private static let maxCachedAnswers = 64
     private static let maxPending = 8
-    private static let distributedCommandNotification = Notification.Name("local.pawtrio.bridge.command")
+    private static let commandNames = ["local.pawside.bridge.command", "local.pawtrio.bridge.command"]
 
     private var server: PawBridgeServer?
     private var cleanupTimer: Timer?
     private var imeObserver: NSObjectProtocol?
-    private var commandObserver: NSObjectProtocol?
+    private var commandObservers: [NSObjectProtocol] = []
 
     private var eventSeq: Int = 0
     private var askWaiters: [String: @Sendable (PawAskResponse) -> Void] = [:]
@@ -257,6 +259,7 @@ final class PawBridgeHub: ObservableObject {
     }
 
     private func disconnect() {
+        onCancelDrawings?()
         stopCleanupTimer()
         plugins.resetRemote()
         removeObservers()
@@ -302,6 +305,7 @@ final class PawBridgeHub: ObservableObject {
             else { configureInputSourceObserver() }
             return
         }
+        if old.allowActionCreation && !next.allowActionCreation { onCancelDrawings?() }
         if old.allowInteractiveAsk && !next.allowInteractiveAsk {
             replyLabels.removeAll()
             cancelConversations()
@@ -865,13 +869,24 @@ final class PawBridgeHub: ObservableObject {
                                                 "petting", "greet", "nap", "chase"]
 
     func permitsAction(_ req: PawActRequest) -> Bool {
-        let gesture = Self.gestures.contains(req.action.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
-        return settings.enabled && (gesture || settings.allowControls)
+        let action = req.action.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        // Only authenticated clients can request a stored animation by name.
+        // URL shortcuts still accept only the fixed set of built-in gestures.
+        return settings.enabled && (Self.gestures.contains(action) || action == "custom" || settings.allowControls)
     }
 
     @discardableResult
     func performAct(_ req: PawActRequest) -> Bool {
         guard permitsAction(req) else { return false }
+        var req = req
+        if req.action.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "custom" {
+            guard let target = nonEmptyTrimmed(req.pet), let name = req.value,
+                  let roster = onSnapshotBase?().roster else { return false }
+            let exact = roster.filter { $0.id == target }
+            let matches = exact.isEmpty ? roster.filter { $0.name == target } : exact
+            guard matches.count == 1, matches[0].customActions?.contains(name) == true else { return false }
+            req.pet = matches[0].id
+        }
         let ok = onAct?(req) ?? false
         var payload: [String: String] = ["action": req.action, "ok": ok ? "true" : "false"]
         if let pet = nonEmptyTrimmed(req.pet) { payload["pet"] = pet }
@@ -892,14 +907,14 @@ final class PawBridgeHub: ObservableObject {
             return
         }
         guard let count = launchURLs?.count else { return }
-        for url in urls.prefix(8 - count) where url.scheme?.lowercased() == "pawtrio" && url.absoluteString.utf8.count <= 8192 {
+        for url in urls.prefix(8 - count) where PawBridgePaths.acceptsScheme(url.scheme) && url.absoluteString.utf8.count <= 8192 {
             launchURLs?.append(url)
         }
     }
 
     @discardableResult
     func handleURL(_ url: URL) -> Bool {
-        guard acceptsShortcuts, url.scheme?.lowercased() == "pawtrio", url.absoluteString.utf8.count <= 8192,
+        guard acceptsShortcuts, PawBridgePaths.acceptsScheme(url.scheme), url.absoluteString.utf8.count <= 8192,
               let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
               parts.user == nil, parts.password == nil, parts.port == nil else { return false }
         let command = parts.host?.lowercased() ?? ""
@@ -994,7 +1009,8 @@ final class PawBridgeHub: ObservableObject {
             imeLanguage: imeLanguage,
             imeBadge: imeBadge,
             frontmostApp: frontmost,
-            recentEventsCount: recentEvents.count
+            recentEventsCount: recentEvents.count,
+            actionCreation: settings.enabled && settings.allowActionCreation && onDrawing != nil
         )
     }
 
@@ -1033,20 +1049,27 @@ final class PawBridgeHub: ObservableObject {
     }
 
     func targetPetSelector(visibleReceivers: [PawCommandReceiver]? = nil, editingReceiverID: String? = nil) -> String? {
-        if let editingReceiverID {
-            guard let editing = receivers.first(where: { $0.id == editingReceiverID }) else { return nil }
-            return activeStatuses.singleTask(for: editing.source)?.pet
-        }
-        if let pendingAsk { return pendingAsk.pet ?? activeStatuses.singleTask(for: pendingAsk.source)?.pet }
-        if let hint = activeIMEHint, !hint.suggestions.isEmpty { return nil }
-        if let receiver = (visibleReceivers ?? receivers).first {
-            return activeStatuses.singleTask(for: receiver.source)?.pet
-        }
-        if activeIMEHint != nil { return nil }
-        if let activeBubble { return activeBubble.pet }
-        return displayStatuses.primaryStatus?.pet
+        overlayTarget(visibleReceivers: visibleReceivers, editingReceiverID: editingReceiverID).pet
     }
 
+    // Resolve appearance and pet together so an incoming prompt, a reply or
+    // an expiring status never borrows the previous speaker's clothes.
+    func overlayTarget(visibleReceivers: [PawCommandReceiver]? = nil, editingReceiverID: String? = nil)
+        -> (pet: String?, source: String?) {
+        if let editingReceiverID {
+            guard let editing = receivers.first(where: { $0.id == editingReceiverID }) else { return (nil, nil) }
+            return (activeStatuses.singleTask(for: editing.source)?.pet, editing.source)
+        }
+        if let ask = pendingAsk { return (ask.pet ?? activeStatuses.singleTask(for: ask.source)?.pet, ask.source) }
+        if let hint = activeIMEHint, !hint.suggestions.isEmpty { return (nil, nil) }
+        if let receiver = (visibleReceivers ?? receivers).first {
+            return (activeStatuses.singleTask(for: receiver.source)?.pet, receiver.source)
+        }
+        if activeIMEHint != nil { return (nil, nil) }
+        if let activeBubble { return (activeBubble.pet, activeBubble.source) }
+        guard let status = displayStatuses.primaryStatus else { return (nil, nil) }
+        return (status.pet, status.pluginID == nil && status.state != .idle ? status.source : nil)
+    }
     // MARK: Private Server Management
 
     private func startServer() {
@@ -1340,9 +1363,12 @@ final class PawBridgeHub: ObservableObject {
     // MARK: DistributedNotificationCenter Command Channel
 
     private func registerDistributedCommandObserver() {
-        let center = DistributedNotificationCenter.default()
-        commandObserver = center.addObserver(
-            forName: Self.distributedCommandNotification,
+        commandObservers = Self.commandNames.map { observeCommand(named: Notification.Name($0)) }
+    }
+
+    private func observeCommand(named name: Notification.Name) -> NSObjectProtocol {
+        DistributedNotificationCenter.default().addObserver(
+            forName: name,
             object: nil,
             queue: nil
         ) { [weak self] notification in
@@ -1390,10 +1416,8 @@ final class PawBridgeHub: ObservableObject {
             center.removeObserver(imeObserver)
             self.imeObserver = nil
         }
-        if let commandObserver {
-            center.removeObserver(commandObserver)
-            self.commandObserver = nil
-        }
+        for observer in commandObservers { center.removeObserver(observer) }
+        commandObservers.removeAll()
     }
 
     // MARK: Parsing Helpers

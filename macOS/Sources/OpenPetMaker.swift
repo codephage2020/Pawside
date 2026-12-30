@@ -33,7 +33,7 @@ struct PetMakerJob: Codable, Sendable {
         guard let data = try? PetRecord.readFile(current, limit: 8192),
               let job = try? JSONDecoder().decode(Self.self, from: data),
               UUID(uuidString: job.record.id) != nil, PetRecord.validName(job.record.name),
-              (1...4).contains(job.photoCount) else { return nil }
+              PhotoSource.photoCount.contains(job.photoCount) else { return nil }
         return job
     }
 
@@ -104,8 +104,8 @@ struct OpenPetMaker: Sendable {
 
     func prepare(photos: [Data]) async throws {
         guard UUID(uuidString: job.record.id) != nil, PetRecord.validName(job.record.name),
-              (1...4).contains(photos.count), job.photoCount == photos.count else {
-            throw PetFailure("请填写名字并选择 1–4 张照片。")
+              PhotoSource.photoCount.contains(photos.count), job.photoCount == photos.count else {
+            throw PetFailure("请填写名字。\(PhotoSource.selectionHint)")
         }
         try Task.checkCancellation()
         try PetMakerJob.ensure(PetMakerJob.root)

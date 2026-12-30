@@ -36,13 +36,13 @@ def publish(folder):
     version, tag = version_tag(env["PREVIEW"])
     files = verified_files(folder)
     notes = (
-        "按 **Ctrl + 7** 打开「AI 互联」，进入「插件市场」搜索、安装、更新插件，或为不同键盘布局和应用选择桌宠动作。\n\n"
-        "**Codex 活跃会话直投**　开启本机连接、允许提问和留言、Codex 搭子，合并新版桌面钩子配置。开始新任务后，可在任务卡片补充要求。发送前会核对会话和轮次，回执异常时保留草稿 5 分钟。\n\n"
+        "**统一 Pawside 体验与清爽衣橱**　完善全套爪爪光标适配、统一安装版与便携版 `Pawside-Glass.exe` 命名（升级自动兼容旧目录和设置），并精简衣橱去除冗余评分横幅，更聚焦日常穿搭与表情包。\n\n"
+        "**AI 互联与插件市场**　按 **Ctrl + 7** 打开「AI 互联」，进入「插件市场」搜索、安装、更新插件，或为不同键盘布局和应用选择桌宠动作。开启「本机连接」「允许提问和留言」和「Codex」插件，合并新版桌面钩子配置即可在任务卡片直接补充要求（活跃会话直投，回执异常保留草稿 5 分钟）。\n\n"
         "本机连接默认关闭。输入法与应用规则可独立运行。安装版和便携版均在 Windows x64 上构建并验证。\n\n"
         "**系统**　Windows 10 / 11 x64。控制台需要 [Microsoft Edge WebView2 运行时]"
         "(https://developer.microsoft.com/microsoft-edge/webview2/)。\n\n"
         f"**安装版**　下载 `{SETUP}`，运行安装程序。更新时会沿用原来的安装目录和设置。\n\n"
-        f"**便携版**　完整解压 `{PORTABLE}`，运行其中的 `PawTrio-Glass.exe`。请保留同目录的 paw.exe 和 WebView2Loader.dll。便携版独立保存设置。\n\n"
+        f"**便携版**　完整解压 `{PORTABLE}`，运行其中的 `Pawside-Glass.exe`。请保留同目录的 paw.exe 和 WebView2Loader.dll。便携版独立保存设置。\n\n"
         "**签名**　预览版尚未签名，Windows 可能提示发布者未知。\n\n"
         f"**校验**　在 PowerShell 里运行 `Get-FileHash .\\文件名 -Algorithm SHA256`，与 `{SUMS}` 逐项核对。\n\n"
         f"安装版 SHA-256 `{env['SETUP_SHA256']}`\n\n便携版 SHA-256 `{env['PORTABLE_SHA256']}`\n\n"

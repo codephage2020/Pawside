@@ -143,7 +143,7 @@ struct HudButton {
 
 // 1. Floating Active Toy Dock (appears at bottom-center while Bubbles / Feather / Fetch is active)
 struct PlayDockHud {
-    static constexpr wchar_t className[] = L"PawTrioPlayDock";
+    static constexpr wchar_t className[] = L"PawsidePlayDock";
     HWND hwnd = nullptr;
     GlassCanvas canvas;
     std::vector<HudButton> buttons;
@@ -305,7 +305,7 @@ struct PlayDockHud {
 
 // 2. Quick Play Launcher Panel (summoned at cursor via Alt+P, supports 1-7 keys & Esc)
 struct QuickPlayHud {
-    static constexpr wchar_t className[] = L"PawTrioQuickPlay";
+    static constexpr wchar_t className[] = L"PawsideQuickPlay";
     HWND hwnd = nullptr;
     GlassCanvas canvas;
     std::vector<HudButton> buttons;

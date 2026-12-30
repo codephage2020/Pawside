@@ -49,9 +49,8 @@ struct PawPetsView: View {
     }
 
     private func petList(size: CGSize) -> some View {
-        let mine = state.customRecords.filter { !$0.isBundled }
+        let mine = state.customRecords
         let residents = Pet.allCases.map { RosterMember.builtin($0) }
-            + state.customRecords.filter(\.isBundled).map { RosterMember.custom(id: $0.id) }
         let layout = CompanionLayout(size: size, residents: residents.count, personal: mine.count)
         let columns = Array(repeating: GridItem(.flexible(), spacing: layout.gap), count: layout.residentColumns)
         return ScrollView {
@@ -69,7 +68,7 @@ struct PawPetsView: View {
                 .foregroundStyle(PawTheme.ink)
 
                 personalGrid(mine, layout: layout)
-                Text("爪爪原住民")
+                Text("内置示例")
                     .font(.system(size: 17 + 2 * layout.scale, weight: .bold))
                     .foregroundStyle(PawTheme.ink)
                     .accessibilityAddTraits(.isHeader)
@@ -267,7 +266,7 @@ struct PawPetsView: View {
     }
 
     private func createPetTile(height: CGFloat) -> some View {
-        let title = state.maker.job == nil ? "用照片创建桌宠" : "查看制作进度"
+        let title = state.maker.job == nil ? "用自家宠物的照片制作桌宠" : "查看制作进度"
         return Button { state.chooseCreatorPhotos() } label: {
             HStack(spacing: 16) {
                 Image(systemName: "photo.badge.plus")
@@ -278,7 +277,7 @@ struct PawPetsView: View {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(receivingPhotos ? "正在读取…" : title)
                         .font(.system(size: 16, weight: .semibold)).foregroundStyle(PawTheme.ink)
-                    Text(state.maker.job == nil ? "选择或拖入 1–4 张猫狗照片" : "继续当前任务或取消制作")
+                    Text(state.maker.job == nil ? "选择或拖入同一只猫狗的 1–\(PhotoSource.photoCount.upperBound) 张照片" : "继续当前任务或取消制作")
                         .font(.system(size: 12)).foregroundStyle(PawTheme.muted)
                 }
                 Image(systemName: "chevron.right")
@@ -296,7 +295,7 @@ struct PawPetsView: View {
         .alert("照片读取失败", isPresented: $dropFailed) {
             Button("选择照片…") { state.chooseCreatorPhotos() }
             Button("取消", role: .cancel) {}
-        } message: { Text("请从本机选择 1–4 张猫狗照片。") }
+        } message: { Text(PhotoSource.selectionHint) }
         .onDrop(of: [.fileURL], isTargeted: $isDropping, perform: handleDroppedProviders)
     }
 
@@ -315,16 +314,17 @@ struct PawPetsView: View {
 
 // MARK: - Pet details
 enum PetDetailTab: Int, CaseIterable, Identifiable {
-    case showcase, voice, frames
+    case showcase, voice, frames, portable
     var id: Int { rawValue }
     static func available(for member: RosterMember) -> [Self] {
-        member.isCustom ? allCases : [.showcase, .voice]
+        member.isCustom ? allCases : [.showcase, .voice, .portable]
     }
     var icon: String {
         switch self {
         case .showcase: return "figure.walk"
         case .voice: return "waveform"
         case .frames: return "square.grid.3x3"
+        case .portable: return "globe"
         }
     }
     var title: String {
@@ -332,6 +332,7 @@ enum PetDetailTab: Int, CaseIterable, Identifiable {
         case .showcase: return "动作"
         case .voice: return "叫声"
         case .frames: return "图鉴"
+        case .portable: return "嵌入"
         }
     }
 }
@@ -353,6 +354,10 @@ struct PetDetailSheet: View {
     @PawViewState private var baseAction: MeadowBaseAction = .idle
     @PawViewState private var baseNonce: Int = 0
     @PawViewState private var autoplay: Bool = false
+    @SwiftUI.State private var editingArtwork: PawActionArtwork?
+    @SwiftUI.State private var customActions: [PawCustomAction] = []
+    @SwiftUI.State private var customPreview: PawCustomAction?
+    @SwiftUI.State private var previewNonce = 0
 
     // Voice playback and locally extracted clips.
     @PawViewState private var voiceData: Data? = nil
@@ -388,18 +393,14 @@ struct PetDetailSheet: View {
         if case .builtin(let p) = member { return p }
         return .bai
     }
-    private var canRenameOrDelete: Bool {
-        guard let record else { return false }
-        return !record.isBundled
-    }
     private var visibleTabs: [PetDetailTab] {
         PetDetailTab.available(for: member)
     }
     private var profileSubtitle: String {
         return record.map { $0.speciesTitle + " · 48 帧动作" } ?? (member.builtinPet?.breed ?? "")
     }
-    private var frameGroups: [FrameGroupItem] {
-        []
+    private static let frameGroups = PetMakerJob.titles.enumerated().map {
+        FrameGroupItem(id: $0.offset, title: $0.element)
     }
 
     var body: some View {
@@ -417,6 +418,10 @@ struct PetDetailSheet: View {
                         case .showcase: showcaseTab
                         case .voice: voiceTab
                         case .frames: framesTab
+                        case .portable:
+                            PawPortableView(state: state, member: member, name: displayName,
+                                            photo: previewPhotoPet, loading: loadingFrames, retry: loadGalleryFrames,
+                                            actions: customActions, editActions: editActions)
                         }
                     }
                     .padding(.horizontal, 20)
@@ -431,15 +436,25 @@ struct PetDetailSheet: View {
         .frame(width: 668, height: sheetHeight)
         .onAppear {
             tab = initialTab
+            customActions = PawCustomAction.load(member.id, from: prefs)
             loadCurrentVoice()
             if tab != .voice { loadGalleryFrames() }
         }
         .onChange(of: tab) { _, next in
             if isPlayingVoice { stopVoicePlayback() }
+            customPreview = nil
             if next != .voice, previewPhotoPet == nil, !loadingFrames { loadGalleryFrames() }
         }
         .onExitCommand {
             dismiss()
+        }
+        .onChange(of: customActions) { _, _ in customPreview = nil }
+        .onReceive(NotificationCenter.default.publisher(for: PawActionFrames.changed)) { note in
+            if note.object as? String == member.id { customActions = PawCustomAction.load(member.id, from: prefs) }
+        }
+        .sheet(item: $editingArtwork) { art in
+            PawActionEditor(member: member, frames: art.frames, actions: $customActions,
+                            petName: displayName, beginDrawing: art.beginDrawing)
         }
         .onDisappear { stopVoicePlayback() }
     }
@@ -466,7 +481,7 @@ struct PetDetailSheet: View {
                 compact: true,
                 floatingGlass: true
             )
-            .frame(width: record != nil ? 230 : 164)
+            .frame(width: member.isCustom ? 296 : 230)
         }
         .padding(.horizontal, 22)
         .padding(.vertical, 12)
@@ -474,6 +489,63 @@ struct PetDetailSheet: View {
     }
 
     // MARK: - Motion preview
+    private func editActions() {
+        autoplay = false
+        editingArtwork = PawActionArtwork(member: member, photo: previewPhotoPet)
+        if editingArtwork == nil { loadGalleryFrames() }
+    }
+
+    private var actionTools: some View {
+        HStack(spacing: 12) {
+            Button {
+                autoplay = false
+                editingArtwork = PawActionArtwork(member: member, photo: previewPhotoPet, beginDrawing: true)
+            } label: {
+                Label("AI 画动作", systemImage: "sparkles")
+                    .font(.system(size: 13, weight: .semibold))
+                    .padding(.horizontal, 14).frame(height: 36)
+                    .pawGlass(in: Capsule(), interactive: true, scenic: true)
+            }.buttonStyle(.plain).accessibilityIdentifier("motion.draw")
+            Button(action: editActions) {
+                Label("自定义动作", systemImage: "film.stack")
+                    .font(.system(size: 13, weight: .semibold))
+                    .padding(.horizontal, 14).frame(height: 36)
+                    .pawGlass(in: Capsule(), interactive: true, scenic: true)
+            }.buttonStyle(.plain)
+            if !customActions.isEmpty {
+                Menu {
+                    Section("在档案里试播") {
+                        ForEach(customActions) { action in
+                            Button(action.name) {
+                                autoplay = false
+                                baseAction = .idle
+                                baseNonce &+= 1
+                                customPreview = action
+                                previewNonce &+= 1
+                            }.disabled(!action.isPlayable(owner: member.id, expanded: !member.isCustom || previewPhotoPet?.hasInbetweens == true))
+                        }
+                    }
+                    if state.isInRoster(member) && !state.desktopHidden {
+                        Section("在桌面上播放") {
+                            ForEach(customActions) { action in
+                                Button(action.name) {
+                                    if state.onPlayCustomAction?(member, action.name) != true {
+                                        state.showToast("伙伴正忙或动作暂不可用", error: true)
+                                    }
+                                }.disabled(!action.isPlayable(owner: member.id, expanded: !member.isCustom || previewPhotoPet?.hasInbetweens == true))
+                            }
+                        }
+                    }
+                } label: {
+                    Label("播放 · \(customActions.count)", systemImage: "play.fill")
+                }
+                .menuStyle(.borderlessButton).fixedSize()
+                .padding(.horizontal, 14).frame(height: 36)
+                .pawGlass(in: Capsule(), interactive: true, scenic: true)
+            }
+        }.padding(14)
+    }
+
     private var showcaseTab: some View {
         let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
         return ZStack {
@@ -513,11 +585,15 @@ struct PetDetailSheet: View {
                     bottomSafeInset: 70,
                     clipRadius: 24
                 )
+                .customPreview(customPreview, nonce: previewNonce)
             }
         }
         .frame(height: sheetHeight - 178)
         .clipShape(shape)
         .overlay(shape.strokeBorder(PawTheme.glassEdge, lineWidth: 1).allowsHitTesting(false))
+        .overlay(alignment: .topLeading) {
+            if member.isCustom ? previewPhotoPet != nil : Portraits.available { actionTools }
+        }
         .overlay(alignment: .topTrailing) {
             PawTool(icon: "square.on.circle", label: state.outlined ? "关闭贴纸白边" : "开启贴纸白边",
                     size: 36, selected: state.outlined) {
@@ -707,7 +783,7 @@ struct PetDetailSheet: View {
 
     // MARK: - Frame gallery
     private var framesTab: some View {
-        let groups = frameGroups
+        let groups = Self.frameGroups
         let start = galleryGroup * 12
         let cellHeight = floor((sheetHeight - 254) / 3)
         return VStack(alignment: .leading, spacing: 12) {

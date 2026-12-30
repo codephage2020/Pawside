@@ -2,7 +2,7 @@
 const linkOptions=[
   ['bridgeEnabled','sparkles','开启本机连接','仅限当前电脑，关闭时清空任务和回复'],
   ['bridgeInteractive','hand','允许提问和留言','你选择收件任务，回复仅发给对应助手'],
-  ['bridgeCodex','keyboard','Codex 搭子','开启交互后，可跟踪任务、补充要求'],
+  ['bridgeCodex','keyboard','Codex','开启交互后，可跟踪任务、补充要求'],
   ['bridgeControls','monitor','允许控制桌宠','本地助手可以切换伙伴、玩具和专注'],
   ['bridgeQuiet','timer','静默接收','保留任务卡片，隐藏桌面提示'],
   ['inputBuddy','walk','输入法搭子','本地响应中英文键盘布局切换'],
@@ -35,8 +35,8 @@ function initBridge() {
       const path=appState.cliPath;
       if(!path) return showToast('正在读取程序位置');
       let text;
-      if(name==='Codex') text='[mcp_servers.pawtrio]\ncommand = '+JSON.stringify(path)+'\nargs = ["mcp"]';
-      else if(name==='通用 MCP') text=JSON.stringify({mcpServers:{pawtrio:{command:path,args:['mcp']}}},null,2);
+      if(name==='Codex') text='[mcp_servers.pawside]\ncommand = '+JSON.stringify(path)+'\nargs = ["mcp"]';
+      else if(name==='通用 MCP') text=JSON.stringify({mcpServers:{pawside:{command:path,args:['mcp']}}},null,2);
       else {
         const hooks={}, desktop=name==='桌面钩子';
         const events=desktop?['SessionStart','UserPromptSubmit','PreToolUse','PostToolUse','PreModelRequest','PostModelRequest','PreCompact','PostCompact','SubagentStart','SubagentStop','PermissionRequest','Stop','Interrupt','SessionEnd']:
@@ -185,7 +185,7 @@ function showRules(row,info,review){
     }
   }
   if(p.rules.some(r=>!r.trigger))row.append(linkNode('p','开启本机连接后，助手可触发以下外部事件。'));
-  if(id==='studio.codex')row.append(linkNode('p','需要开启本机连接、提问和留言、Codex 搭子，并配置桌面钩子。直投仅发送你在任务卡片提交的补充。'));
+  if(id==='studio.codex')row.append(linkNode('p','请开启「本机连接」「允许提问和留言」和「Codex」，并配置桌面钩子。直投仅发送你在任务卡片提交的补充。'));
   for(const r of p.rules){
     const line=linkNode('div','','line market-rule');
     const label=r.label||({activate:'切到应用',typing:'打字',inputSource:'切换键盘 · '+(r.language==='*'?'其他':r.language)})[r.trigger]||r.event;

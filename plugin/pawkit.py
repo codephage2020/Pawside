@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build and verify declarative PawTrio plugins. Python 3.9+, macOS or Linux."""
+"""Build and verify declarative Pawside plugins. Python 3.9+, macOS or Linux."""
 
 import argparse
 import fcntl
@@ -22,13 +22,15 @@ MOTIONS = {"type", "greet", "jump", "stretch", "lick", "belly", "snack", "pettin
 MESSAGES = {"say", "thinking", "working", "waiting", "success", "error", "ask"}
 FIELDS = {"id", "version", "summary", "name"}
 META = {"author", "category"}
-# Pin the reviewed manifest bytes independently of the submitted package and index.
+CODEX_DISPLAY_NAME = "Codex"
+# The 1.0.0 catalog row, including its original name, is pinned independently
+# of the submitted package and index. Use CODEX_DISPLAY_NAME for diagnostics.
 CODEX = {
     "id": "studio.codex",
     "name": "Codex 搭子",
     "version": "1.0.0",
     "summary": "让桌宠跟进 Codex 任务，提醒你做决定。你也可以直接回复或补充指令。",
-    "author": "PawTrio Lab",
+    "author": "Pawside Lab",
     "category": "开发",
     "sha256": "21430032ead3d821283f9363af3d24f94443c92cbf097c82b31a72277ed2e903",
 }
@@ -106,8 +108,9 @@ def details(item, public):
     identifier(item["id"])
     line(item["name"], 28, "name")
     require(item["name"] != "应用搭档", "请为插件起一个与内置「应用搭档」不同的名称。")
-    require(item["id"] == CODEX["id"] or item["name"].lower() != CODEX["name"].lower(),
-            "「Codex 搭子」是保留名称，请为插件另取名称。")
+    require(item["id"] == CODEX["id"] or
+            item["name"].lower() not in (CODEX_DISPLAY_NAME.lower(), CODEX["name"].lower()),
+            f"「{CODEX_DISPLAY_NAME}」及其历史名称由官方插件保留，请为插件另取名称。")
     if public:
         require("summary" in item, "请添加市场简介 summary。")
         version(item["version"])
@@ -121,7 +124,7 @@ def metadata(item):
     line(item["author"], 40, "author")
     require(item["category"] in CATEGORIES, "请选择有效分类 " + "、".join(CATEGORIES))
     if item.get("id") == CODEX["id"]:
-        require(item == CODEX, "Codex 搭子的市场信息和摘要须与客户端审核的版本一致。")
+        require(item == CODEX, f"{CODEX_DISPLAY_NAME} 插件的市场信息和摘要须与客户端审核的版本一致。")
 
 
 def check_rule(rule, schema, events, bindings):
@@ -168,7 +171,7 @@ def manifest(data, public=True):
     details(plugin, public)
     if schema == 3 or plugin["id"] == CODEX["id"]:
         require(schema == 3 and plugin["id"] == CODEX["id"] and sha(data) == CODEX["sha256"],
-                "schema 3 和 studio.codex 仅供已审核的 Codex 搭子原包使用，请核对 SHA-256。")
+                f"schema 3 和 studio.codex 仅供已审核的 {CODEX_DISPLAY_NAME} 插件原包使用，请核对 SHA-256。")
         return plugin
     rules = plugin["rules"]
     require(isinstance(rules, list) and 1 <= len(rules) <= 16, "需要 1 至 16 条规则。")

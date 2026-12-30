@@ -26,7 +26,7 @@ struct PawMarketListing: Identifiable, Equatable, Sendable {
         if id == PawPlugin.codexID {
             return origin == PawPlugin.codexOrigin && name == PawPlugin.codexName && category == "开发"
         }
-        return name.lowercased() != PawPlugin.codexName.lowercased() && origin != PawPlugin.codexOrigin
+        return !PawPlugin.isReservedCodexName(name) && origin != PawPlugin.codexOrigin
     }
 
     @MainActor
@@ -53,7 +53,7 @@ struct PawMarketListing: Identifiable, Equatable, Sendable {
 }
 
 /// Directories are chosen in Settings. Neither a catalog nor an incoming
-/// pawtrio:// link can supply a host, a command or a download URL.
+/// pawside:// link can supply a host, a command or a download URL.
 struct PawMarketSource: Equatable, Sendable {
     static let standard = PawPlugin.codexOrigin.source
     static let maximumIndexSize = 256 * 1024
@@ -133,7 +133,7 @@ struct PawMarketSource: Equatable, Sendable {
 
     static func search(from url: URL) -> String? {
         guard url.absoluteString.utf8.count <= 128, let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              parts.scheme?.lowercased() == "pawtrio", parts.host?.lowercased() == "plugins",
+              PawBridgePaths.acceptsScheme(parts.scheme), parts.host?.lowercased() == "plugins",
               parts.user == nil, parts.password == nil, parts.port == nil, parts.fragment == nil,
               parts.path.isEmpty || parts.path == "/" else { return nil }
         if parts.query == nil { return "" }
@@ -151,7 +151,7 @@ struct PawMarketSource: Equatable, Sendable {
               let rows = index["plugins"] as? [[String: String]], rows.count <= 200 else { throw bad }
         var ids = Set<String>()
         var names = Set<String>()
-        return try rows.map { row in
+        return try rows.compactMap { row -> PawMarketListing? in
             guard row.count == 7, let id = row["id"], PawPlugin.key(id, 64), id.contains("."),
                   !id.hasPrefix("paw."), !id.hasSuffix("."), ids.insert(id).inserted,
                   let name = row["name"], PawPlugin.line(name, 28), name != PawPlugin.companion.name,
@@ -159,11 +159,16 @@ struct PawMarketSource: Equatable, Sendable {
                   let summary = row["summary"], PawPlugin.line(summary, 96),
                   let author = row["author"], let version = row["version"], let sha256 = row["sha256"],
                   let category = row["category"], Self.categories.contains(category) else { throw bad }
-            let result = PawMarketListing(id: id, name: name, version: version, summary: summary,
-                                          author: author, category: category, sha256: sha256, source: label)
+            let displayName = id == PawPlugin.codexID ? PawPlugin.codexName : name
+            let origin = PawPluginOrigin(source: label, author: author, version: version, sha256: sha256)
+                .currentPublisher(for: id)
+            let result = PawMarketListing(id: id, name: displayName, version: version, summary: summary,
+                                          author: origin.author, category: category, sha256: sha256, source: label)
             guard result.origin.valid else { throw bad }
-            return result
-        }.filter(\.allowed)
+            // Check the release's original name as well as the current display name.
+            guard id != PawPlugin.codexID || name == PawPlugin.codexReleaseName else { return nil }
+            return result.allowed ? result : nil
+        }
     }
 }
 
@@ -202,7 +207,7 @@ private struct PawMarketHTTP: Sendable {
         for url in urls {
             try Task.checkCancellation()
             var request = URLRequest(url: url)
-            request.setValue("PawTrio-Market/1", forHTTPHeaderField: "User-Agent")
+            request.setValue("Pawside-Market/1", forHTTPHeaderField: "User-Agent")
             request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
             request.setValue(url.host == "api.github.com" ? "application/vnd.github.raw+json" : "*/*",
                              forHTTPHeaderField: "Accept")
@@ -259,7 +264,7 @@ final class PawPluginMarket: ObservableObject {
         }
         #endif
         let directory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
-            .appendingPathComponent("PawTrio/PluginMarket", isDirectory: true)
+            .appendingPathComponent("Pawside/PluginMarket", isDirectory: true)
         return PawPluginMarket(defaultAddress: testing ? "" : PawMarketSource.standard,
                                defaults: testing ? nil : .standard, cache: testing ? nil : directory)
     }()

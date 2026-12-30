@@ -6,14 +6,14 @@ private enum DiaryMetric: Int, CaseIterable, Identifiable {
     var id: Int { rawValue }
     var title: String {
         switch self {
-        case .focusMinutes: return "专注分钟"
-        case .playCount: return "日常互动"
+        case .focusMinutes: return PawL10n.tr("专注分钟", "Focus Minutes")
+        case .playCount: return PawL10n.tr("日常互动", "Interactions")
         }
     }
     var unit: String {
         switch self {
-        case .focusMinutes: return "分钟"
-        case .playCount: return "次"
+        case .focusMinutes: return PawL10n.tr("分钟", "min")
+        case .playCount: return PawL10n.tr("次", "plays")
         }
     }
     var tint: Color {
@@ -34,8 +34,8 @@ struct PawFocusView: View {
 
     private var clock: String { state.activeFocus == nil ? "\(state.focusMinutes):00" : state.focusClockText }
     private var clockAction: String {
-        guard let focus = state.activeFocus else { return "开始专注" }
-        return focus.paused ? "继续专注" : "暂停专注"
+        guard let focus = state.activeFocus else { return PawL10n.tr("开始专注", "Start Focus") }
+        return focus.paused ? PawL10n.tr("继续专注", "Resume") : PawL10n.tr("暂停专注", "Pause")
     }
 
     var body: some View {
@@ -63,7 +63,7 @@ struct PawFocusView: View {
                 if let lead = state.primarySlot {
                     PetAvatarView(member: lead.member, record: lead.record, size: 32)
                 }
-                Text(state.hasSquad ? "小队陪你专注" : "\(state.rosterTitle)陪你专注")
+                Text(state.hasSquad ? PawL10n.tr("小队陪你专注", "Focusing with Squad") : PawL10n.tr("\(state.rosterTitle)陪你专注", "Focusing with \(state.rosterTitle)"))
                     .font(.system(size: 14, weight: .semibold)).lineLimit(1)
             }
             .padding(.leading, 5).padding(.trailing, 14).frame(height: 42)
@@ -88,7 +88,7 @@ struct PawFocusView: View {
                 quickStarts
             } else {
                 Button { state.onEndFocus?() } label: {
-                    Label("结束本轮", systemImage: "stop.fill")
+                    Label(PawL10n.tr("结束本轮", "End Session"), systemImage: "stop.fill")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(PawTheme.danger)
                         .padding(.horizontal, 18).frame(height: 44)

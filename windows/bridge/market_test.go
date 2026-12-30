@@ -146,11 +146,97 @@ func TestCatalogSafety(t *testing.T) {
 		}
 	}
 	for _, v := range []string{`{"schema":1,"schema":1,"plugins":[]}`, `{"schema":1,"plugins":[],"script":""}`, `{"schema":1,"plugins":null}`} {
-		if _, err := parseCatalog([]byte(v)); err == nil {
+		if _, err := parseCatalog([]byte(v), official); err == nil {
 			t.Error("bad index")
 		}
 	}
 }
+
+func TestLegacyPublisher(t *testing.T) {
+	t.Setenv("PAW_BRIDGE_DIR", t.TempDir())
+	m := bundledMarket()
+	for id, item := range m.Installed {
+		item.Entry.Author = "PawTrio Lab"
+		item.Entry.updatePublisher("https://mirror.local")
+		if item.Entry.Author != "PawTrio Lab" {
+			t.Fatal("unexpected publisher change on mirror")
+		}
+		m.Installed[id] = item
+	}
+	m.Index = []byte(strings.ReplaceAll(string(m.Index), "Pawside Lab", "PawTrio Lab"))
+	if !m.save(m.store) {
+		t.Fatal("save old profile")
+	}
+	m.load()
+	for _, e := range m.listings.Plugins {
+		if e.Author != "Pawside Lab" || m.state(e) != "installed" {
+			t.Fatal("lost official plugin after rename", e.ID)
+		}
+	}
+}
+
+func TestCodexDisplayName(t *testing.T) {
+	t.Setenv("PAW_BRIDGE_DIR", t.TempDir())
+	const id = "studio.codex"
+	s := newServer()
+	published := s.market.Installed[id].Entry
+	check := func(info M) {
+		t.Helper()
+		if info["entry"].(entry).Name != "Codex" || info["plugin"].(manifest).Name != "Codex" {
+			t.Fatal("unexpected plugin name", info)
+		}
+	}
+	view := s.marketView()
+	check(view["installed"].(M)[id].(M))
+	list := view["list"].([]entry)
+	if len(list) != len(s.market.listings.Plugins) {
+		t.Fatal("missing catalog entries")
+	}
+	for i, want := range s.market.listings.Plugins {
+		if want.ID == id {
+			want.Name = "Codex"
+		}
+		if list[i] != want {
+			t.Fatal("unexpected catalog entry", list[i])
+		}
+	}
+	marketAction(t, s, M{"op": "rule", "id": id, "event": "preModelRequest", "enabled": false})
+	restored := newServer()
+	restored.market.load()
+	item := restored.market.Installed[id]
+	if item.Entry != published || !item.Muted["preModelRequest"] || restored.market.state(published) != "installed" {
+		t.Fatal("lost release metadata or preferences")
+	}
+	check(restored.marketView()["installed"].(M)[id].(M))
+	marketAction(t, restored, M{"op": "remove", "id": id})
+	marketAction(t, restored, M{"op": "review", "id": id, "sha256": published.SHA})
+	check(restored.marketView()["preview"].(M))
+}
+
+func TestCodexNameReservation(t *testing.T) {
+	s := newServer()
+	item := s.market.Installed["studio.codex"]
+	e := item.Entry
+	e.ID = "demo.editor"
+	for _, name := range []string{"Codex", "cOdEx", strings.ToUpper(item.Entry.Name)} {
+		e.Name = name
+		if e.valid() {
+			t.Fatal("accepted reserved name", name)
+		}
+	}
+	e = item.Entry
+	e.Name = "Codex"
+	if _, err := validate(item.Bytes, e, official); err == nil {
+		t.Fatal("display name bypassed release metadata validation")
+	}
+	s.market.Source = "https://mirror.local"
+	for _, row := range s.marketView()["list"].([]entry) {
+		if row.ID == item.Entry.ID {
+			t.Fatal("untrusted catalog shadows Codex")
+		}
+	}
+}
+
 func TestLocalLanguage(t *testing.T) {
 	t.Setenv("PAW_BRIDGE_DIR", t.TempDir())
 	s := newServer()

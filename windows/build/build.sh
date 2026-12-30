@@ -26,7 +26,7 @@ fi
     export GOOS=windows GOARCH=amd64 CGO_ENABLED=0
     go build -trimpath -ldflags '-s -w' -o ../build/paw.exe .
     if [[ -n "${PAW_PORTABLE_EXE:-}" ]]; then
-        go build -trimpath -ldflags '-s -w -X main.profile=PawTrioGlass' -o ../build/paw-glass.exe .
+        go build -trimpath -ldflags '-s -w -X main.profile=PawsideGlass' -o ../build/paw-glass.exe .
     fi
 )
 WV2_INC=.desktop-build/webview2/sdk/build/native/include
@@ -62,12 +62,12 @@ compile_windows_app() {
     file "$output"
 }
 
-compile_windows_app "$D/PawTrio.exe"
+compile_windows_app "$D/Pawside.exe"
 if [[ -n "${PAW_PORTABLE_EXE:-}" ]]; then
-    if [[ "$PAW_PORTABLE_EXE" -ef "$D/PawTrio.exe" ]]; then
+    if [[ "$PAW_PORTABLE_EXE" -ef "$D/Pawside.exe" ]]; then
         echo "安装版和便携版需要各自的输出路径。" >&2
         exit 1
     fi
     compile_windows_app "$PAW_PORTABLE_EXE" -DPAW_GLASS_PORTABLE=1
 fi
-ls -lh "$D/PawTrio.exe" "$D/WebView2Loader.dll"
+ls -lh "$D/Pawside.exe" "$D/WebView2Loader.dll"

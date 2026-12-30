@@ -110,6 +110,7 @@ final class PawCodexTasks {
     }
     private struct Turn {
         var receiver: PawCommandReceiver
+        let outfitNumber: Int
         let key: TurnKey?
         let threadID: UUID?
         let ticket: String
@@ -163,7 +164,7 @@ final class PawCodexTasks {
     // Completion receipts and recovered drafts can outlive their receiver.
     // Keep the local label for their five-minute lifetime only. It is never
     // put in a status, event, CLI payload, preference or recovery file.
-    private var closedNames: [String: (title: String, expires: Date)] = [:]
+    private var closedNames: [String: (title: String, expires: Date, outfitNumber: Int)] = [:]
     private static let inactivityLimit: TimeInterval = 45 * 60
     private static let lifetime: TimeInterval = 8 * 3600
     static let maxPending = 5
@@ -240,6 +241,14 @@ final class PawCodexTasks {
         taskName(for: source) ?? source
     }
 
+    // Keep a task's slot through reordering and the short completion receipt.
+    // The slot stays in memory and is independent of routing and access keys.
+    func outfitNumber(for source: String) -> Int? {
+        if let task = turns.first(where: { $0.receiver.source == source }) { return task.outfitNumber }
+        guard let saved = closedNames[source], saved.expires > Date() else { return nil }
+        return saved.outfitNumber
+    }
+
     func taskName(for source: String) -> String? {
         if let active = turns.first(where: { $0.receiver.source == source }) { return active.receiver.displayName }
         if let saved = closedNames[source], saved.expires > Date() { return saved.title }
@@ -278,7 +287,10 @@ final class PawCodexTasks {
         if taken.contains(source) { source = "Codex · " + id.prefix(8) }
         let receiver = PawCommandReceiver(id: id, source: source, expiresAt: now.addingTimeInterval(Self.lifetime), desktop: true)
         let ticket = binding ?? (UUID().uuidString + UUID().uuidString).replacingOccurrences(of: "-", with: "").lowercased()
-        var task = Turn(receiver: receiver, key: key, threadID: threadID, ticket: ticket, ownerKey: ownerKey, lastActivity: now,
+        let occupied = Set(turns.map(\.outfitNumber))
+        let number = (1...4).first { !occupied.contains($0) } ?? 1
+        var task = Turn(receiver: receiver, outfitNumber: number, key: key, threadID: threadID, ticket: ticket,
+                        ownerKey: ownerKey, lastActivity: now,
                         stage: stage, progress: progress)
         if let prompt { task.refreshContext(prompt) }
         turns.append(task)
@@ -660,7 +672,7 @@ final class PawCodexTasks {
             if closedNames.count >= 60, let oldest = closedNames.min(by: { $0.value.expires < $1.value.expires }) {
                 closedNames[oldest.key] = nil
             }
-            closedNames[source] = (task.receiver.displayName, now.addingTimeInterval(300))
+            closedNames[source] = (task.receiver.displayName, now.addingTimeInterval(300), task.outfitNumber)
         }
         updateReceivers()
         for ask in hub.questions.reversed() where ask.desktopTask == true && ask.source == source {

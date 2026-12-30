@@ -181,6 +181,8 @@ struct Pose {
     var huntCell:Int = -1, huntSide=1.0, huntFlash=0.0
     var suppressCallBubble = false
     var holdSeatedSide = false
+    var customBeat: PawCustomAction.Beat?
+    var customSheet: UUID?
     // The pet and the separately composited fetch ball share this turn.
     var carryTurn:Double?
 }
@@ -276,7 +278,9 @@ enum Portraits {
         expandedMotion=enabled
     }
     static func isExpanded(_ pet:Pet, custom:PhotoPet?) -> Bool {
-        guard expandedMotion else {return false}
+        expandedMotion && hasExtraFrames(pet, custom: custom)
+    }
+    static func hasExtraFrames(_ pet:Pet, custom:PhotoPet?) -> Bool {
         if let custom {return custom.hasInbetweens}
         return between(pet).count==12
     }
@@ -412,6 +416,6 @@ func drawPet(_ pet:Pet,_ p:Pose,transition:PhotoTransition?=nil,clock:Double=0,b
         let y = -69.0-p.call*3
         let b=oval(0,y,47,21)
         fill(b,.white,rgb(0x222222),1.6)
-        label(custom?.record.isGecko == true ? "啾!" : ((custom?.record.dog ?? pet.dog) ? "汪!" : "喵!"),0,y,14)
+        label((custom?.record.dog ?? pet.dog) ? "汪!" : "喵!",0,y,14)
     }
 }

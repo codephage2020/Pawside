@@ -32,9 +32,10 @@ constexpr UINT TRAY = WM_APP + 11;
 constexpr UINT SHOW_CONSOLE = WM_APP + 12;
 constexpr UINT UI_DIALOG = WM_APP + 13;
 constexpr int HOTKEY_QUICKPLAY = 1;
+constexpr wchar_t trayTitle[] = L"爪爪 · Pawside";
 constexpr wchar_t wn[] = L"PawTrioOverlay";
 constexpr wchar_t runKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-constexpr wchar_t runVal[] = L"PawTrio";
+constexpr wchar_t runVal[] = L"Pawside";
 
 HINSTANCE instance;
 HWND control;
@@ -253,7 +254,7 @@ void preference(bool save) {
 }
 
 void updateTrayTip() {
-    std::wstring tip = L"爪爪 · 小白、66 和饭团";
+    std::wstring tip = trayTitle;
     if (journal.hasFocus()) {
         int64_t t = Journal::nowEpoch();
         std::wstring clk = ConsoleWindow::toWide(journal.focus.clockText(t));
@@ -269,7 +270,7 @@ void showBreakNotification(int minutes) {
     swprintf(title, 64, L"一起专注了 %d 分钟", minutes);
     icon.uFlags = NIF_INFO;
     lstrcpynW(icon.szInfoTitle, title, 64);
-    lstrcpynW(icon.szInfo, L"起来伸个懒腰吧，小白、66 和饭团陪你休息一会儿。", 256);
+    lstrcpynW(icon.szInfo, L"和桌宠一起伸个懒腰，休息一会儿吧。", 256);
     icon.dwInfoFlags = NIIF_INFO;
     Shell_NotifyIconW(NIM_MODIFY, &icon);
 }
@@ -1390,7 +1391,7 @@ int run(bool startMinimized) {
     icon.uCallbackMessage = TRAY;
     icon.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(101));
     if (!icon.hIcon) icon.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
-    lstrcpynW(icon.szTip, L"爪爪 · 小白、66 和饭团", 128);
+    lstrcpynW(icon.szTip, trayTitle, 128);
     if (!Shell_NotifyIconW(NIM_ADD, &icon)) return 6;
 
     playDock.create(instance);

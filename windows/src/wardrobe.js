@@ -4,7 +4,6 @@
   // IDs match the garment atlases. A look is [outfit, neck, eyewear, hat].
   const slots = [[1, 8], [9, 13], [14, 17], [18, 24]];
   const empty = [0, 0, 0, 0];
-  const styles = ['暖绒软萌', '学院乖巧', '街头酷盖', '法式优雅', '元气出游', '皇家贵气'];
   const pieces = [
     null,
     ['焦糖麻花毛衣', 0, 3], ['羊羔绒小熊衫', 0, 4], ['海军水手服', 4, 1], ['薄荷连帽卫衣', 2, 0],
@@ -25,10 +24,6 @@
     ['学院三剑客', [[7, 10, 14, 18], [1, 9, 14, 0], [7, 10, 14, 22]]],
     ['暖绒毛衣团', [[1, 9, 0, 19], [2, 11, 0, 22], [4, 11, 0, 0]]],
     ['皇家小卫队', [[6, 13, 0, 21], [6, 10, 16, 18], [2, 9, 0, 21]]]
-  ];
-  const themes = [
-    ['法式咖啡馆漫步', 3, 0], ['图书馆学霸陪工', 1, 3], ['夏日海风露营派对', 4, 0],
-    ['潮流街头出片日', 2, 4], ['皇家下午茶舞会', 5, 3], ['雪夜壁炉暖冬夜', 0, 5]
   ];
   const categories = [
     ['套装', 'grid'], ['全队', 'users'], ['衣服', 'shirt', 0], ['头饰', 'crown', 3],
@@ -56,12 +51,12 @@
 
   function persist() {
     try { localStorage.setItem(storageKey, JSON.stringify({ points, favorites })); }
-    catch { showToast('本次收藏和时尚值仅在当前窗口保留'); }
+    catch { showToast('本次收藏仅在当前窗口保留'); }
   }
 
   let root, mirror, list, observer;
   let active = false, pet = 0, category = 0, pose = 0, night = false, catalogState;
-  let theme = 0, runway = null, poseStart = 0, saving = false;
+  let poseStart = 0, saving = false;
   let frame = 0, timer = 0, thumbnailsDirty = false;
   let tiles = [];
   const find = selector => root.querySelector(selector);
@@ -88,9 +83,6 @@
           <canvas class="wd-mirror" role="img"></canvas>
           <div class="wd-top">
             <span class="wd-summary glass" hidden></span>
-            <div class="wd-result glass" hidden>
-              <strong></strong><span role="status"></span>${tool('close', 'x', '关闭走秀评分')}
-            </div>
             <div class="wd-tools glass">
               ${tool('picture', 'camera', '另存定妆照')}${tool('sky', 'sun', '切换到星夜')}
             </div>
@@ -109,12 +101,6 @@
         </div>
       </section>
       <section class="wd-catalog panel" aria-label="衣橱">
-        <div class="wd-theme">
-          ${icon('sparkles', 20)}
-          <div class="wd-goal"><strong></strong><span></span></div>
-          ${tool('theme', 'refresh', '换个走秀主题')}
-          <button type="button" class="primary wd-run" data-wd="run">${icon('walk', 17)}<span>走秀</span></button>
-        </div>
         <div class="wd-categories well" role="group" aria-label="换装分类">
           ${categories.map(([label, glyph], i) => tool('cat' + i, glyph, label)).join('')}
         </div>
@@ -131,13 +117,6 @@
     observer = new ResizeObserver(() => queuePaint(true));
   }
 
-  function updateScore() {
-    const badge = document.getElementById('wardrobe-score');
-    if (!badge) return;
-    badge.innerHTML = icon('star', 16) + '<span>' + points + '</span>';
-    hint(badge, '时尚值 ' + points + ' · 通过走秀积累');
-  }
-
   function updateControls() {
     const look = getLook(pet);
     const isEmpty = same(look, empty);
@@ -151,7 +130,7 @@
     hint(control('sky'), night ? '切换到阳光' : '切换到星夜');
     find('.wd-scene').classList.toggle('wd-night', night);
     const summary = find('.wd-summary');
-    summary.hidden = isEmpty || !find('.wd-result').hidden;
+    summary.hidden = isEmpty;
     summary.textContent = describe(look);
     summary.dataset.tip = summary.textContent;
     mirror.setAttribute('aria-label', PETS[pet].name + ' · ' + (describe(look) || '原样'));
@@ -159,12 +138,6 @@
     find('.wd-sync').hidden = !onDesktop;
     control('join').hidden = onDesktop;
     hint(control('join'), '让' + PETS[pet].name + '穿着这身加入桌面小队');
-    const [title, main, second] = themes[theme];
-    find('.wd-goal strong').textContent = title;
-    find('.wd-goal span').textContent = styles[main] + ' · ' + styles[second];
-    control('run').disabled = !!runway;
-    control('run').querySelector('span').textContent = runway ? '走秀中' : '走秀';
-    hint(control('run'), '按「' + title + '」走秀并评分');
     poses.forEach((_, i) => select(control('pose' + i), i === pose));
     categories.forEach((_, i) => select(control('cat' + i), i === category));
     control('cat6').disabled = !favorites[pet].length;
@@ -252,14 +225,12 @@
   }
 
   function changeLook(look, remember) {
-    stopRunway();
     apply(pet, look, remember);
     updateCatalog();
   }
 
   function choose(tile) {
     if (category === 1) {
-      stopRunway();
       tile.ids.forEach((id, i) => apply(id, tile.looks[i]));
       showToast(tile.ids.length + ' 只伙伴已换上「' + tile.name + '」');
       updateCatalog();
@@ -280,32 +251,6 @@
     else saved.splice(index, 1);
     persist();
     updateCatalog();
-  }
-
-  function stopRunway() {
-    if (runway) pose = 0;
-    runway = null;
-    find('.wd-result').hidden = true;
-  }
-
-  function finishRunway() {
-    const ids = runway.look.filter(Boolean);
-    const [, main, second] = themes[theme];
-    const tags = ids.flatMap(id => pieces[id].slice(1));
-    const raw = tags.reduce((score, tag) => score + (tag === main ? 14 : tag === second ? 7 : 0), 56);
-    const score = ids.length ? Math.min(100, raw + 4 * Math.min(ids.length, 3)) : 58;
-    const [grade, reward] = score >= 95 ? ['S+', 35] : score >= 85 ? ['S', 25] :
-      score >= 74 ? ['A', 15] : ['B', ids.length ? 10 : 5];
-    points += reward;
-    persist();
-    updateScore();
-    runway = null;
-    pose = 0;
-    const result = find('.wd-result');
-    result.hidden = false;
-    result.querySelector('strong').textContent = grade;
-    result.querySelector('span').textContent = score + ' 分 · +' + reward + ' 时尚值';
-    updateControls();
   }
 
   function context(canvas, width, height) {
@@ -368,24 +313,11 @@
       thumbnailsDirty = false;
       drawTiles();
     }
-    if (runway && now - runway.start >= 2300) finishRunway();
     const elapsed = Math.max(0, now - poseStart);
     const [, , cells, duration] = poses[pose];
     let cell = 0, offset = 0, facing = 1, delay = 0;
     if (reduced.matches) {
       cell = [0, 16, 3, 8, 11][pose];
-      if (runway) delay = 2300 - elapsed;
-    } else if (runway) {
-      if (elapsed < 1700) {
-        const angle = elapsed / 1700 * Math.PI * 2;
-        offset = Math.sin(angle);
-        facing = Math.cos(angle) < 0 ? -1 : 1;
-        cell = 4 + Math.floor(elapsed / 115) % 4;
-        delay = 33;
-      } else {
-        cell = [2, 3, 3, 2, 0][Math.floor((elapsed - 1700) / 120)] ?? 0;
-        delay = 120;
-      }
     } else if (pose === 0) {
       const phase = elapsed % 4200;
       cell = phase < 4060 ? 0 : 1;
@@ -408,7 +340,6 @@
     clearTimeout(timer);
     cancelAnimationFrame(frame);
     frame = 0;
-    stopRunway();
   }
 
   async function takePhoto() {
@@ -444,7 +375,6 @@
       return updateCatalog(true);
     }
     if (action.startsWith('pose')) {
-      stopRunway();
       pose = +action.slice(4);
       poseStart = performance.now();
     } else switch (action) {
@@ -457,17 +387,6 @@
       case 'dice': return changeLook(slots.map(([first, last], i) =>
         (i === 2 || i === 3) && Math.random() < 0.5 ? 0 : first + Math.floor(Math.random() * (last - first + 1))));
       case 'glasses': return send({ cmd: 'toggleOption', name: 'autoGlasses' });
-      case 'theme':
-        stopRunway();
-        theme = (theme + 1) % themes.length;
-        break;
-      case 'close': stopRunway(); break;
-      case 'run':
-        stopRunway();
-        pose = 1;
-        poseStart = performance.now();
-        runway = { start: poseStart, look: getLook(pet).slice() };
-        break;
     }
     updateControls();
     queuePaint();
@@ -484,10 +403,6 @@
   function render(id) {
     if (!root) mount();
     if (!active) {
-      const today = new Date();
-      const year = today.getFullYear();
-      const ordinal = (Date.UTC(year, today.getMonth(), today.getDate()) - Date.UTC(year, 0, 0)) / 86400000;
-      theme = ordinal % themes.length;
       night = isNightNow();
       observer.observe(root);
       document.addEventListener('visibilitychange', visibilityChanged);
@@ -495,10 +410,8 @@
     }
     active = true;
     pet = id;
-    stopRunway();
     pose = 0;
     poseStart = performance.now();
-    updateScore();
     updateCatalog(true);
   }
 
@@ -515,7 +428,6 @@
     if (!active) return;
     // Native loading may have restored the previous outfit after a failed change.
     if (catalogState !== currentCatalogState()) {
-      if (runway && !same(runway.look, getLook(pet))) stopRunway();
       return updateCatalog();
     }
     control('glasses').setAttribute('aria-checked', String(!!appState.autoGlasses));

@@ -2,7 +2,10 @@
 /*
 !/.gitignore
 !/.gitattributes
+!/LICENSE
+!/Package.swift
 !/README.md
+!/README_EN.md
 !/plugin/
 !/macOS/
 !/windows/
@@ -60,8 +63,10 @@
 !/.github/actionlint.yaml
 !/.github/images/
 /.github/images/*
+!/.github/images/pawside.jpg
 !/.github/images/meadow-day.jpg
 !/.github/images/meadow-night.jpg
+!/.github/images/*.gif
 !/.github/ISSUE_TEMPLATE/
 /.github/ISSUE_TEMPLATE/*
 !/.github/ISSUE_TEMPLATE/01-bug.yml
@@ -78,6 +83,12 @@
 !/tools/paw-cli/main.swift
 !/integrations/
 /integrations/*
+!/integrations/portable/
+/integrations/portable/*
+!/integrations/portable/paw.js
+!/integrations/portable/index.html
+!/integrations/portable/pet.html
+!/integrations/portable/README.md
 !/integrations/README.md
 !/integrations/PROTOCOL.md
 !/integrations/SKILL.md
@@ -141,6 +152,7 @@
 !/voice/Sounds/fan.wav
 /tests/*
 !/tests/VoiceDSP.cpp
+!/tests/PawPortableCheck.swift
 !/tests/WindowsResources.cpp
 !/tests/windows_bridge.py
 !/tests/test_release.py

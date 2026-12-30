@@ -237,7 +237,7 @@ final class MeadowStageHost: NSView {
         guard !reduced, !focusCalm, let pet = target ?? pets.first, pets.contains(pet),
               let gesture = preview ?? PawReaction.Gesture(mood: mood) else { return }
         let now = ProcessInfo.processInfo.systemUptime
-        reaction = PawReaction(pet: pet, gesture: gesture, start: now, duration: gesture.duration * tempo)
+        reaction = PawReaction(pet: pet, gesture: gesture, start: now, duration: gesture.duration(tempo: tempo))
     }
 
     func setAutoplay(_ enabled: Bool) {

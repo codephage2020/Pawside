@@ -149,6 +149,7 @@ class CodexTests(unittest.TestCase):
         self.assertEqual(versions[Path("packages/studio.input/1.0.0.pawplugin")],
                          "be458a59c07a464842f9a07118321cefaa264d71079078a265e889244f7e5684")
         schema = json.loads((ROOT / "schema.json").read_bytes())
+        self.assertEqual(schema["$defs"]["codex"]["title"], "Codex")
         self.assertEqual(schema["$defs"]["codex"]["const"], self.doc)
         self.assertEqual(pawkit.manifest(self.raw, public=False), self.doc)
         self.assertEqual(self.doc["schema"], 3)
@@ -171,6 +172,7 @@ class CodexTests(unittest.TestCase):
         rules = self.doc["rules"]
         mutations = [
             dict(self.doc, id="demo.copy"), dict(self.doc, version="1.0.1"),
+            dict(self.doc, name="Codex"),
             dict(self.doc, rules=rules[:-1]), dict(self.doc, rules=rules[::-1]),
             dict(self.doc, bundleID="demo.app"), dict(ime(), schema=3),
         ]
@@ -190,15 +192,19 @@ class CodexTests(unittest.TestCase):
             self.assertEqual(pawkit.manifest(pawkit.encode(ordinary)), ordinary)
             for doc in [
                 dict(ordinary, id="studio.codex"),
-                dict(ordinary, name="Codex 搭子"), dict(ordinary, name="cOdEX 搭子"),
                 dict(ordinary, rules=[{"event": "stop", "trigger": "codex", "action": "think"}]),
             ]:
                 with self.subTest(doc=doc), self.assertRaises(pawkit.Invalid):
                     pawkit.manifest(pawkit.encode(doc))
+            for name in ("Codex", "cOdEX", self.doc["name"], self.doc["name"].swapcase()):
+                with self.subTest(schema=schema, name=name):
+                    with self.assertRaisesRegex(pawkit.Invalid, "「Codex」") as error:
+                        pawkit.manifest(pawkit.encode(dict(ordinary, name=name)))
+                    self.assertNotIn(self.doc["name"], str(error.exception))
 
     def test_official_metadata_cannot_be_reassigned(self):
         for change in [
-            {"author": "示例作者"}, {"category": "效率"}, {"name": "另一个名字"},
+            {"author": "示例作者"}, {"category": "效率"}, {"name": "另一个名字"}, {"name": "Codex"},
             {"summary": "另一份介绍"}, {"version": "1.0.1"}, {"sha256": "0" * 64},
         ]:
             index = {"schema": 1, "plugins": [dict(pawkit.CODEX, **change)]}
@@ -207,7 +213,7 @@ class CodexTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             folder = shutil.copytree(self.source, Path(temp) / "studio.codex")
             for change in [{"author": "示例作者"}, {"category": "效率"}]:
-                meta = dict(author="PawTrio Lab", category="开发")
+                meta = dict(author="Pawside Lab", category="开发")
                 (folder / "metadata.json").write_bytes(pawkit.encode(dict(meta, **change)))
                 with self.subTest(change=change), self.assertRaises(pawkit.Invalid):
                     pawkit.source(folder)

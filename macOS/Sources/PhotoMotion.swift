@@ -255,6 +255,9 @@ enum PhotoMotion {
         let dx = sin(heading)
         let direction:Double=dx>0 ? 1:-1
         let dir=abs(dx)<0.18 && !p.carrier ? (priorSide ?? direction):direction
+        if let beat = p.customBeat, let cell = Cell(rawValue: beat.cell) {
+            return Shot(cell, 107, beat.mirror == true ? -1 : 1)
+        }
         if (0..<12).contains(p.huntCell),Portraits.hunt.count==3 {
             return Shot(Cell(rawValue:Cell.down.rawValue+p.huntCell)!,PawHunt.sizes[pet.modelIndex][p.huntCell],p.huntSide)
         }
@@ -341,7 +344,7 @@ enum PhotoMotion {
         let g=NSGraphicsContext.current!.cgContext
         var a=shot, b=shot, u=1.0
         if let transition {
-            let quiet=p.photoAction==0 && p.huntCell<0 && (p.flip<=0 || p.flip>=1)
+            let quiet=p.customBeat==nil && p.photoAction==0 && p.huntCell<0 && (p.flip<=0 || p.flip>=1)
             if p.holdSeatedSide || (quiet && shot.cell == .sit && p.call==0 && p.tap==0) {
                 // Keep a wave or a glance aligned with the seated body, even
                 // if the pointer moves to the other side during the cue.
@@ -351,13 +354,13 @@ enum PhotoMotion {
                 b=Shot(shot.cell,shot.size,shot.cell == .turn ? facing*seatedSign : facing)
             }
             let bite=p.carrier && !(more && transition.carryAligned(b))
-            (a,b,u)=transition.frame(pet,b,at:clock,locked:p.huntFlash>0 || bite,quiet:quiet,
+            (a,b,u)=transition.frame(pet,b,at:clock,locked:p.customBeat != nil || p.huntFlash>0 || bite,quiet:quiet,
                                      facingUncertain:more && !p.carrier && abs(sin(heading))<0.18)
         }
         let speed:Double=pet.dog ? 2.18 : pet == .liu ? 2.51 : 1.87
         let breath=0.5-0.5*cos(p.t*speed)
         transition?.blinking=false
-        if u==1, b.cell == .sit, p.photoAction==0, p.call==0, p.huntCell<0 {
+        if u==1, b.cell == .sit, p.customBeat==nil, p.photoAction==0, p.call==0, p.huntCell<0 {
             let period:Double=pet.dog ? 4.31 : pet == .liu ? 3.83 : 5.23
             let beat=p.t.truncatingRemainder(dividingBy:period)
             let close=ease(beat/0.065)*(1-ease((beat-(pet == .fan ? 0.17:0.10))/0.10))
@@ -390,6 +393,21 @@ enum PhotoMotion {
             scale(old.0+(next.0-old.0)*u,5.7)
             g.setAlpha(max(0,old.1+(next.1-old.1)*u))
             g.drawRadialGradient(shadow,startCenter:.zero,startRadius:0,endCenter:.zero,endRadius:1,options:[])
+        }
+        // A freshly drawn pose has its own silhouette and props. Do not apply
+        // a cached outfit fitted for the stock seated portrait to this frame.
+        if let index = p.customBeat?.paintedIndex, let id = p.customSheet,
+           let sheet = PawActionFrames.load(id, owner: member.id),
+           let image = sheet.image(index, outline: Portraits.outlined) {
+            let size = shot.size
+            saved {
+                translate(shot.x, 40 - shot.lift)
+                scale(shot.facing, -1)
+                g.interpolationQuality = .high
+                g.draw(image, in: CGRect(x: -size / 2, y: -18 * size / 320, width: size, height: size))
+            }
+            if transition?.tracksThought == true { transition?.thoughtCrown = CGPoint(x: 0, y: 56) }
+            return true
         }
         let wardrobe = previewWardrobe ?? PawWardrobeStore.shared.wardrobe(pet: pet, custom: custom)
         let wardrobeIsDog = custom?.record.dog ?? pet.dog
@@ -462,10 +480,8 @@ enum PhotoMotion {
             let spriteRect = CGRect(x:-size/2,y:-18*size/320,width:size,height:size)
             saved {
                 translate(s.x,40-s.lift)
-                let tabby=custom?.record.id == PetRecord.example.id
-                let reverse=(pet == .fan && custom == nil && (s.cell == .lie || s.cell == .sleep)) ||
-                    (tabby && (s.cell == .wave || s.cell == .sleep))
-                let facing = reverse ? -s.facing : s.facing
+                let reverse = pet == .fan && custom == nil && (s.cell == .lie || s.cell == .sleep)
+                let facing = reverse && p.customBeat == nil ? -s.facing : s.facing
                 if trackCrown {
                     // Reuse the fitted portrait, including custom pets. Project
                     // both poses into the same y-up space during crossfades.
@@ -500,7 +516,7 @@ enum PhotoMotion {
                     if let layer=prepared {
                         layer.draw(in:g,over:spriteRect)
                     } else {
-                        PawWardrobeRenderer.draw(in:g, spriteRect:spriteRect, maskImage:maskImage,
+                        PawWardrobeRenderer.drawAnimated(in:g, spriteRect:spriteRect, maskImage:maskImage,
                             member:member, cellID:id, isDog:wardrobeIsDog, wardrobe:wardrobe)
                     }
                     if blend { g.endTransparencyLayer() }
@@ -521,6 +537,64 @@ enum PhotoMotion {
             }
             return a.cell.asleep && b.cell.asleep
         }
+    }
+}
+
+// Clothing for animated pets is drawn behind the tapping paw. Keep the
+// same outline on the desktop, in motion previews and on the Codex cursor.
+extension PawWardrobeRenderer {
+    // The wave begins with a paw in front of the chest and ends with
+    // the foreleg in front of the collar. Coordinates match the 320px atlas.
+    private static func raisedPaw(_ member: RosterMember, cell: Int) -> CGPath? {
+        let path = CGMutablePath()
+        switch (member, cell) {
+        case (.builtin(.bai), 2):
+            path.move(to: CGPoint(x: 128, y: 209))
+            path.addCurve(to: CGPoint(x: 161, y: 157), control1: CGPoint(x: 128, y: 189), control2: CGPoint(x: 139, y: 155))
+            path.addCurve(to: CGPoint(x: 184, y: 197), control1: CGPoint(x: 179, y: 158), control2: CGPoint(x: 194, y: 191))
+            path.addQuadCurve(to: CGPoint(x: 158, y: 196), control: CGPoint(x: 177, y: 202))
+            path.addCurve(to: CGPoint(x: 128, y: 209), control1: CGPoint(x: 158, y: 229), control2: CGPoint(x: 128, y: 237))
+        case (.builtin(.liu), 2):
+            path.move(to: CGPoint(x: 135, y: 214))
+            path.addCurve(to: CGPoint(x: 161, y: 165), control1: CGPoint(x: 132, y: 197), control2: CGPoint(x: 140, y: 166))
+            path.addCurve(to: CGPoint(x: 188, y: 191), control1: CGPoint(x: 177, y: 163), control2: CGPoint(x: 190, y: 175))
+            path.addQuadCurve(to: CGPoint(x: 159, y: 198), control: CGPoint(x: 187, y: 213))
+            path.addQuadCurve(to: CGPoint(x: 135, y: 214), control: CGPoint(x: 154, y: 223))
+        case (.builtin(.fan), 2):
+            path.addEllipse(in: CGRect(x: 190, y: 162, width: 57, height: 61))
+        case (.builtin(.bai), 3), (.builtin(.liu), 3), (.builtin(.fan), 3):
+            let ends: (CGPoint, CGPoint, CGFloat)
+            switch member {
+            case .builtin(.bai): ends = (CGPoint(x: 242, y: 120), CGPoint(x: 218, y: 183), 41)
+            case .builtin(.liu): ends = (CGPoint(x: 196, y: 103), CGPoint(x: 174, y: 177), 33)
+            default: ends = (CGPoint(x: 248, y: 103), CGPoint(x: 225, y: 179), 42)
+            }
+            path.move(to: ends.0)
+            path.addLine(to: ends.1)
+            return path.copy(strokingWithWidth: ends.2, lineCap: .round, lineJoin: .round, miterLimit: 1)
+        default: return nil
+        }
+        path.closeSubpath()
+        return path
+    }
+
+    static func drawAnimated(in g: CGContext, spriteRect: CGRect, maskImage: CGImage,
+                             member: RosterMember, cellID: Int, isDog: Bool, wardrobe: PetWardrobe) {
+        guard !wardrobe.isEmpty else { return }
+        let paw = WardrobePosture.isWaving(cellID: cellID) ? raisedPaw(member, cell: cellID) : nil
+        if let paw {
+            g.saveGState()
+            var transform = CGAffineTransform(translationX: spriteRect.minX, y: spriteRect.maxY)
+                .scaledBy(x: spriteRect.width / 320, y: -spriteRect.height / 320)
+            if let area = paw.copy(using: &transform) {
+                g.addRect(spriteRect.insetBy(dx: -spriteRect.width, dy: -spriteRect.height))
+                g.addPath(area)
+                g.clip(using: .evenOdd)
+            }
+        }
+        draw(in: g, spriteRect: spriteRect, maskImage: maskImage, member: member,
+             cellID: cellID, isDog: isDog, wardrobe: wardrobe)
+        if paw != nil { g.restoreGState() }
     }
 }
 
@@ -643,7 +717,7 @@ private final class WardrobeFrames {
             let layer:Layer? = autoreleasepool {
                 guard let g=Self.bitmap(Self.side,Self.side) else {return nil}
                 g.interpolationQuality = .high
-                PawWardrobeRenderer.draw(in:g, spriteRect:Self.cell, maskImage:mask,
+                PawWardrobeRenderer.drawAnimated(in:g, spriteRect:Self.cell, maskImage:mask,
                     member:member, cellID:id, isDog:dog, wardrobe:wardrobe)
                 if composite {
                     // Composite the original portrait behind the finished garment

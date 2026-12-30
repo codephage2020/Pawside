@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-var profile = "PawTrio"
+var profile = "Pawside"
 
 func directory() string {
 	if p := os.Getenv("PAW_BRIDGE_DIR"); p != "" {
@@ -23,6 +23,11 @@ func directory() string {
 	base, err := os.UserCacheDir()
 	if err != nil {
 		panic(err)
+	}
+	// Match the GUI's choice of data directory on upgrades.
+	legacy := filepath.Join(base, strings.Replace(profile, "Pawside", "PawTrio", 1))
+	if info, err := os.Stat(legacy); err == nil && info.IsDir() {
+		return filepath.Join(legacy, "Bridge")
 	}
 	return filepath.Join(base, profile, "Bridge")
 }

@@ -40,18 +40,13 @@ struct PawPortraitSource {
         let width = 512
         guard let g = PawSticker.context(width), let pixels = g.data?.assumingMemoryBound(to: UInt8.self) else { throw failure }
         let rect = CGRect(x: 96, y: 38, width: 320, height: 320)
-        // Only the private tabby sample waves on the opposite side.
-        if member.customID == PetRecord.example.id && cell == 3 {
-            g.translateBy(x: CGFloat(width), y: 0)
-            g.scaleBy(x: -1, y: 1)
-        }
         g.draw(mask, in: rect)
         if mood != .plain {
             let face = PawWardrobeRenderer.anatomy(for: member, cell: cell, mask: mask, isDog: dog)
             g.saveGState()
             g.translateBy(x: rect.minX, y: rect.maxY)
             g.scaleBy(x: 1, y: -1)
-            mood.draw(in: g, face: face, isGecko: member.customID == PetRecord.gecko.id)
+            mood.draw(in: g, face: face)
             g.restoreGState()
         }
         PawWardrobeRenderer.draw(in: g, spriteRect: rect, maskImage: mask, member: member,

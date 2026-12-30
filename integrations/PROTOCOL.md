@@ -1,4 +1,4 @@
-# 爪爪 (PawTrio) local bridge v1
+# 爪爪 (Pawside) local bridge v1
 
 The native Mac app hosts the bridge. A new installation starts with local connections off. Enable **爪爪 → 设置 → AI 互联 → 开启本机连接**. The bundled executable provides a command line, an MCP server and lifecycle hooks.
 
@@ -15,7 +15,7 @@ Adjust the executable path if the app lives elsewhere. The following commands us
 | --- | --- | --- |
 | MCP client supporting `mcpServers` | `paw config mcp` | [JSON example](./mcp-config.json) |
 | Codex MCP tools | `paw config codex` | [Codex MCP configuration](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) |
-| Codex desktop turns | **插件 → Codex 搭子 → 连接设置 → 添加会话指引** and optional `paw config codex-desktop` | [Desktop hooks](./codex-desktop.json) · [User guide](./README.md) |
+| Codex desktop turns | **插件 → Codex → 连接设置 → 添加会话指引** and optional `paw config codex-desktop` | [Desktop hooks](./codex-desktop.json) · [User guide](./README.md) |
 | Codex turn status | `paw config codex-hooks` | [Hook settings](./codex-hooks.json) · [Codex hooks](https://learn.chatgpt.com/docs/hooks) |
 | Legacy Codex completion signal | `paw config codex --notify` | [Codex notifications](https://learn.chatgpt.com/docs/config-file/config-advanced#notifications) |
 | Claude Code | `paw config claude-hooks` | [Hook settings](./claude-code-hooks.json) · [Claude Code reference](https://code.claude.com/docs/en/hooks) |
@@ -31,7 +31,7 @@ The trust boundary is the current macOS account. The app accepts connections fro
 - The optional input source observer uses macOS TIS for the selected source ID and name. A suggestion can copy text to the clipboard after a click. The user controls pasting. `frontmostApp` shares a bundle identifier only after separate opt-in.
 - Interactive cards, shortcuts, sound, desktop controls and focus behavior have separate settings. Read `interactive`, `quiet` and `controls` from state. A successful submission means the app accepted it. The app can defer or suppress visual feedback during focus, typing, reduced motion or other activity.
 
-While enabled, the app publishes `~/Library/Application Support/PawTrio/runtime.json` with mode `0600`. Its fields include `pid`, `version`, `protocolVersion`, `socketPath`, `httpUrl`, `token`, `cliPath`, `startedAt` and `capabilities`. Read the current manifest when reconnecting. Keep the file and token private. An empty endpoint means that transport is unavailable.
+While enabled, the app publishes `~/Library/Application Support/Pawside/runtime.json` with mode `0600`. Its fields include `pid`, `version`, `protocolVersion`, `socketPath`, `httpUrl`, `token`, `cliPath`, `startedAt` and `capabilities`. Read the current manifest when reconnecting. Keep the file and token private. An empty endpoint means that transport is unavailable.
 
 1. Prefer HTTP/1.1 over the Unix socket at `socketPath`. The socket has mode `0600` and peers must have the same user ID.
 2. For loopback, use the published `httpUrl` on `127.0.0.1`. The app prefers port `47621` and can choose another free port. Send `Authorization: Bearer <token>` or `X-Paw-Token: <token>`. Only `GET /v1/health` and `OPTIONS` are public. The service accepts native local requests with a loopback Host and rejects browser-originated requests.
@@ -59,6 +59,8 @@ Use one request per connection. Send UTF-8 JSON objects with `Content-Length` in
 | `POST /v1/codex/hook` | `paw hook codex-desktop` | Desktop lifecycle adapter |
 | `POST /v1/ime` | `paw ime` | `paw_ime_hint` |
 | `POST /v1/act` | `paw act` | `paw_act` |
+| `POST /v1/actions/create` | `paw draw create` (JSON on stdin) | `paw_create_action` |
+| `POST /v1/actions/result` | `paw draw result` (JSON on stdin) | `paw_action_result` |
 | `POST /v1/dismiss` | `paw dismiss` | Use finite display times |
 | `DELETE /v1/status` | `paw status clear` | `paw_set_status` with `state: "idle"` |
 | `GET /v1/events` | `paw watch` | Read `paw://state` for a snapshot |
@@ -67,7 +69,7 @@ Times are ISO 8601, durations in seconds, progress a number from 0 through 1. Op
 
 ### App plugins
 
-The [market](https://github.com/codephage2020/Pawside/tree/main/plugin) publishes declarative packages. `paw plugin market [id]` and `pawtrio://plugins?find=studio.input` open the native discovery view. A link can only choose a search term. Source changes, installation and updates require explicit user action. Each catalog is fetched as `index.json` from the configured directory. The client derives `packages/<id>/<version>.pawplugin` from each entry and checks its SHA-256 and metadata before review. Application code runs outside the plugin format. Use `paw plugin dev --help` to build packages and stage a directory for publication.
+The [market](https://github.com/codephage2020/Pawside/tree/main/plugin) publishes declarative packages. `paw plugin market [id]` and `pawside://plugins?find=studio.input` open the native discovery view. A link can only choose a search term. Source changes, installation and updates require explicit user action. Each catalog is fetched as `index.json` from the configured directory. The client derives `packages/<id>/<version>.pawplugin` from each entry and checks its SHA-256 and metadata before review. Application code runs outside the plugin format. Use `paw plugin dev --help` to build packages and stage a directory for publication.
 
 Schema 3 is reserved for the verified official `studio.codex` package. The host validates the official origin, package digest and exact rule set. Six progress notifications can be muted individually. Only the desktop integration can dispatch these events.
 
@@ -168,7 +170,7 @@ The user chooses a receiver and explicitly sends one message from the app. Only 
 
 ### Codex desktop turns
 
-Desktop turns require local connections, interactive replies and the enabled **Codex 搭子** plugin. The optional user instruction block in `$CODEX_HOME/AGENTS.md` describes this flow to new main desktop conversations. A Codex host must read those instructions and permit the local tool. Use **Codex 搭子 → 连接设置** to review or remove the app-owned block. Prefer a single owner per turn.
+Desktop turns require local connections, interactive replies and the enabled **Codex** plugin. The optional user instruction block in `$CODEX_HOME/AGENTS.md` describes this flow to new main desktop conversations. A Codex host must read those instructions and permit the local tool. Use **Codex → 连接设置** to review or remove the app-owned block. Prefer a single owner per turn.
 
 1. A desktop host runs `paw desktop start --label '正在准备'` once per turn. On an active response, keep the short `run` reference for this turn. The helper uses the current desktop thread and private runtime credentials to bind the reference. A new start by the same bound helper replaces an interrupted turn and returns its queued additions to drafts. A duplicate binding, different owner, outstanding question, confirmation in flight or hook-owned turn returns `already_linked`. A changed thread or app restart invalidates the reference.
 2. If the host can run a background command and notify the executing agent, start one `paw desktop watch RUN` loop immediately after an active start. Continue the main task concurrently. The helper returns ordered `updates` when a batch is ready. Forward them privately to the same turn as supplemental user input. Renew after an active response, including an empty one. Stop on failure or closure.
@@ -212,7 +214,25 @@ The pet shows a compact thought cloud with the installed Codex icon and task tit
 | Permission | Supported actions |
 | --- | --- |
 | Local connection | `lick`, `stretch`, `jump`, `belly`, `snack`, `petting`, `greet`, `nap`, `chase` |
+| Local connection on Mac | `custom` requires a `pet` roster ID or unique name and a `value` matching one of that pet's saved `customActions` |
 | User-enabled controls | `bubbles`, `feather`, `fetch`, `stop_play`, `show`, `hide`, `corner` (`follow`, `left`, `right`), `focus_start` (minutes as a string, 1–180, default 25), `focus_stop`, `select_pet` (pet ID or name) |
+
+For example, after saving a high five on the Mac, check `roster` in `GET /v1/state`. If the entry for `bai` lists `击掌` under `customActions`, use `paw act custom --pet bai --value 击掌`. Treat all names as data. System URL shortcuts accept the built-in gesture set.
+
+### Draw a new animation on Mac
+
+The local bridge and the separate **允许助手画新动作** setting must be on. Check `actionCreation` in `GET /v1/state`. The setting starts off. Use the requested pet's exact roster ID. A drawing can add a new action. Renaming, replacing and deleting saved actions belong to the local editor.
+
+```json
+{"pet":"bai","name":"飞盘高手","prompt":"蹲下蓄力，跳起叼住蓝色飞盘，落地后看向我。","provider":"agent"}
+```
+
+Send this body to `POST /v1/actions/create`. Supply a visual description of 1–400 characters and up to 2000 UTF-8 bytes. An optional unique name begins with a letter and fits in 16 Unicode scalars. Pawside derives a name when omitted. A pet can have one pending request and up to 24 saved actions.
+
+* `agent` (default) returns `drawing`, a private `ticket`, a local `reference` PNG with four pet poses, an `imagePrompt` and a fixed `output` path. Use an image generator with the reference to draw twelve consecutive poses in a transparent 4-column, 3-row PNG. Write the complete image to that path within 30 minutes, preferably by atomic rename. The app checks the file, adds the animation and clears the temporary workspace. Use a regular local PNG up to 16 MiB. The API accepts no custom paths or executable inputs.
+* `api` returns `awaitingApproval` and a private `ticket`. The app displays the description and service for up to 180 seconds. The user's local approval starts a potentially billable generation and changes the status to `generating`. Credentials stay in the app.
+
+Poll `POST /v1/actions/result` with `{"ticket":"<private ticket>"}`. Add `"cancel":true` to stop a pending request. A remote job already submitted may still cost credits. Only `saved` confirms installation. Read `name` for replay and `played` to tell whether playback started. Other terminal states are `failed`, `cancelled` and `expired`. Completed receipts are held in memory for up to five minutes (32 most recent). Turning off the permission or bridge clears pending requests and receipts. Keep tickets, temporary paths and references private.
 
 ### Events and errors
 
@@ -231,6 +251,8 @@ HTTP errors include 400 for invalid input, 401 for expired or missing loopback c
 
 ## MCP over stdio
 
+The Mac client can use a public `source` to select a local outfit for each pet. For speech, status, actions and questions the explicit `source` takes precedence over the `paw mcp --source NAME` process default (1–48 characters). With neither supplied, recognized Codex and Claude Code client labels map to `codex` and `claude-code`. Other labels default to `mcp`. Source labels identify appearances only for this feature. Desktop task tickets and routing rules retain their existing scope.
+
 Run `paw mcp` as a child process. Send one UTF-8 JSON-RPC 2.0 message per line, up to 256 KiB. Standard output carries protocol messages only. The process also accepts legacy `Content-Length` framing when selected by the first message.
 
 - With [MCP 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning), include `io.modelcontextprotocol/protocolVersion` and `io.modelcontextprotocol/clientCapabilities` in each request's `params._meta`. `server/discover` advertises supported versions. Discovery and lists are public for five minutes. Reads of live state have private scope and zero cache time.
@@ -246,7 +268,7 @@ Run `paw mcp` as a child process. Send one UTF-8 JSON-RPC 2.0 message per line, 
 
 ### Codex
 
-**Desktop integration.** In locally orchestrated conversations, confirm **Codex 搭子 → 连接设置 → 登记 MCP**, then choose **添加本机事件** or **补齐本机事件** for a partial installation. Alternatively merge the output of `paw config codex-desktop` into the user's hooks file. Keep other registrations and choose one Codex event adapter. The user checks the installed path and `paw hook codex-desktop` command in **Codex 设置 → Hooks** or the Codex CLI `/hooks` review screen. Only the user can grant trust. **刷新状态** shows individual results and **14/14 项已信任并启用** when all are ready. Open a new local conversation after review.
+**Desktop integration.** In locally orchestrated conversations, confirm **Codex → 连接设置 → 登记 MCP**, then choose **添加本机事件** or **补齐本机事件** for a partial installation. Alternatively merge the output of `paw config codex-desktop` into the user's hooks file. Keep other registrations and choose one Codex event adapter. The user checks the installed path and `paw hook codex-desktop` command in **Codex 设置 → Hooks** or the Codex CLI `/hooks` review screen. Only the user can grant trust. **刷新状态** shows individual results and **14/14 项已信任并启用** when all are ready. Open a new local conversation after review.
 
 | Desktop events | Effect |
 | --- | --- |
@@ -276,7 +298,7 @@ Codex passes event JSON over stdin. The local adapter reads the event name and s
 
 Only `Stop` writes to standard output. The adapter exits 0 even while the pet is offline. It sends no permission decision and stores no prompt, tool arguments or reply. These local commands run at turn boundaries and when approval is requested, keeping per-tool and per-model callbacks out of the configuration.
 
-For older clients, `paw hook codex` also accepts the [Codex turn notification](https://learn.chatgpt.com/docs/config-file/config-advanced#notifications) as a single JSON argument. Choose one notification path to avoid duplicate completion signals. The generated Codex TOML leaves `notify` commented by default. Enabling it passes the turn payload, including message content, through local process arguments. Place the chosen top-level `notify` before any table in `$CODEX_HOME/config.toml` and preserve existing handlers. The independent `[mcp_servers.pawtrio]` entry sets `tool_timeout_sec = 620` for long waits.
+For older clients, `paw hook codex` also accepts the [Codex turn notification](https://learn.chatgpt.com/docs/config-file/config-advanced#notifications) as a single JSON argument. Choose one notification path to avoid duplicate completion signals. The generated Codex TOML leaves `notify` commented by default. Enabling it passes the turn payload, including message content, through local process arguments. Place the chosen top-level `notify` before any table in `$CODEX_HOME/config.toml` and preserve existing handlers. The independent `[mcp_servers.pawside]` entry sets `tool_timeout_sec = 620` for long waits.
 
 ### Claude Code and other harnesses
 
@@ -288,11 +310,11 @@ printf '%s\n' '{"state":"working","sessionId":"review-2","progress":0.5}' | paw 
 
 ### macOS shortcuts
 
-The optional shortcut setting allows `pawtrio://` URLs and `local.pawtrio.bridge.command` distributed notifications. Callers are unauthenticated. The app labels them `系统链接` and `本机通知`. They can send a short `say`, `status`, passive `ime` hint, gesture `act` or `dismiss` of their own message. TTL is limited to 1–30 seconds. Use the native authenticated bridge for questions, receiving messages, interactive suggestions and desktop controls.
+The optional shortcut setting allows `pawside://` URLs and `local.pawside.bridge.command` distributed notifications. Callers are unauthenticated. The app labels them `系统链接` and `本机通知`. They can send a short `say`, `status`, passive `ime` hint, gesture `act` or `dismiss` of their own message. TTL is limited to 1–30 seconds. Use the native authenticated bridge for questions, receiving messages, interactive suggestions and desktop controls.
 
 ```bash
-open 'pawtrio://say?text=Ready&mood=success&ttl=4'
-open 'pawtrio://act?action=stretch'
+open 'pawside://say?text=Ready&mood=success&ttl=4'
+open 'pawside://act?action=stretch'
 ```
 
 For a distributed notification, put `cmd` and fields in `userInfo` or send a JSON string in `userInfo.json`. A minimal payload is `{"cmd":"ime","badge":"中","ttl":2}`.

@@ -102,7 +102,7 @@ struct PawHouseRootView: View {
                             .background(PawTheme.solid, in: Circle())
                     }
                 }
-                Text(state.hasSquad ? "\(state.roster.members.count) 只" : state.rosterTitle)
+                Text(state.hasSquad ? PawL10n.tr("\(state.roster.members.count) 只", "\(state.roster.members.count) pets") : state.rosterTitle)
                     .font(.system(size: 13, weight: .semibold))
                     .lineLimit(1).truncationMode(.middle)
                 Image(systemName: "chevron.down")
@@ -114,7 +114,7 @@ struct PawHouseRootView: View {
         }
         .buttonStyle(PawToolStyle())
         .pawGlass(in: Capsule(), interactive: true, scenic: state.selectedTab == .home)
-        .pawHint("编辑桌面小队 · \(state.rosterTitle)")
+        .pawHint(PawL10n.tr("编辑桌面小队 · \(state.rosterTitle)", "Edit Squad · \(state.rosterTitle)"))
         .accessibilityIdentifier("house.team")
         .popover(isPresented: $state.showSquadPopover, arrowEdge: .bottom) {
             SquadPickerPopoverView(state: state) { state.showSquadPopover = false }
@@ -146,10 +146,10 @@ struct PawHouseRootView: View {
                     }
             }
             .buttonStyle(PawToolStyle())
-            .pawHint("AI 互联 · \(state.bridgeNotice)", shortcut: "⇧⌘A")
+            .pawHint(PawL10n.tr("AI 互联 · \(state.bridgeNotice)", "AI Hub · \(state.bridgeNotice)"), shortcut: "⇧⌘A")
             .accessibilityIdentifier("house.inbox")
             PawTool(icon: state.desktopHidden ? "eye.slash" : "eye",
-                    label: state.desktopHidden ? "显示桌宠" : "隐藏桌宠",
+                    label: state.desktopHidden ? PawL10n.tr("显示桌宠", "Show Pets") : PawL10n.tr("隐藏桌宠", "Hide Pets"),
                     selected: state.desktopHidden) {
                 PawHaptics.tick()
                 state.onToggleHidden?()
@@ -202,10 +202,10 @@ struct SquadPickerPopoverView: View {
             PawAtmosphericCanvas()
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text("桌面小队 · \(state.roster.members.count)")
+                    Text(PawL10n.tr("桌面小队 · \(state.roster.members.count)", "Desktop Squad · \(state.roster.members.count)"))
                         .font(.system(size: 15, weight: .bold)).foregroundStyle(PawTheme.ink)
                     Spacer()
-                    Button("经典三只") {
+                    Button(PawL10n.tr("内置三只", "Built-in Trio")) {
                         if state.desktopHidden { state.onToggleHidden?() }
                         state.selectTrio()
                     }
@@ -216,12 +216,12 @@ struct SquadPickerPopoverView: View {
                     VStack(spacing: 8) {
 
                         if !state.customRecords.isEmpty {
-                            sectionTag("我的毛孩子")
+                            sectionTag(PawL10n.tr("我的毛孩子", "My Pets"))
                             ForEach(state.customRecords, id: \.id) { record in
                                 squadRow(member: .custom(id: record.id), record: record, title: record.name, subtitle: record.speciesTitle)
                             }
                         }
-                        sectionTag("爪爪原住民")
+                        sectionTag(PawL10n.tr("内置示例", "Built-in"))
                         ForEach(Pet.allCases, id: \.rawValue) { pet in
                             let member = RosterMember.builtin(pet)
                             squadRow(member: member, record: nil, title: pet.name, subtitle: pet.breed)

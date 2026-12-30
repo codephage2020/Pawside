@@ -5,7 +5,7 @@ import struct
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 ICONSET = ROOT / ".desktop-build" / "win-icons"
-OUTPUT = pathlib.Path(__file__).resolve().parent / "PawTrio.ico"
+OUTPUT = pathlib.Path(__file__).resolve().parent / "Pawside.ico"
 
 SIZES = [
     (16, "icon_16x16.png"),

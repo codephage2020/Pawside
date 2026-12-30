@@ -76,11 +76,11 @@ Agent 可通过 `paw_plugins` 查询外部事件，用 `paw_emit` 上报。选�
 
 ### Codex 联动的保留规则
 
-第三方应用选用 `schema: 1` 或 `schema: 2`。开发自己的 Agent 搭档时，从 `--template events` 开始，使用自己的插件标识和事件名，通过上面的 CLI 或 MCP 接口上报。名称「Codex 搭子」（忽略英文大小写）、标识 `studio.codex`、`schema: 3` 和触发器 `codex` 由官方插件保留。
+第三方应用选用 `schema: 1` 或 `schema: 2`。开发自己的 Agent 搭档时，从 `--template events` 开始，使用自己的插件标识和事件名，通过上面的 CLI 或 MCP 接口上报。名称「Codex」及其历史名称（忽略英文大小写）、标识 `studio.codex`、`schema: 3` 和触发器 `codex` 由官方插件保留。
 
-[Codex 搭子](source/studio.codex/plugin.pawplugin) 仅列出客户端支持的 14 项事件，每条含 `event`、`trigger`、`action` 和 `label`。客户端负责接收事件和显示提示。用户可以静音模型请求、上下文整理和子任务的六条进度提醒。事件映射固定，通用 `plugin emit` 和 `paw_emit` 只用于外部事件。插件包只提供声明，MCP、会话指引和 Hooks 的配置由用户在客户端分别确认。
+[Codex](source/studio.codex/plugin.pawplugin) 仅列出客户端支持的 14 项事件，每条含 `event`、`trigger`、`action` 和 `label`。客户端负责接收事件和显示提示。用户可以静音模型请求、上下文整理和子任务的六条进度提醒。事件映射固定，通用 `plugin emit` 和 `paw_emit` 只用于外部事件。插件包只提供声明，MCP、会话指引和 Hooks 的配置由用户在客户端分别确认。
 
-PawKit 对照审核记录校验官方包的原始 SHA-256、版本和发布资料，改动空格或换行也会改变校验值。客户端另行核对官方来源，只接受默认市场或随客户端分发的审核包。通过本地校验或将文件复制到自建市场都无法授予 Codex 联动权限。
+客户端将 `studio.codex` 显示为「Codex」。已发布的 1.0.0 包和索引保留原始名称。PawKit 对照审核记录校验官方包的原始 SHA-256、版本和发布资料，改动空格或换行也会改变校验值。客户端另行核对官方来源，只接受默认市场或随客户端分发的审核包。通过本地校验或将文件复制到自建市场都无法授予 Codex 联动权限。
 
 ## 发布或更新
 

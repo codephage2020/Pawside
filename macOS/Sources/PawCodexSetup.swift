@@ -70,7 +70,7 @@ struct PawCodexSetup: Sendable {
         private var configurationMessage: String {
             switch status {
             case .absent: return "尚未添加本机事件。"
-            case .partial: return "仅添加了部分事件。请到「Codex 搭子」的连接设置补齐。"
+            case .partial: return "仅添加了部分事件。请到「Codex」插件的连接设置补齐。"
             case .configured: return "已添加本机事件。请在 Codex 设置的 Hooks 中核对并信任爪爪，再新开会话。"
             case .trusted: return "Codex 已信任爪爪的本机事件。"
             case .review: return "本机事件待确认。请在 Codex 设置的 Hooks 中核对并信任爪爪，再新开会话。"
@@ -192,9 +192,9 @@ struct PawCodexSetup: Sendable {
             switch status {
             case .absent: return "桌面会话指引已关闭。"
             case .configured: return canRemove ? "已添加桌面会话指引。请在 Codex 新开会话使用。" : "已有相同的手动指引。请在 AGENTS.md 中管理。"
-            case .legacy: return canUpgrade ? "可升级会话指引，让支持实时连接的新任务直接收到补充。" : "旧版指引由你手动管理，请在 AGENTS.md 中核对。"
+            case .legacy: return canUpgrade ? "可升级会话指引，让新会话能收到补充，并按你的要求绘制新动作。" : "旧版指引由你手动管理，请在 AGENTS.md 中核对。"
             case .override: return "Codex 会优先读取 AGENTS.override.md。已保留现有文件，请核对设置。"
-            case .conflict: return "爪爪指引已有改动，已保留原文。请核对 AGENTS.md 中的 PawTrio 小节。"
+            case .conflict: return "爪爪指引已有改动，已保留原文。请核对 AGENTS.md 中的爪爪桌面联动小节。"
             case .invalid: return "请确认 AGENTS.md 是 UTF-8 文本，加入指引后总计不超过 32 KiB。"
             case .unsafe: return Result(status: .unsafe, canRemove: false).message
             case .busy: return Result(status: .busy, canRemove: false).message
@@ -218,24 +218,28 @@ struct PawCodexSetup: Sendable {
         do {
             try validatePaths()
             let current = PawDesktopGuidance.instructions(cliPath: cli.path)
+            let previous = PawDesktopGuidance.progressInstructions(cliPath: cli.path)
             let legacy = PawDesktopGuidance.legacyInstructions(cliPath: cli.path)
             return try edit(.guidance, action) { original, metadata in
                 let data = original ?? Data()
                 guard let text = String(data: data, encoding: .utf8), !data.contains(0) else { throw Failure(.invalid) }
-                let start = "<!-- PawTrio Codex Desktop: begin -->"
-                let end = "<!-- PawTrio Codex Desktop: end -->"
+                let start = "<!-- Pawside Codex Desktop: begin -->"
+                let oldStart = "<!-- PawTrio Codex Desktop: begin -->"
+                let end = "<!-- Pawside Codex Desktop: end -->"
                 // The surrounding text may have acquired different line endings since installation.
-                let eol = text.contains(start + "\n") || !text.contains("\r\n") ? "\n" : "\r\n"
-                func block(_ instructions: String) throws -> Data {
+                let eol = text.contains(start + "\n") || text.contains(oldStart + "\n") || !text.contains("\r\n") ? "\n" : "\r\n"
+                func block(_ instructions: String, oldName: Bool = false) throws -> Data {
                     let body = instructions.replacingOccurrences(of: "\r\n", with: "\n").trimmingCharacters(in: .newlines)
-                    guard !body.isEmpty, !body.contains("<!-- PawTrio Codex Desktop") else { throw Failure(.missingTool) }
-                    return Data([start, body.replacingOccurrences(of: "\n", with: eol), end, ""].joined(separator: eol).utf8)
+                    guard !body.isEmpty, !body.contains("<!-- Pawside Codex Desktop"), !body.contains("<!-- PawTrio Codex Desktop") else { throw Failure(.missingTool) }
+                    let closing = oldName ? "<!-- PawTrio Codex Desktop: end -->" : end
+                    return Data([oldName ? oldStart : start, body.replacingOccurrences(of: "\n", with: eol), closing, ""].joined(separator: eol).utf8)
                 }
                 let section = try block(current)
-                let marker = try NSRegularExpression(pattern: #"<!--\s*PawTrio\s+Codex\s+Desktop"#, options: .caseInsensitive)
+                let marker = try NSRegularExpression(pattern: #"<!--\s*(?:Pawside|PawTrio)\s+Codex\s+Desktop"#, options: .caseInsensitive)
                 let count = marker.numberOfMatches(in: text, range: NSRange(text.startIndex..., in: text))
                 if count != 0 || metadata != nil {
-                    let matched = data.range(of: section) == nil ? try block(legacy) : section
+                    let supported = try [section, block(current, oldName: true), block(previous, oldName: true), block(legacy, oldName: true)]
+                    guard let matched = supported.first(where: { data.range(of: $0) != nil }) else { throw Failure(.conflict) }
                     guard count == 2, let range = data.range(of: matched),
                           range.lowerBound == 0 || data[range.lowerBound - 1] == 10 else { throw Failure(.conflict) }
                     let status: Guidance.Status = matched == section ? .configured : .legacy

@@ -140,7 +140,7 @@ func packageFor(source string, e entry) (installation, error) {
 }
 func bundledMarket() *market {
 	data, _ := builtins.ReadFile("bundled/index.json")
-	cat, err := parseCatalog(data)
+	cat, err := parseCatalog(data, official)
 	if err != nil {
 		panic(err)
 	}
@@ -169,7 +169,7 @@ func (m *market) load() {
 		return
 	}
 	source, err := marketURL(st.Source)
-	cat, e := parseCatalog(st.Index)
+	cat, e := parseCatalog(st.Index, source)
 	if err != nil || e != nil || source != st.Source {
 		m.notice = "目录缓存校验失败"
 	} else {
@@ -178,6 +178,7 @@ func (m *market) load() {
 	m.Installed = map[string]installation{}
 	for id, item := range st.Installed {
 		u, err := marketURL(item.Source)
+		item.Entry.updatePublisher(item.Source)
 		p, e := validate(item.Bytes, item.Entry, item.Source)
 		if err != nil || u != item.Source || e != nil || id != p.ID {
 			m.notice = "已跳过校验失败的插件"
@@ -205,7 +206,7 @@ func (m *market) save(next store) bool {
 	return true
 }
 func (m *market) state(e entry) string {
-	if e.ID == "studio.codex" && (m.Source != official || e.SHA != codexDigest || e.Author != "PawTrio Lab" || e.Category != "开发") || e.ID == "studio.input" && m.Source != official {
+	if e.ID == "studio.codex" && (m.Source != official || e != codexRelease) || e.ID == "studio.input" && m.Source != official {
 		return "conflict"
 	}
 	old, ok := m.Installed[e.ID]
@@ -243,16 +244,22 @@ func (s *server) enabled(item installation) bool {
 func (s *server) marketView() M {
 	m := s.market
 	states := M{}
+	list := make([]entry, 0, len(m.listings.Plugins))
 	for _, e := range m.listings.Plugins {
-		states[e.ID] = m.state(e)
+		state := m.state(e)
+		if e.ID == "studio.codex" && state == "conflict" {
+			continue
+		}
+		states[e.ID] = state
+		list = append(list, e.display())
 	}
 	entries := M{}
 	for id, item := range m.Installed {
-		entries[id] = M{"entry": item.Entry, "source": item.Source, "plugin": item.manifest, "enabled": s.enabled(item), "muted": item.Muted, "actions": item.Actions, "exe": item.Executable, "badge": !item.HideBadge, "showName": item.ShowName, "duration": item.Duration}
+		entries[id] = M{"entry": item.Entry.display(), "source": item.Source, "plugin": item.manifest, "enabled": s.enabled(item), "muted": item.Muted, "actions": item.Actions, "exe": item.Executable, "badge": !item.HideBadge, "showName": item.ShowName, "duration": item.Duration}
 	}
-	view := M{"source": m.Source, "list": m.listings.Plugins, "states": states, "installed": entries, "busy": m.busy, "notice": m.notice, "motions": motions, "mutable": mutableProgress}
+	view := M{"source": m.Source, "list": list, "states": states, "installed": entries, "busy": m.busy, "notice": m.notice, "motions": motions, "mutable": mutableProgress}
 	if p := m.preview; p != nil {
-		view["preview"] = M{"plugin": p.manifest, "entry": p.Entry, "source": p.Source}
+		view["preview"] = M{"plugin": p.manifest, "entry": p.Entry.display(), "source": p.Source}
 	}
 	return view
 }
@@ -280,7 +287,7 @@ func (s *server) marketCommand(cmd M) {
 			data, err := fetch(source, "index.json", 256<<10)
 			var cat catalog
 			if err == nil {
-				cat, err = parseCatalog(data)
+				cat, err = parseCatalog(data, source)
 			}
 			s.Lock()
 			defer s.Unlock()

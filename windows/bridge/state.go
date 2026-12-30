@@ -198,7 +198,7 @@ func (s *server) add(kind, key string, display M, sec float64) *card {
 	return c
 }
 func (s *server) health() M {
-	return M{"app": "PawTrio", "ok": true, "protocolVersion": 1, "version": "1.0.0", "uptimeSec": int(time.Since(s.started).Seconds())}
+	return M{"app": "Pawside", "ok": true, "protocolVersion": 1, "version": "1.0.0", "uptimeSec": int(time.Since(s.started).Seconds())}
 }
 func (s *server) snapshot(private bool) M {
 	s.purge()

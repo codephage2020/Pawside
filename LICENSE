@@ -1,0 +1,57 @@
+# License
+
+Pawside (爪爪) uses a dual licensing model separating **source code** from **original artwork and audio assets**.
+
+---
+
+## 1. Source Code — MIT License
+
+Copyright (c) 2026 Pawside Contributors
+
+Unless otherwise noted in Section 2, all source code, build scripts, tests, plugin schemas, and documentation in this repository are licensed under the MIT License:
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+## 2. Artwork, Audio, and Brand Assets — All Rights Reserved
+
+Copyright (c) 2026 Pawside. All rights reserved.
+
+The following creative and brand assets are **NOT** covered by the MIT License above:
+
+- Original character sprites, portraits, and meadow backgrounds (`work/Portraits/`, `work/Meadow/`, `work/icon.png`)
+- Pre-rendered Windows wardrobe looks, icons, and cursors (`windows/assets/`)
+- Original voice and sound recordings (`voice/Sounds/`)
+- Showcase imagery and promotional recordings (`.github/images/`)
+- The "Pawside" and "爪爪" names, logos, and built-in character identities (小白 / Bai, 66 / Liu, 饭团 / Fantuan)
+
+You **may**:
+- Download, compile, and run the software together with these assets for personal, non-commercial use.
+- Share screenshots or recordings of the running software for reviews, tutorials, or social sharing with attribution.
+
+You **may not**, without prior written permission from the copyright holder:
+- Redistribute, sell, sublicense, or commercially exploit the artwork, audio, or character designs standalone or inside third-party products.
+- Use the artwork or audio assets to train, fine-tune, or distill generative AI models or derivative asset packs.
+
+---
+
+## 3. Third-Party Components
+
+Vendored third-party libraries (such as `windows/bridge/vendor/github.com/gorilla/websocket`) retain their respective original licenses as included in their directories.

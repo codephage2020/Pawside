@@ -1,5 +1,5 @@
 -- hammerspoon-paw.lua
--- Bridge macOS IME switches, app events, and quick pet hotkeys to 爪爪 (PawTrio).
+-- Bridge macOS IME switches, app events, and quick pet hotkeys to 爪爪 (Pawside).
 --
 -- Usage in ~/.hammerspoon/init.lua:
 --   local paw = require("hammerspoon-paw")
@@ -17,7 +17,7 @@ M.config = {
   watchIME = false,
   watchApps = false,
   bindHotkeys = false,
-  notifyName = "local.pawtrio.bridge.command",
+  notifyName = "local.pawside.bridge.command",
 }
 
 local appWatcher = nil
@@ -80,13 +80,13 @@ function M.postNotification(payload)
   hs.distributednotifications.post(M.config.notifyName, nil, { json = encoded })
 end
 
---- Fire-and-forget command via the `pawtrio://` URL scheme.
+--- Fire-and-forget command via the `pawside://` URL scheme.
 function M.openURL(route, params)
   local parts = {}
   for k, v in pairs(params or {}) do
     table.insert(parts, hs.http.encodeForQuery(tostring(k)) .. "=" .. hs.http.encodeForQuery(tostring(v)))
   end
-  local url = "pawtrio://" .. route
+  local url = "pawside://" .. route
   if #parts > 0 then
     url = url .. "?" .. table.concat(parts, "&")
   end

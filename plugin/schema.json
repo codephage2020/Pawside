@@ -40,7 +40,7 @@
       "else": {
         "properties": {
           "id": { "not": { "const": "studio.codex" } },
-          "name": { "not": { "pattern": "^[Cc][Oo][Dd][Ee][Xx] 搭子$" } },
+          "name": { "not": { "pattern": "^[Cc][Oo][Dd][Ee][Xx](?: 搭子)?$" } },
           "rules": { "items": { "$ref": "#/$defs/rule" } }
         }
       }
@@ -65,7 +65,8 @@
   ],
   "$defs": {
     "codex": {
-      "description": "schema 3 只接受审核过的 Codex 搭子。PawKit 另行校验文件原始字节的 SHA-256。",
+      "title": "Codex",
+      "description": "schema 3 只接受审核过的 Codex 插件。1.0.0 包保留原始名称，PawKit 另行校验文件原始字节的 SHA-256。",
       "const": {
         "schema": 3,
         "id": "studio.codex",

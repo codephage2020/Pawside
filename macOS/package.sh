@@ -22,6 +22,7 @@ paw_preview_prepare() {
 
 # Fixed list, shared by the copy step and the final bundle check.
 bridge_files=(
+    integrations/portable/{paw.js,index.html,pet.html,README.md}
     integrations/{README.md,PROTOCOL.md,SKILL.md,claude-code-hooks.json,codex-hooks.json,codex-desktop.json,mcp-config.json,hammerspoon-paw.lua}
     integrations/plugins/{README.md,writer.pawplugin,notes.pawplugin,terminal.pawplugin,preview.pawplugin,finder.pawplugin,reminders.pawplugin}
     plugin/{pawkit.py,schema.json,README.md,CONTRIBUTING.md}
@@ -36,7 +37,7 @@ bridge_resource() {
 }
 
 paw_preview_compile() {
-    local target="arm64-apple-macosx14.0" icons="$stage/PawTrio.iconset" i
+    local target="arm64-apple-macosx14.0" icons="$stage/Pawside.iconset" i
     local flags=(-j 4 -target "$target" -O -file-prefix-map "$paw_root=." -import-objc-header voice/Voice.h)
     cd "$paw_root"
     cp -X macOS/Info.plist "$base/Info.plist"
@@ -50,10 +51,10 @@ paw_preview_compile() {
     clang++ -target "$target" -O3 -std=c++17 -c work/Fetch.cpp -o "$stage/Fetch.o"
     clang++ -target "$target" -O3 -std=c++17 -c voice/Voice.cpp -o "$stage/Voice.o"
     swiftc "${flags[@]}" macOS/Sources/*.swift work/PawCursorArt.swift work/PawCursorSystem.swift \
-        voice/VoicePanel.swift voice/Voices.swift "$stage/Voice.o" "$stage/Fetch.o" -lc++ -o "$base/MacOS/PawTrio"
+        voice/VoicePanel.swift voice/Voices.swift "$stage/Voice.o" "$stage/Fetch.o" -lc++ -o "$base/MacOS/Pawside"
 
     local file
-    mkdir -p "$base/Resources/Integrations/"{plugins,developer}
+    mkdir -p "$base/Resources/Integrations/"{plugins,developer,portable}
     for file in "${bridge_files[@]}"; do
         cp -X "$file" "$base/Resources/$(bridge_resource "$file")"
     done
@@ -65,15 +66,15 @@ paw_preview_compile() {
         sips -z "$i" "$i" work/icon.png --out "$icons/icon_${i}x${i}.png" >/dev/null
         sips -z "$((2*i))" "$((2*i))" work/icon.png --out "$icons/icon_${i}x${i}@2x.png" >/dev/null
     done
-    iconutil -c icns "$icons" -o "$base/Resources/PawTrio.icns"
+    iconutil -c icns "$icons" -o "$base/Resources/Pawside.icns"
 
     codesign --force --sign - "$app"
 }
 
 paw_preview_verify() {
     codesign --verify --deep --strict --verbose "$app"
-    [[ $(lipo -archs "$base/MacOS/PawTrio") == arm64 ]] || paw_fail "主程序需要 arm64 架构"
-    [[ "$(xcrun vtool -show-build "$base/MacOS/PawTrio" | awk '$1 == "minos" {print $2}')" == 14.0 ]] ||
+    [[ $(lipo -archs "$base/MacOS/Pawside") == arm64 ]] || paw_fail "主程序需要 arm64 架构"
+    [[ "$(xcrun vtool -show-build "$base/MacOS/Pawside" | awk '$1 == "minos" {print $2}')" == 14.0 ]] ||
         paw_fail "主程序最低系统版本应为 macOS 14.0"
 
     codesign --verify --strict "$base/MacOS/paw"
@@ -88,7 +89,7 @@ paw_preview_verify() {
             echo "./$(bridge_resource "$file")"
         done
         printf '%s\n' \
-        ./PawTrio.icns ./Day.png ./Night.png \
+        ./Pawside.icns ./Day.png ./Night.png \
         ./Voices/bai.wav ./Voices/fan.wav ./Voices/liu.wav \
         ./Portraits/bai-paw.png ./Portraits/liu-paw.png ./Portraits/fan-paw.png \
         ./Portraits/bai.png ./Portraits/bai-flow.png ./Portraits/bai-hunt.png ./Portraits/bai-motion.png \
@@ -100,7 +101,7 @@ paw_preview_verify() {
     [[ "$actual" == "$expected" ]] || { printf '实际资源：\n%s\n' "$actual" >&2; paw_fail "免费预览版资源不符合预期"; }
 
     [[ $(plutil -extract NSServices.0.NSMessage raw "$base/Info.plist") == pawSendSelection &&
-       $(plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw "$base/Info.plist") == pawtrio &&
+       $(plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw "$base/Info.plist") == pawside &&
        $(plutil -extract CFBundleDocumentTypes.0.LSItemContentTypes.0 raw "$base/Info.plist") == local.pawtrio.plugin ]] ||
         paw_fail "互联入口缺失"
     for key in PawReplay PawServiceURL PawPrivacyURL PawModelNotice PawSupportEmail SUFeedURL SUPublicEDKey; do
@@ -111,15 +112,15 @@ paw_preview_verify() {
     [[ $(plutil -extract CFBundleIdentifier raw "$base/Info.plist") == local.pawtrio.bai66fantuan ]] ||
         paw_fail "应用标识不符合预期"
 
-    # 免费预览版禁止订单、支付、自定义伙伴等对外功能标记。
+    # 照片制作使用本机工作区，排除旧版订单、支付和在线制作流程。
     local forbidden='PawServiceURL|PawCreatorWizard|WeChatPayment|OrderEngine|OrderService|PetArchive|PawArchive|Sparkle|PawReplay'
-    if LC_ALL=C grep -aEq "$forbidden" "$base/MacOS/PawTrio"; then
-        LC_ALL=C grep -aoE "$forbidden" "$base/MacOS/PawTrio" | sort -u >&2
+    if LC_ALL=C grep -aEq "$forbidden" "$base/MacOS/Pawside"; then
+        LC_ALL=C grep -aoE "$forbidden" "$base/MacOS/Pawside" | sort -u >&2
         paw_fail "主程序含已移除功能标记"
     fi
 
     mkdir "$stage/smoke"
-    PAW_BRIDGE_DIR="$stage/smoke/bridge" CFFIXED_USER_HOME="$stage/smoke" TMPDIR="$stage/smoke/" python3 - "$base/MacOS/PawTrio" <<'PYTHON'
+    PAW_BRIDGE_DIR="$stage/smoke/bridge" CFFIXED_USER_HOME="$stage/smoke" TMPDIR="$stage/smoke/" python3 - "$base/MacOS/Pawside" <<'PYTHON'
 import os, subprocess, sys
 from pathlib import Path
 

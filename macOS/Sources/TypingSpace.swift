@@ -91,7 +91,7 @@ struct WritingRegion {
 // One background query at a time. The first key uses a conservative fallback
 // immediately. Ignore late replies from a previous app, screen or session.
 final class TypingSpace {
-    private let queue=DispatchQueue(label:"local.pawtrio.layout",qos:.userInitiated)
+    private let queue=DispatchQueue(label:"local.pawside.layout",qos:.userInitiated)
     private var generation=0, busy=false, lastCheck = -100.0
     private var area=EditingArea()
     private var owner:pid_t=0

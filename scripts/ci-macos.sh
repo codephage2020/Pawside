@@ -1,13 +1,16 @@
 #!/bin/bash
-# All native checks and release packaging run together on an Apple silicon Mac mini.
+# Native macOS checks and optional release packaging on Apple silicon.
+# Set PAW_REQUIRE_MAC_MINI=1 (enabled in GitHub Actions) to enforce the Mac mini runner.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [[ "$(uname -s)" != Darwin || "$(uname -m)" != arm64 ]]; then
-    echo 'macOS CI requires an Apple silicon Mac mini.' >&2
+    echo 'macOS CI requires an Apple silicon Mac.' >&2
     exit 1
 fi
 model=$(system_profiler SPHardwareDataType -json | python3 -c 'import json, sys; print(json.load(sys.stdin)["SPHardwareDataType"][0]["machine_name"])')
-[[ "$model" == 'Mac mini' ]] || { echo 'Run this CI job on the Mac mini.' >&2; exit 1; }
+if [[ "${PAW_REQUIRE_MAC_MINI:-0}" == 1 || "${GITHUB_ACTIONS:-false}" == true ]]; then
+    [[ "$model" == 'Mac mini' ]] || { echo 'Release CI must run on the Mac mini runner.' >&2; exit 1; }
+fi
 printf '%s · %s · %s\n' "$model" "$(uname -m)" "$(sw_vers -productVersion)"
 xcrun swiftc --version
 python3 --version
@@ -26,6 +29,8 @@ clang++ -O2 -std=c++17 -Wall -Wextra -Werror tests/VoiceDSP.cpp voice/Voice.cpp 
 "$temp/dsp"
 clang++ -O2 -std=c++17 windows/src/fetch_check.cpp work/Fetch.cpp -o "$temp/fetch"
 "$temp/fetch"
+swiftc -target arm64-apple-macosx14.0 -warnings-as-errors macOS/Sources/PawCustomAction.swift macOS/Sources/PawPortablePet.swift tests/PawPortableCheck.swift -o "$temp/portable"
+"$temp/portable"
 
 bash tests/pet-maker.sh
 if [[ $# -eq 0 ]]; then
@@ -47,4 +52,4 @@ else
     (cd "$out" && shasum -a 256 "$name" > SHA256SUMS && shasum -a 256 -c SHA256SUMS)
     printf 'Release files in %s\n' "$out"
 fi
-echo 'Mac mini CI passed.'
+echo 'macOS CI passed.'

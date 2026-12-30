@@ -1,4 +1,4 @@
-module pawtrio/bridge
+module pawside/bridge
 
 go 1.22
 

@@ -29,8 +29,9 @@ def publish(folder):
     expected = env["DMG_SHA256"]
     files = release_files(folder, {DMG: expected})
     notes = (
-        "**免费更新**　在「设置 → 桌面偏好」可分别开启最高 120 Hz 的位置跟随和三只伙伴的 60 张动作原画。\n\n"
-        "在小屋按 **⇧⌘A** 可体验本机问答。在「设置 → 插件」安装 Codex 搭子或输入法搭子，也可接入 Claude Code 和其他 MCP 助手。\n\n"
+        "**把你的毛孩子带回桌面**　在小屋按 **⌘N** 选 1–4 张自家猫狗的照片，填写名字，用自己的生图 API 或本机 Codex / Claude Code 生成 48 帧动作后点「接回家」。\n\n"
+        f"制作需要你自己的生图 API 或具备生图能力的 Agent。照片可能交由云端处理并产生费用。[制作与隐私说明](https://github.com/{REPO}/blob/{sha}/macOS/README.md#照片桌宠源码版)\n\n"
+        "**桌面毛孩子 × AI Agent 搭子**　支持一句话让 AI 画新动作、自定义动作编排与导出网站/WebView 嵌入包（含 WebMCP）、按不同 Agent 自动切换专属穿搭，以及 Codex 电脑操作「宠物鼠标」。在「设置 → 桌面偏好」还支持切换 **中文 / English / 跟随系统**。\n\n"
         f"本机连接默认关闭。启用后，同一 Mac 账户下的应用可以查看进度与气泡。回复可能交由外部助手在云端处理。[接入与隐私说明](https://github.com/{REPO}/blob/{sha}/integrations/README.md)\n\n"
         "**适用系统**　Apple 芯片的 Mac，macOS 14 或更新版本。\n\n"
         f"**安装**　下载 `{DMG}`，打开后将「爪爪」拖进「应用程序」。启动后点菜单栏的爪印。\n\n"

@@ -7,9 +7,9 @@
 	<key>CFBundleDisplayName</key>
 	<string>爪爪</string>
 	<key>CFBundleExecutable</key>
-	<string>PawTrio</string>
+	<string>Pawside</string>
 	<key>CFBundleIconFile</key>
-	<string>PawTrio</string>
+	<string>Pawside</string>
 	<key>CFBundleIdentifier</key>
 	<string>local.pawtrio.bai66fantuan</string>
 	<key>CFBundleName</key>
@@ -19,7 +19,7 @@
 	<key>CFBundleShortVersionString</key>
 	<string>1.0</string>
 	<key>CFBundleVersion</key>
-	<string>2</string>
+	<string>3</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>LSUIElement</key>
@@ -91,9 +91,10 @@
 			<key>CFBundleTypeRole</key>
 			<string>Viewer</string>
 			<key>CFBundleURLName</key>
-			<string>local.pawtrio.url</string>
+			<string>local.pawside.url</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
+				<string>pawside</string>
 				<string>pawtrio</string>
 			</array>
 		</dict>

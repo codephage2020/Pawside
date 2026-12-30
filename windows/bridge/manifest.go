@@ -47,6 +47,7 @@ type manifest struct {
 
 const official = "https://raw.githubusercontent.com/codephage2020/Pawside/main/plugin"
 const codexDigest = "21430032ead3d821283f9363af3d24f94443c92cbf097c82b31a72277ed2e903"
+const codexName = "Codex"
 const inputDigest = "be458a59c07a464842f9a07118321cefaa264d71079078a265e889244f7e5684"
 
 var invalidPackage = errors.New("插件格式、来源或校验值不匹配")
@@ -56,6 +57,32 @@ var languageCode = regexp.MustCompile("^[a-z]{2,3}$")
 var motions = strings.Fields("type greet jump stretch lick belly snack petting nap chase think")
 var statuses = strings.Fields("thinking working waiting success error")
 var mutableProgress = strings.Fields("preModelRequest postModelRequest preCompact postCompact subagentStart subagentStop")
+
+// Keep the published name for package checks, cached preferences and name reservation.
+var codexRelease = func() entry {
+	data, err := builtins.ReadFile("bundled/codex.pawplugin")
+	sum := sha256.Sum256(data)
+	var p manifest
+	if err != nil || hex.EncodeToString(sum[:]) != codexDigest || !strict(data, &p) || p.ID != "studio.codex" {
+		panic(invalidPackage)
+	}
+	return entry{p.ID, p.Name, p.Version, p.Summary, "Pawside Lab", "开发", codexDigest}
+}()
+
+// Preserve the original publisher identity only for the two pinned releases.
+func (e *entry) updatePublisher(source string) {
+	if source == official && e.Author == "PawTrio Lab" && e.Version == "1.0.0" &&
+		((e.ID == "studio.codex" && e.SHA == codexDigest) || (e.ID == "studio.input" && e.SHA == inputDigest)) {
+		e.Author = codexRelease.Author
+	}
+}
+
+func (e entry) display() entry {
+	if e == codexRelease {
+		e.Name = codexName
+	}
+	return e
+}
 
 func keyOK(v string, n int) bool {
 	return len(v) <= n && keyPattern.MatchString(v) && !strings.Contains(v, "..")
@@ -73,7 +100,7 @@ func (e entry) valid() bool {
 	if e.ID == "studio.codex" {
 		return true
 	}
-	return !strings.EqualFold(e.Name, "Codex 搭子")
+	return !strings.EqualFold(e.Name, codexName) && !strings.EqualFold(e.Name, codexRelease.Name)
 }
 
 // Decode only the published, case-sensitive fields. Reject duplicate keys and nulls.
@@ -115,13 +142,14 @@ func strict(data []byte, out any) bool {
 	d.DisallowUnknownFields()
 	return d.Decode(out) == nil
 }
-func parseCatalog(data []byte) (catalog, error) {
+func parseCatalog(data []byte, source string) (catalog, error) {
 	var cat catalog
 	if len(data) > 256<<10 || !strict(data, &cat) || cat.Schema != 1 || cat.Plugins == nil || len(cat.Plugins) > 200 {
 		return catalog{}, invalidPackage
 	}
 	seen := map[string]bool{}
-	for _, e := range cat.Plugins {
+	for i, e := range cat.Plugins {
+		cat.Plugins[i].updatePublisher(source)
 		if !e.valid() || seen[e.ID] {
 			return catalog{}, invalidPackage
 		}
@@ -137,9 +165,10 @@ func validate(data []byte, e entry, source string) (manifest, error) {
 		return manifest{}, invalidPackage
 	}
 	if p.ID == "studio.codex" {
-		if source != official || e.SHA != codexDigest || e.Author != "PawTrio Lab" || e.Category != "开发" {
+		if source != official || e != codexRelease {
 			return manifest{}, invalidPackage
 		}
+		p.Name = codexName
 		return p, nil
 	} // exact packaged bytes pinned above
 	if p.Schema != 1 && p.Schema != 2 || p.Bundle != "" && !keyOK(strings.ToLower(p.Bundle), 180) {

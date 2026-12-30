@@ -13,86 +13,8 @@ struct PawMakerButton: View {
                 .frame(width: 36, height: 36)
         }
         .buttonStyle(PawToolStyle())
-        .pawHint(maker.job == nil ? "选择照片创建桌宠" : "查看制作进度", shortcut: "⌘N")
+        .pawHint(maker.job == nil ? "用照片制作桌宠" : "查看制作进度", shortcut: "⌘N")
         .accessibilityIdentifier("house.create")
-    }
-}
-
-@MainActor private final class MakerForm: ObservableObject {
-    @Published var configuration = PetMakerConfiguration.load() {
-        didSet {
-            if configuration.endpoint != oldValue.endpoint {
-                key = ""
-                saved = !PetMakerSecret.read(configuration).isEmpty
-            }
-            feedback = nil
-        }
-    }
-    @Published var key = ""
-    @Published var feedback: String?
-    @Published var saved = !PetMakerSecret.read(.load()).isEmpty
-
-    func save() throws -> PetMakerAPI {
-        let api = try configuration.save(newKey: key)
-        configuration = api.settings
-        key = ""
-        saved = !PetMakerSecret.read(configuration).isEmpty
-        return api
-    }
-}
-
-private struct MakerAPIFields: View {
-    @ObservedObject var form: MakerForm
-    @PawViewState private var confirmRemoval = false
-    private var keyPrompt: String {
-        if form.saved { return "已保存密钥，留空沿用" }
-        let local = PetMakerConfiguration.isLocal(form.configuration.url?.host?.lowercased() ?? "")
-        return local ? "API 密钥（可选）" : "请输入 API 密钥"
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 6) {
-                Label("生图 API", systemImage: "photo.on.rectangle.angled").font(.headline)
-                Spacer()
-                Button("APIMart") { form.configuration = .apiMart }
-                    .buttonStyle(PawSoftButtonStyle(active: form.configuration == .apiMart, compact: true))
-                Button("OpenAI") { form.configuration = .openAI }
-                    .buttonStyle(PawSoftButtonStyle(active: form.configuration == .openAI, compact: true))
-            }
-            TextField("兼容接口完整地址", text: $form.configuration.endpoint)
-                .accessibilityLabel("接口地址")
-                .accessibilityIdentifier("maker.endpoint")
-            HStack {
-                TextField("模型", text: $form.configuration.model).accessibilityLabel("生图模型")
-                TextField("宽x高", text: $form.configuration.size).frame(width: 108).accessibilityLabel("图片尺寸")
-            }
-            HStack {
-                SecureField(keyPrompt, text: $form.key)
-                    .accessibilityLabel("API 密钥")
-                    .accessibilityIdentifier("maker.key")
-                if form.saved {
-                    Button { confirmRemoval = true } label: { Image(systemName: "trash") }
-                        .buttonStyle(.plain).pawHint("删除此地址的本机密钥")
-                }
-            }
-            if let feedback = form.feedback {
-                Text(feedback).font(.callout).foregroundStyle(PawTheme.muted).fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .textFieldStyle(.roundedBorder)
-        .controlSize(.large)
-        .alert("删除这个接口的已存密钥？", isPresented: $confirmRemoval) {
-            Button("删除密钥", role: .destructive) {
-                do {
-                    try PetMakerSecret.save("", for: form.configuration)
-                    form.saved = false
-                    form.key = ""
-                    form.feedback = "已删除这个地址的密钥。"
-                } catch { form.feedback = error.localizedDescription }
-            }
-            Button("取消", role: .cancel) {}
-        }
     }
 }
 
@@ -105,13 +27,13 @@ struct PawMakerSettings: View {
         PawCard(padding: 20) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Label(maker.job.map { "\($0.record.name) · \(maker.frames.count)/4 组" } ?? "用照片创建桌宠",
+                    Label(maker.job.map { "\($0.record.name) · \(maker.frames.count)/4 组" } ?? "用照片制作桌宠",
                           systemImage: "pawprint.fill").font(.headline)
                     Spacer()
                     Button(maker.job == nil ? "选择照片…" : "查看制作进度") { state.chooseCreatorPhotos() }
                         .buttonStyle(PawPrimaryButtonStyle())
                 }
-                Text("选择 1–4 张猫狗照片后，可使用下方接口，或打开本机的 Codex、Claude Code 制作四组动作。")
+                Text("选好自家猫咪或狗狗的照片，用下方接口或本机的 Codex、Claude Code 制作四组动作。")
                     .foregroundStyle(PawTheme.muted)
                 Divider()
                 MakerAPIFields(form: form)
@@ -163,7 +85,7 @@ struct PawMakerView: View {
             PawAtmosphericCanvas()
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Text(maker.job.map { "本机创作 · \($0.record.name)" } ?? "选择制作方式")
+                    Text(maker.job.map { "本机创作 · \($0.record.name)" } ?? "把你的毛孩子带回桌面")
                         .font(.system(size: 21, weight: .bold)).lineLimit(1)
                     Spacer()
                     if maker.job != nil {
@@ -217,7 +139,7 @@ struct PawMakerView: View {
                             }
                         }
                     }
-                    TextField("给毛孩子起个名字（1–16 个字）", text: $name)
+                    TextField("它的名字（1–16 个字）", text: $name)
                         .textFieldStyle(.roundedBorder).controlSize(.large).accessibilityIdentifier("maker.name")
                     Picker("种类", selection: $maker.dog) {
                         Text("狗狗").tag(true)
@@ -316,7 +238,7 @@ struct PawMakerView: View {
                         group(index, active: active)
                     }
                     if maker.installed {
-                        Text("四组动作已安装，点击已完成的组可预览。")
+                        Text("点上方任一组预览动作，点「接回家」让它出现在桌面上。")
                     } else if job.isAgent {
                         Text("在 \(job.agent ?? "Agent") 中完成动作图后，爪爪会自动检查 output 文件夹。")
                         Button(copied ? "已复制" : "复制提示词") { maker.copyPrompt(); copied = true }

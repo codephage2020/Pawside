@@ -52,18 +52,18 @@ struct MenuBarPopoverView: View {
             Spacer(minLength: 0)
             HStack(spacing: 2) {
                 PawTool(icon: state.hasSquad ? "person.2" : "arrow.left.arrow.right",
-                        label: state.hasSquad ? "编辑桌面小队" : "立即换班",
+                        label: state.hasSquad ? PawL10n.tr("编辑桌面小队", "Edit Desktop Squad") : PawL10n.tr("立即换班", "Shift Now"),
                         selected: state.isShifting) {
                     state.onDismissPopover?()
                     state.shiftToNext()
                 }
                 PawTool(icon: state.desktopHidden ? "eye.slash" : "eye",
-                        label: state.desktopHidden ? "显示桌宠" : "隐藏桌宠",
+                        label: state.desktopHidden ? PawL10n.tr("显示桌宠", "Show Pets") : PawL10n.tr("隐藏桌宠", "Hide Pets"),
                         selected: state.desktopHidden) {
                     state.onToggleHidden?()
                 }
                 PawTool(icon: state.quiet ? "speaker.slash" : "speaker.wave.2",
-                        label: state.quiet ? "开启调音量时的叫声" : "关闭调音量时的叫声") {
+                        label: state.quiet ? PawL10n.tr("开启调音量时的叫声", "Enable Volume Chirp") : PawL10n.tr("关闭调音量时的叫声", "Mute Volume Chirp")) {
                     state.onToggleQuiet?()
                 }
             }
@@ -73,13 +73,13 @@ struct MenuBarPopoverView: View {
     }
 
     private var status: String {
-        if state.desktopHidden { return "桌宠已隐藏" }
-        if !state.loadingIDs.isEmpty { return "正在载入动作…" }
-        if state.isShifting { return "正在换班…" }
-        if state.activeToy != .none { return "\(state.activeToy.title) · Esc 收起" }
-        if state.isFocusing { return "专注陪伴中" }
+        if state.desktopHidden { return PawL10n.tr("桌宠已隐藏", "Pets Hidden") }
+        if !state.loadingIDs.isEmpty { return PawL10n.tr("正在载入动作…", "Loading poses…") }
+        if state.isShifting { return PawL10n.tr("正在换班…", "Shifting…") }
+        if state.activeToy != .none { return PawL10n.tr("\(state.activeToy.title) · Esc 收起", "\(state.activeToy.title) · Esc to stop") }
+        if state.isFocusing { return PawL10n.tr("专注陪伴中", "Focusing together") }
         if !state.shiftNextText.isEmpty && !state.hasSquad { return state.shiftNextText }
-        return "⌥P 快捷玩耍"
+        return PawL10n.tr("⌥P 快捷玩耍", "⌥P Quick Play")
     }
 
     // Keep the house residents, a personal pet and the trio shortcut on one
@@ -121,7 +121,7 @@ struct MenuBarPopoverView: View {
                     if state.desktopHidden { state.onToggleHidden?() }
                     if !state.roster.isBuiltInTrio { state.selectTrio() }
                 }
-                .onHover { preview("经典三只一起出场", hovering: $0) }
+                .onHover { preview("内置三只一起出场", hovering: $0) }
             }
             .padding(.vertical, (44 - diameter) / 2)
         }
@@ -137,12 +137,12 @@ struct MenuBarPopoverView: View {
 
     private var playBar: some View {
         HStack(spacing: 5) {
-            PawTool(icon: "hand.wave", label: "打招呼", size: 40) {
+            PawTool(icon: "hand.wave", label: PawL10n.tr("打招呼", "Greet"), size: 40) {
                 PawHaptics.press()
                 state.onGreet?()
                 state.onDismissPopover?()
             }
-            .onHover { preview("打招呼", hovering: $0) }
+            .onHover { preview(PawL10n.tr("打招呼", "Greet"), hovering: $0) }
             ForEach([PhotoActivity.petting, .snack], id: \.rawValue) { activity in
                 PawTool(icon: activity.icon, label: activity.title, size: 40) {
                     PawHaptics.press()
@@ -154,7 +154,7 @@ struct MenuBarPopoverView: View {
             NeuGrooveDivider(vertical: true).frame(height: 21)
             ForEach(ActiveToy.choices, id: \.self) { toy in
                 let active = state.activeToy == toy
-                let label = active ? "停止\(toy.title)" : toy.title
+                let label = active ? PawL10n.tr("停止\(toy.title)", "Stop \(toy.title)") : toy.title
                 PawTool(icon: active ? "stop.fill" : toy.icon, label: label, size: 40,
                         selected: active, tint: PawTheme.mint) {
                     PawHaptics.press()
@@ -176,10 +176,11 @@ struct MenuBarPopoverView: View {
                 state.onOpenMainWindow?(.focus)
             } label: {
                 HStack(spacing: 6) {
-                    Label("专注", systemImage: PawTab.focus.icon)
+                    Label(PawTab.focus.title, systemImage: PawTab.focus.icon)
                         .font(.system(size: 13, weight: .semibold))
                     Spacer(minLength: 0)
-                    Text("今日 \(state.todayStats.minutes) 分钟 · 互动 \(state.todayStats.playCount) 次")
+                    Text(PawL10n.tr("今日 \(state.todayStats.minutes) 分钟 · 互动 \(state.todayStats.playCount) 次",
+                                    "Today \(state.todayStats.minutes)m · \(state.todayStats.playCount) plays"))
                         .font(.system(size: 11.5).monospacedDigit())
                         .foregroundStyle(PawTheme.muted)
                     Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold))
@@ -187,22 +188,22 @@ struct MenuBarPopoverView: View {
                 .padding(.horizontal, 11).frame(height: 28)
             }
             .buttonStyle(PawToolStyle())
-            .help("查看专注计时和本周趋势")
+            .help(PawL10n.tr("查看专注计时和本周趋势", "View focus timer and weekly stats"))
             HStack(spacing: 2) {
                 if let timer = state.activeFocus {
                     Text(state.focusClockText)
                         .font(.system(size: 20, weight: .semibold, design: .rounded).monospacedDigit())
                         .foregroundStyle(timer.paused ? PawTheme.muted : PawTheme.mint)
                         .padding(.leading, 8)
-                    Text(timer.paused ? "已暂停" : "专注中")
+                    Text(timer.paused ? PawL10n.tr("已暂停", "Paused") : PawL10n.tr("专注中", "Focusing"))
                         .font(.system(size: 12)).foregroundStyle(PawTheme.muted)
                         .padding(.leading, 5)
                     Spacer(minLength: 0)
                     PawTool(icon: timer.paused ? "play.fill" : "pause.fill",
-                            label: timer.paused ? "继续专注" : "暂停专注", size: 34) {
+                            label: timer.paused ? PawL10n.tr("继续专注", "Resume Focus") : PawL10n.tr("暂停专注", "Pause Focus"), size: 34) {
                         state.onToggleFocus?()
                     }
-                    PawTool(icon: "stop.fill", label: "结束本轮专注", size: 34) { state.onEndFocus?() }
+                    PawTool(icon: "stop.fill", label: PawL10n.tr("结束本轮专注", "End Focus Session"), size: 34) { state.onEndFocus?() }
                 } else {
                     ForEach([15, 25, 45, 60], id: \.self) { minutes in
                         Button {
@@ -211,13 +212,13 @@ struct MenuBarPopoverView: View {
                         } label: {
                             HStack(spacing: 4) {
                                 Image(systemName: "play.fill").font(.system(size: 9))
-                                Text("\(minutes) 分").font(.system(size: 12.5, weight: .semibold).monospacedDigit())
+                                Text(PawL10n.tr("\(minutes) 分", "\(minutes)m")).font(.system(size: 12.5, weight: .semibold).monospacedDigit())
                             }
                             .lineLimit(1)
                             .frame(maxWidth: .infinity, minHeight: 34)
                         }
                         .buttonStyle(PawToolStyle())
-                        .pawHint("开始 \(minutes) 分钟专注")
+                        .pawHint(PawL10n.tr("开始 \(minutes) 分钟专注", "Start \(minutes)-minute focus"))
                         .accessibilityIdentifier("menu.focus.\(minutes)")
                     }
                 }
@@ -228,13 +229,15 @@ struct MenuBarPopoverView: View {
     }
 
     private var shortBridgeNotice: String {
-        if state.pendingAskCount > 0 { return "\(state.pendingAskCount) 个待回复" }
+        if state.pendingAskCount > 0 { return PawL10n.tr("\(state.pendingAskCount) 个待回复", "\(state.pendingAskCount) waiting") }
         if !state.receivers.isEmpty {
-            return state.receivers.allSatisfy(\.isDesktopTask) ? "Codex · \(state.receivers.count)" : "\(state.receivers.count) 个助手"
+            return state.receivers.allSatisfy(\.isDesktopTask)
+                ? "Codex · \(state.receivers.count)"
+                : PawL10n.tr("\(state.receivers.count) 个助手", "\(state.receivers.count) agents")
         }
-        if state.activeAgentCount > 0 { return "\(state.activeAgentCount) 个任务" }
-        if let note = state.meadowNote, !note.isDemo { return "有新消息" }
-        return state.bridgeRunning ? "已开启本机连接" : "去连接"
+        if state.activeAgentCount > 0 { return PawL10n.tr("\(state.activeAgentCount) 个任务", "\(state.activeAgentCount) tasks") }
+        if let note = state.meadowNote, !note.isDemo { return PawL10n.tr("有新消息", "New message") }
+        return state.bridgeRunning ? PawL10n.tr("已开启本机连接", "Connected") : PawL10n.tr("去连接", "Connect")
     }
 
     private var inboxEntry: some View {
@@ -246,7 +249,7 @@ struct MenuBarPopoverView: View {
                 HStack(spacing: 7) {
                     Image(systemName: state.pendingAskCount > 0 ? "questionmark.bubble.fill" : "sparkles")
                         .foregroundStyle(state.pendingAskCount > 0 ? PawTheme.accent : PawTheme.mint)
-                    Text("AI 互联").font(.system(size: 12.5, weight: .semibold)).fixedSize()
+                    Text(PawL10n.tr("AI 互联", "AI Hub")).font(.system(size: 12.5, weight: .semibold)).fixedSize()
                     Spacer(minLength: 0)
                     Text(verbatim: shortBridgeNotice)
                         .font(.system(size: 11.5))
@@ -260,13 +263,14 @@ struct MenuBarPopoverView: View {
             .buttonStyle(PawToolStyle())
             .help(state.bridgeNotice)
             .accessibilityValue(state.bridgeNotice)
-            PawTool(icon: "puzzlepiece.extension", label: "插件与打字陪伴", size: 34) {
+            PawTool(icon: "puzzlepiece.extension", label: PawL10n.tr("插件与打字陪伴", "Plugins & Typing"), size: 34) {
                 state.onDismissPopover?()
                 state.openPlugins()
             }
             if state.receivers.count == 1, let receiver = state.receivers.first, !state.bridgeQuiet {
                 PawTool(icon: "pencil", label: receiver.isDesktopTask ?
-                        "给「\(receiver.displayName)」补充指令" : "让桌宠传话给 \(receiver.displayName)",
+                        PawL10n.tr("给「\(receiver.displayName)」补充指令", "Send follow-up to \(receiver.displayName)") :
+                        PawL10n.tr("让桌宠传话给 \(receiver.displayName)", "Send message to \(receiver.displayName)"),
                         size: 34, selected: true) {
                     state.onDismissPopover?()
                     state.onComposeCommand?(receiver.id)
@@ -279,7 +283,7 @@ struct MenuBarPopoverView: View {
         HStack(spacing: 6) {
             HStack(spacing: 4) {
                 ForEach([PawTab.home, .pets, .wardrobe, .stickers, .settings]) { tab in
-                    PawTool(icon: tab.icon, label: tab == .home ? "打开爪爪小屋" : tab.title, size: 38) {
+                    PawTool(icon: tab.icon, label: tab == .home ? PawL10n.tr("打开爪爪小屋", "Open Pawside") : tab.title, size: 38) {
                         state.onDismissPopover?()
                         switch tab {
                         case .wardrobe: state.openWardrobe()
@@ -299,7 +303,7 @@ struct MenuBarPopoverView: View {
             .pawGlass(in: Capsule())
             Spacer(minLength: 0)
             Menu {
-                Button("退出爪爪", role: .destructive) {
+                Button(PawL10n.tr("退出爪爪", "Quit Pawside"), role: .destructive) {
                     state.onDismissPopover?()
                     state.onQuit?()
                 }
@@ -308,7 +312,7 @@ struct MenuBarPopoverView: View {
                     .frame(width: 38, height: 38)
             }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-            .pawHint("退出爪爪")
+            .pawHint(PawL10n.tr("退出爪爪", "Quit Pawside"))
             .padding(.trailing, 7)
         }
     }

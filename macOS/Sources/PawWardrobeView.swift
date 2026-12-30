@@ -109,15 +109,12 @@ struct PawWardrobeView: View {
         let retry: Int
     }
 
-    // Interactive Gameplay States
-    @PawViewState private var themeOffset: Int = 0
+    // Interactive Styling States
     @PawViewState private var reactionBubble: String? = nil
     @PawViewState private var reactionTask: Task<Void, Never>? = nil
-    @PawViewState private var runwayRunning: Bool = false
-    @PawViewState private var runwayResult: RunwayResult? = nil
-    @PawViewState private var runwayTask: Task<Void, Never>? = nil
     @PawViewState private var shutterFlash: Bool = false
     @PawViewState private var showFineFit = false
+    @SwiftUI.State private var agentPet: RosterMember?
     @PawViewState private var favorites: [PetWardrobe] = []
 
     private var source: PawPortraitSource? {
@@ -172,10 +169,6 @@ struct PawWardrobeView: View {
         state.wardrobe(for: selectedMember)
     }
 
-    private var activeTheme: OOTDTheme {
-        OOTDTheme.forToday(offset: themeOffset)
-    }
-
     private let poseChecks: [(MeadowBaseAction, String, String)] = [
         (.idle, "待机", "pawprint.fill"),
         (.walk, "奔跑", "wind"),
@@ -216,13 +209,11 @@ struct PawWardrobeView: View {
         }
         .onDisappear {
             reactionTask?.cancel()
-            runwayTask?.cancel()
         }
         .onChange(of: favorites.isEmpty) { _, empty in
             if empty && category == .favorites { category = .presets }
         }
         .onChange(of: selectedMember) { _, _ in
-            stopRunway()
             reactionTask?.cancel()
             reactionBubble = nil
             mirrorAction = .idle
@@ -234,14 +225,16 @@ struct PawWardrobeView: View {
     private var petSelectorStrip: some View {
         HStack(spacing: 12) {
             PawLookPicker(state: state, selection: $state.wardrobeMember)
-            HStack(spacing: 6) {
-                Image(systemName: "star.fill").foregroundStyle(PawTheme.gold)
-                Text("\(state.stylePoints)").monospacedDigit().foregroundStyle(PawTheme.ink)
+#if !PAW_LITE
+            Button { agentPet = selectedMember } label: {
+                Label(PawL10n.tr("Agent 穿搭", "Agent Outfits"), systemImage: "person.2").font(.system(size: 13, weight: .medium))
+                    .padding(.horizontal, 13).frame(height: 36)
+                    .pawGlass(in: Capsule(), interactive: true)
             }
-            .font(.system(size: 13, weight: .semibold))
-            .padding(.horizontal, 12).frame(height: 36)
-            .pawGlass(in: Capsule())
-            .pawHint("时尚值 \(state.stylePoints) · 通过走秀积累")
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("wardrobe.agent.looks")
+            .sheet(item: $agentPet) { member in PawAgentLooksView(member: member, state: state) }
+#endif
             let editing = state.hasStickerEdit(for: selectedMember)
             PawTool(icon: "face.smiling", label: editing ? "继续编辑\(selectedName)的表情包" : "用\(selectedName)的穿搭做表情包",
                     size: 38, selected: editing) {
@@ -347,44 +340,6 @@ struct PawWardrobeView: View {
 
                     Spacer()
 
-                    // Live Runway Challenge Result Banner (when catwalk finishes!)
-                    if let result = runwayResult {
-                        HStack(spacing: 12) {
-                            ZStack {
-                                NeuCircleRaised(depth: 3.0, tint: result.grade.hasPrefix("S") ? PawTheme.accent : PawTheme.mint)
-                                Text(result.grade)
-                                    .font(.system(size: 16, weight: .heavy, design: .rounded))
-                                    .foregroundStyle(PawTheme.onAccent)
-                            }
-                            .frame(width: 40, height: 40)
-
-                            VStack(alignment: .leading, spacing: 2) {
-                                HStack(spacing: 6) {
-                                    Text("走秀得分 \(result.score) 分")
-                                        .font(.system(size: 13, weight: .bold).monospacedDigit())
-                                        .foregroundStyle(PawTheme.ink)
-                                    Text("+\(result.pointsEarned) 时尚值")
-                                        .font(.system(size: 11, weight: .bold))
-                                        .foregroundStyle(PawTheme.mint)
-                                }
-                                Text(result.comment)
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(PawTheme.muted)
-                                    .lineLimit(2)
-                            }
-
-                            Spacer(minLength: 4)
-
-                            PawTool(icon: "xmark", label: "关闭走秀评分", size: 28) {
-                                withAnimation(reduced ? nil : .easeOut(duration: 0.2)) { runwayResult = nil }
-                            }
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 9)
-                        .background(LiquidGlassSurface(radius: 18, elevation: 12, dense: false))
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                    }
-
                     HStack(spacing: 4) {
                         ForEach(poseChecks, id: \.0.rawValue) { act, label, icon in
                             PawTool(icon: icon, label: label, size: 36, selected: mirrorAction == act) {
@@ -418,7 +373,7 @@ struct PawWardrobeView: View {
                 }
                 .disabled(currentWardrobe.isEmpty)
                 PawTool(icon: "arrow.uturn.backward", label: "撤销换装") {
-                    stopRunway()
+                    reactionTask?.cancel()
                     state.undoLook(for: selectedMember)
                     reactionBubble = nil
                     mirrorAction = .idle
@@ -482,7 +437,8 @@ struct PawWardrobeView: View {
             var next = currentWardrobe
             let stepped = value + sign * (scale ? 0.05 : 2)
             next[keyPath: key] = min(range.upperBound, max(range.lowerBound, (stepped * 100).rounded()/100))
-            stopRunway()
+            reactionTask?.cancel()
+            reactionBubble = nil
             state.updateWardrobe(next, for: selectedMember)
         }
         return HStack(spacing: 9) {
@@ -502,9 +458,6 @@ struct PawWardrobeView: View {
     // MARK: - Catalog
     private var atelierCatalogColumn: some View {
         VStack(spacing: 12) {
-            // Keep the short hover labels between the theme and its category bar.
-            ootdChallengeBanner.padding(.bottom, 8)
-
             NeuSegmentedPicker(
                 items: WardrobeCategory.allCases, selection: $category,
                 title: { $0.title }, icon: { $0.icon },
@@ -539,7 +492,7 @@ struct PawWardrobeView: View {
 
             Toggle(isOn: Binding(get: { state.autoFocusGlasses },
                                  set: { state.setAutoFocusGlasses($0) })) {
-                Label("专注时自动戴眼镜", systemImage: "eyeglasses")
+                Label(PawL10n.tr("专注时自动戴眼镜", "Auto-wear glasses during Focus"), systemImage: "eyeglasses")
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(state.autoFocusGlasses ? PawTheme.mint : PawTheme.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -550,40 +503,6 @@ struct PawWardrobeView: View {
         .padding(14)
         .frame(maxHeight: .infinity)
         .background(LiquidGlassSurface(radius: 25, elevation: 12, dense: false))
-    }
-
-    private var ootdChallengeBanner: some View {
-        let theme = activeTheme
-        return HStack(spacing: 8) {
-            Image(systemName: theme.icon)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(PawTheme.mint)
-                .frame(width: 30)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(theme.title).font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(PawTheme.ink)
-                Text("\(theme.primaryTag.title) · \(theme.secondaryTag.title)")
-                    .font(.system(size: 11.5)).foregroundStyle(PawTheme.muted)
-            }
-            .lineLimit(1).minimumScaleFactor(0.9)
-            .accessibilityElement(children: .combine)
-            .accessibilityHint(theme.brief)
-            .help(theme.brief)
-            Spacer(minLength: 0)
-            PawTool(icon: "arrow.triangle.2.circlepath", label: "换个走秀主题", size: 32) {
-                stopRunway()
-                themeOffset += 1
-            }
-            Button { startRunwayShow() } label: {
-                Label(runwayRunning ? "走秀中" : "走秀", systemImage: "figure.walk")
-                    .fixedSize()
-            }
-            .buttonStyle(PawPrimaryButtonStyle(tint: PawTheme.mint))
-            .disabled(runwayRunning)
-            .help("按「\(theme.title)」走秀并评分")
-        }
-        .padding(.vertical, 2)
     }
 
     // MARK: - Grids & Lists
@@ -642,7 +561,8 @@ struct PawWardrobeView: View {
             ForEach(SquadWardrobeTheme.all) { theme in
                 Button {
                     PawHaptics.press()
-                    stopRunway()
+                    reactionTask?.cancel()
+                    reactionBubble = nil
                     state.applySquadTheme(theme)
                     if state.isInRoster(selectedMember) {
                         triggerReaction(for: state.wardrobe(for: selectedMember), action: .tap)
@@ -767,16 +687,10 @@ struct PawWardrobeView: View {
         }
     }
 
-    // MARK: - Interactive Gameplay Actions
-    private func stopRunway() {
-        runwayTask?.cancel()
-        runwayRunning = false
-        runwayResult = nil
-        reactionBubble = nil
-    }
-
+    // MARK: - Styling Actions
     private func applyLook(_ look: PetWardrobe) {
-        stopRunway()
+        reactionTask?.cancel()
+        reactionBubble = nil
         state.updateWardrobe(look, for: selectedMember)
         let reactPose: MeadowBaseAction = look.isEmpty ? .idle : (mirrorAction == .nap ? .idle : .tap)
         triggerReaction(for: look, action: reactPose)
@@ -787,53 +701,12 @@ struct PawWardrobeView: View {
         mirrorActionNonce &+= 1
         reactionTask?.cancel()
         withAnimation(reduced ? nil : .spring(response: 0.28, dampingFraction: 0.78)) {
-            if selectedRecord?.isGecko == true {
-                reactionBubble = look.isEmpty ? "芒果伸了个懒腰，晒晒小斑点。" : "芒果眨了眨眼，摆好了拍照姿势。"
-            } else {
-                reactionBubble = look.reactionLine(petName: selectedName, isDog: selectedIsDog)
-            }
+            reactionBubble = look.reactionLine(petName: selectedName, isDog: selectedIsDog)
         }
         reactionTask = Task {
             try? await Task.sleep(nanoseconds: 2_800_000_000)
             guard !Task.isCancelled else { return }
             withAnimation(reduced ? nil : .easeOut(duration: 0.25)) { reactionBubble = nil }
-        }
-    }
-
-    private func startRunwayShow() {
-        guard !runwayRunning else { return }
-        PawHaptics.press()
-        reactionTask?.cancel()
-        runwayRunning = true
-        runwayResult = nil
-        mirrorAction = .walk
-        mirrorActionNonce &+= 1
-        withAnimation(reduced ? nil : .spring(response: 0.28, dampingFraction: 0.78)) {
-            reactionBubble = "\(selectedName)正在草坪 T 台自信走秀…"
-        }
-        let currentLook = currentWardrobe
-        let theme = activeTheme
-        let petName = selectedName
-
-        runwayTask?.cancel()
-        runwayTask = Task {
-            try? await Task.sleep(nanoseconds: 1_550_000_000)
-            guard !Task.isCancelled else { return }
-            mirrorAction = .tap
-            mirrorActionNonce &+= 1
-            if !state.quiet {
-                _ = state.onVoiceAudition?(state.voicePet(for: selectedMember))
-            }
-            try? await Task.sleep(nanoseconds: 750_000_000)
-            guard !Task.isCancelled else { return }
-            let evaluated = RunwayResult.evaluate(wardrobe: currentLook, theme: theme, petName: petName)
-            state.earnStylePoints(evaluated.pointsEarned)
-            PawHaptics.press()
-            withAnimation(reduced ? nil : .spring(response: 0.34, dampingFraction: 0.76)) {
-                runwayRunning = false
-                reactionBubble = nil
-                runwayResult = evaluated
-            }
         }
     }
 
@@ -953,7 +826,7 @@ extension PawNeckwear: WardrobePiece {}
 extension PawEyewear: WardrobePiece {}
 extension PawOutfit: WardrobePiece {}
 
-private struct WardrobeThumbnail: View {
+struct WardrobeThumbnail: View {
     let source: PawPortraitSource?
     let look: PetWardrobe
     @PawViewState private var image: CGImage?

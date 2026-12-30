@@ -94,7 +94,7 @@ using CreateEnvFn = HRESULT(STDAPICALLTYPE*)(
     ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler* environmentCreatedHandler);
 
 struct ConsoleWindow {
-    static constexpr wchar_t className[] = L"PawTrioConsoleWindow";
+    static constexpr wchar_t className[] = L"PawsideConsoleWindow";
     HINSTANCE instance = nullptr;
     HWND hwnd = nullptr;
     HMODULE loaderDll = nullptr;
@@ -290,7 +290,7 @@ struct ConsoleWindow {
                 FillRect(dc, &rc, self->bgBrush);
                 SetBkMode(dc, TRANSPARENT);
                 SetTextColor(dc, RGB(0x33, 0x22, 0x18));
-                const wchar_t* msgTxt = L"爪爪桌面宠物已在后台运行。\r\n\r\n未能打开主界面，请确认应用目录有 WebView2Loader.dll，并已安装 Microsoft Edge WebView2 运行时。\r\n您仍可点击任务栏右下角爪印图标控制小白、66 和饭团。";
+                const wchar_t* msgTxt = L"爪爪桌面宠物已在后台运行。\r\n\r\n未能打开主界面，请确认应用目录有 WebView2Loader.dll，并已安装 Microsoft Edge WebView2 运行时。\r\n您仍可点击任务栏右下角爪印图标控制桌宠。";
                 RECT box = rc;
                 InflateRect(&box, -48, -48);
                 DrawTextW(dc, msgTxt, -1, &box, DT_CENTER | DT_VCENTER | DT_WORDBREAK);

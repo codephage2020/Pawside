@@ -144,7 +144,7 @@ fileprivate final class PawBridgeTransport: @unchecked Sendable {
 
     private weak var owner: PawBridgeServer?
     let info: PawRuntimeInfo
-    private let queue = DispatchQueue(label: "local.pawtrio.bridge.io", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "local.pawside.bridge.io", qos: .userInitiated)
     private var directory: PawBridgeDirectory?
     private var listeners: [DispatchSourceRead] = []
     private var clients: [Int32: Client] = [:]
@@ -205,7 +205,7 @@ fileprivate final class PawBridgeTransport: @unchecked Sendable {
             socketPath: unix != nil ? socketPath : "",
             httpUrl: tcp.map { "http://127.0.0.1:\($0.1)" } ?? "",
             token: token, cliPath: PawBridgePaths.bundledCLIPath, startedAt: Date(),
-            capabilities: ["say", "status", "ask", "ask-ticket", "listen", "act", "ime",
+            capabilities: ["say", "status", "ask", "ask-ticket", "listen", "act", "create-action", "ime",
                            "events", "mcp", "url", "distributed-notification", "plugins"]
         )
         self.info = runtime
@@ -601,7 +601,7 @@ fileprivate final class PawBridgeTransport: @unchecked Sendable {
             case ("GET", "/v1/health"):
                 struct Health: Encodable {
                     let ok = true
-                    let app = "PawTrio"
+                    let app = "Pawside"
                     let version: String
                     let protocolVersion: Int
                     let pid: Int32
@@ -685,6 +685,26 @@ fileprivate final class PawBridgeTransport: @unchecked Sendable {
                 let receipt = try decoder.decode(PawCodexAcknowledgement.self, from: body)
                 guard receipt.valid else { return error(client, 400, "invalid_receipt") }
                 onMain(client) { hub in self.reply(client, ["ok": hub.codex.acknowledge(receipt)]) }
+            case ("POST", "/v1/actions/create"), ("POST", "/v1/actions/result"):
+                let request = try decoder.decode(PawDrawingRequest.self, from: body)
+                let create = req.path.hasSuffix("/create")
+                let keys: Set<String> = create ? ["pet", "name", "prompt", "provider"] : ["ticket", "cancel"]
+                guard let raw = try JSONSerialization.jsonObject(with: body) as? [String: Any],
+                      Set(raw.keys).isSubset(of: keys) else { return error(client, 400, "invalid_drawing") }
+                if create {
+                    guard request.pet != nil, request.prompt != nil,
+                          valid(request.pet, 96), valid(request.name, 16), valid(request.prompt, 400, multiline: true),
+                          ["agent", "api"].contains(request.provider ?? "agent")
+                    else { return error(client, 400, "invalid_drawing") }
+                } else if !Self.validTicket(request.ticket ?? "") {
+                    return error(client, 400, "invalid_drawing")
+                }
+                onMain(client) { hub in
+                    guard hub.settings.enabled, hub.settings.allowActionCreation, let create = hub.onDrawing else {
+                        return self.error(client, 403, "drawing_disabled")
+                    }
+                    self.reply(client, create(request))
+                }
             case ("POST", "/v1/act"):
                 act(client, try decoder.decode(PawActRequest.self, from: body))
             case ("POST", "/v1/ime"):

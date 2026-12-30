@@ -754,9 +754,7 @@ struct PawPluginsView: View {
         }
         var name = FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
         name = String(name.prefix(28))
-        if plugins.installed.contains(where: { $0.plugin.name.lowercased() == name.lowercased() }) {
-            name = String(name.prefix(22)) + " · 自定义"
-        }
+        name = PawPlugins.availableName(name, among: plugins.installed, personal: true)
         let plugin = PawPlugin.personal(name: name, bundleID: bundle, activate: opening == nil ? .greet : nil,
                                         typing: writing == nil ? .type : nil)
         sheet = PluginSheet(kind: .add, plugin: plugin)
@@ -1328,7 +1326,7 @@ struct PawPluginReview: View {
             if plugin.isCodex {
                 if item.kind == .detail, let hub = state.bridgeHub {
                     PawCodexDesktopGuide(state: state, hub: hub, setup: PawAgentSetup(cliPath: PawBridgePaths.bundledCLIPath),
-                                         activity: nil, plugin: plugin, muted: $options.muted)
+                                         activity: nil, plugin: plugin, muted: $options.muted, pointer: $options.codexPointer)
                 } else {
                     CodexInstallPreview(state: state, source: source, suppliedByApp: item.suppliedByApp)
                 }
@@ -1369,7 +1367,7 @@ struct PawPluginReview: View {
     private var footnote: String {
         if plugin.isCodex {
             if item.kind == .detail {
-                return "连接操作单独确认并即时生效。气泡偏好随设置保存。"
+                return "连接操作单独确认并即时生效。气泡和宠物鼠标随设置保存。"
             }
             return "安装后沿用已有授权。新增 Codex 配置和信任 Hooks 需分别确认。"
         }

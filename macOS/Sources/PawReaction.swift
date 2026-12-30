@@ -3,7 +3,7 @@ import Foundation
 /// Short, one-pet cues sampled by the normal 2D renderer. No game / feeding side effects.
 struct PawReaction {
     enum Gesture {
-        case photo(PhotoActivity), wave, work, think, duck, greet, rest, pounce
+        case photo(PhotoActivity), wave, work, think, duck, greet, rest, pounce, custom(PawCustomAction)
 
         init?(mood: PawMood, holdingPosition: Bool = false) {
             switch mood {
@@ -35,7 +35,12 @@ struct PawReaction {
             }
         }
 
-        var duration: Double {
+        func duration(tempo: Double) -> Double {
+            if case .custom(let action) = self { return Double(action.duration) / 1000 }
+            return standardDuration * tempo
+        }
+
+        private var standardDuration: Double {
             switch self {
             case .photo(let action): return action.duration
             case .work: return 1.85
@@ -51,6 +56,11 @@ struct PawReaction {
             let amount = min(ease(u / 0.22), ease((1 - u) / 0.24))
             var pose = Pose(t: clock, heading: heading)
             switch self {
+            case .custom(let action):
+                if !action.beats.isEmpty {
+                    pose.customBeat = action.beats[action.index(at: u)]
+                    pose.customSheet = action.sheet
+                }
             case .photo(let action):
                 pose.photoAction = action.rawValue
                 pose.photoPhase = u
@@ -87,6 +97,7 @@ struct PawReaction {
     let gesture: Gesture
     let start: TimeInterval
     let duration: TimeInterval
+    var agentSource: String?
 
     func phase(at now: TimeInterval) -> Double { (now - start) / duration }
 }

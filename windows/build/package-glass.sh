@@ -9,7 +9,7 @@ mkdir -p .desktop-build
 stage=$(mktemp -d "$ROOT/.desktop-build/glass-windows.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
 
-export PAW_PORTABLE_EXE="$stage/PawTrio-Glass.exe"
+export PAW_PORTABLE_EXE="$stage/Pawside-Glass.exe"
 bash "$D/build.sh"
 setup="$stage/爪爪-Windows-Setup.exe"
 PAW_WIN_OUTPUT="$setup" bash "$D/package-installer.sh"
@@ -20,10 +20,10 @@ import shutil, sys, zipfile
 
 setup, executable, loader = map(Path, sys.argv[1:])
 stage = setup.parent
-portable = stage / "PawTrio-Glass"
-archive = stage / "PawTrio-Glass.zip"
+portable = stage / "Pawside-Glass"
+archive = stage / "Pawside-Glass.zip"
 portable.mkdir()
-files = {"PawTrio-Glass.exe": executable, "WebView2Loader.dll": loader, "paw.exe": loader.with_name("paw-glass.exe")}
+files = {"Pawside-Glass.exe": executable, "WebView2Loader.dll": loader, "paw.exe": loader.with_name("paw-glass.exe")}
 with zipfile.ZipFile(archive, "w") as z:
     for name, source in files.items():
         copy = portable / name
@@ -56,4 +56,4 @@ for artifact in (archive, setup):
 print(f"便携版与 ZIP 已逐字节校验。输出目录为 {out}")
 PY
 
-"${sha_cmd[@]}" ".desktop-build/Windows/"{爪爪-Windows-Setup.exe,PawTrio-Glass.zip}
+"${sha_cmd[@]}" ".desktop-build/Windows/"{爪爪-Windows-Setup.exe,Pawside-Glass.zip}

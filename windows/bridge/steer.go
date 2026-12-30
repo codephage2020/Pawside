@@ -107,7 +107,7 @@ func (t *steerTarget) connect(ctx context.Context) (*websocket.Conn, error) {
 }
 
 func (t *steerTarget) active(ws *websocket.Conn, bound bool) (string, error) {
-	_, err := callSocket(ws, "initialize", M{"clientInfo": M{"name": "PawTrio", "version": "1.0"}, "capabilities": M{"experimentalApi": false}})
+	_, err := callSocket(ws, "initialize", M{"clientInfo": M{"name": "Pawside", "version": "1.0"}, "capabilities": M{"experimentalApi": false}})
 	if err != nil || ws.WriteJSON(M{"method": "initialized"}) != nil {
 		return "", unavailable
 	}

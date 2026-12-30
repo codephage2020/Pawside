@@ -121,7 +121,7 @@ struct PawAIHubView: View {
                     Button(checking ? "检查中…" : (codexTool == nil ? "检查连接" : "检查 Codex"), action: checkConnection)
                         .buttonStyle(PawSoftButtonStyle(compact: true)).disabled(checking || state.registrationPending)
                         .fixedSize()
-                        .help(codexTool.map { "检查本机连接，并用 \($0.path) 查询 pawtrio 的登记路径。仅查看，不添加。" }
+                        .help(codexTool.map { "检查本机连接，并用 \($0.path) 查询爪爪的登记路径。仅查看，不添加。" }
                               ?? "用内置工具检查本机连接")
                 } else if hub.settings.enabled {
                     Button("重试") { hub.retryConnection() }.buttonStyle(PawSoftButtonStyle(compact: true))
@@ -158,8 +158,8 @@ struct PawAIHubView: View {
                 state.codexDesktop = desktop
                 state.codexGuidance = guidance
                 if hub.plugins.entry(PawPlugin.codexID) == nil {
-                    let note = registration.succeeded ? "MCP 已登记。可安装「Codex 搭子」跟随桌面任务。" :
-                        registration == .unregistered ? "本机连接正常。请在「Codex 搭子」里选择连接方式。" : registration.message
+                    let note = registration.succeeded ? "MCP 已登记。可安装「\(PawPlugin.codexName)」插件跟随桌面任务。" :
+                        registration == .unregistered ? "本机连接正常。请在「\(PawPlugin.codexName)」插件里选择连接方式。" : registration.message
                     state.showToast(note, error: !registration.succeeded && registration != .unregistered)
                     return
                 }
@@ -279,6 +279,7 @@ struct PawAIHubView: View {
                     option(\.allowShortcuts, "快捷指令与系统链接", "允许来自网址或本机通知的短消息、进度和表情。任何网站都可能请求打开链接。")
                     option(\.shareFrontmostApp, "共享当前应用标识", "允许同一账户的连接读取前台应用的标识符。")
                     option(\.allowControls, "允许控制桌宠和专注计时", "允许本机连接切换宠物、显示或隐藏桌宠、控制游戏与专注时间。")
+                    option(\.allowActionCreation, "允许助手画新动作", "让本机连接获取出场宠物的四张外观参考图，生成、添加和试播动作。助手可能使用云端生图。使用爪爪的生图 API 时，每次都会请你确认。")
                 }
                 .padding(.top, 14)
             } label: {
@@ -799,7 +800,7 @@ private struct PawConnectionGuide: View {
         .alert(item: $pending) { registration in
             let name = registration.host.rawValue
             return Alert(title: Text("添加到 \(name)？"),
-                         message: Text("会调用 \(registration.executable.path) 在当前用户的 \(name) 配置中添加 pawtrio。助手可以通过爪爪报告进度、向你提问，并接收你主动发出的回复。"),
+                         message: Text("会调用 \(registration.executable.path) 在当前用户的 \(name) 配置中添加 pawside。助手可以通过爪爪报告进度、向你提问，并接收你主动发出的回复。"),
                          primaryButton: .default(Text("添加爪爪")) { register(registration) },
                          secondaryButton: .cancel(Text("取消")))
         }
@@ -881,7 +882,7 @@ private struct PawConnectionGuide: View {
                         if host == .claude {
                             note("自动进度可按需合并到 ~/.claude/settings.json。助手会把事件交给本机工具，桌宠只显示简短状态。保留已有配置，按助手提示确认信任。")
                         }
-                        note("移动爪爪后，请同步更新工具路径。关闭连接会保留配置。移除时，请在助手里核对并删除自己添加的 pawtrio。")
+                        note("移动爪爪后，请同步更新工具路径。关闭连接会保留配置。移除时，请在助手里核对并删除自己添加的爪爪配置。")
                     }.padding(.top, 10)
                 } label: {
                     Text("工具路径与手动配置").font(.system(size: 12.5, weight: .medium))
@@ -941,7 +942,7 @@ private struct PawConnectionGuide: View {
                     copyButton("复制传话示例", setup.listenPrompt(host, seconds: seconds))
                         .help("粘贴到助手的新会话。助手等候时，可在桌宠旁输入，或选中文字通过系统服务发送。")
                 } else {
-                    copyButton("复制示例提示词", "请调用 pawtrio 的 paw_say，让桌宠告诉我一条散步建议。")
+                    copyButton("复制示例提示词", "请调用爪爪的 paw_say，让桌宠告诉我一条散步建议。")
                 }
             }
             if hub.settings.allowInteractiveAsk {
@@ -949,7 +950,7 @@ private struct PawConnectionGuide: View {
             }
         }
         if !offerTask, let tool = host.executable, setup.executableURL(host) == nil {
-            note("请从安装位置选择 \(tool) 文件，或展开手动配置。合并配置前请检查已有的 pawtrio 条目。")
+            note("请从安装位置选择 \(tool) 文件，或展开手动配置。合并配置前，请检查是否已有指向该工具的配置。")
         }
     }
 
@@ -970,7 +971,7 @@ private struct PawConnectionGuide: View {
             PawFlowLayout(spacing: 10, lineSpacing: 8) {
                 copyButton("复制输入建议示例", setup.imeExample)
                 if hub.settings.allowShortcuts {
-                    copyButton("复制系统链接示例", "pawtrio://say?text=Hello&mood=happy")
+                    copyButton("复制系统链接示例", "pawside://say?text=Hello&mood=happy")
                 }
                 Button("试试点选复制") {
                     hub.showIMEHint(source: "爪爪演示", badge: "译", text: "选一句复制", suggestions: [

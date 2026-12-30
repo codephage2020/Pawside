@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)
 BUILD_DIR="$ROOT/windows/build"
 source "$BUILD_DIR/tools.sh"
-EXE="$BUILD_DIR/PawTrio.exe"
+EXE="$BUILD_DIR/Pawside.exe"
 WV2="$BUILD_DIR/WebView2Loader.dll"
 OUTPUT="${PAW_WIN_OUTPUT:-$ROOT/爪爪-Windows-Setup.exe}"
 
@@ -149,7 +149,7 @@ if [[ -n "${PAW_PORTABLE_EXE:-}" ]]; then
     verify_windows_app "$PAW_PORTABLE_EXE" portable
 fi
 
-echo "==> 生成安装程序图标 PawTrio.ico"
+echo "==> 生成安装程序图标 Pawside.ico"
 "${python_cmd[@]}" -I "$BUILD_DIR/make_ico.py"
 
 echo "==> 打包 Windows 安装程序 -> $OUTPUT"

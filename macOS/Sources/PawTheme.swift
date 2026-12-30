@@ -650,7 +650,7 @@ final class PetAvatarCache: ObservableObject {
     private var residents: [Pet: Portrait] = [:]
     @Published private var portraits: [String: Portrait] = [:]
     private var loading: [String: UUID] = [:]
-    private let queue = DispatchQueue(label: "local.pawtrio.swiftui.avatars", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "local.pawside.swiftui.avatars", qos: .userInitiated)
 
     nonisolated static func alignPortrait(_ source: CGImage) -> NSImage {
         let w = source.width, h = source.height
@@ -723,12 +723,9 @@ final class PetAvatarCache: ObservableObject {
         return NSImage(cgImage: source, size: NSSize(width: 96, height: 96))
     }
 
-    private nonisolated static func portrait(_ source: CGImage, gecko: Bool = false) -> Portrait {
+    private nonisolated static func portrait(_ source: CGImage) -> Portrait {
         // The full 320 px cell already shares a paw line with the meadow sprites.
         let full = NSImage(cgImage: source, size: NSSize(width: 160, height: 160))
-        if gecko, let head = source.cropping(to: CGRect(x: 68, y: 12, width: 232, height: 232)) {
-            return Portrait(head: NSImage(cgImage: head, size: NSSize(width: 96, height: 96)), full: full)
-        }
         return Portrait(head: alignPortrait(source), full: full)
     }
 
@@ -762,7 +759,7 @@ final class PetAvatarCache: ObservableObject {
         let liveFrame = active?.frames.first
         queue.async { [weak self] in
             let source = liveFrame ?? (try? record.thumbnail())
-            let result = source.map { Self.portrait($0, gecko: record.isGecko) }
+            let result = source.map(Self.portrait)
             DispatchQueue.main.async {
                 guard let self, self.loading[record.id] == request else { return }
                 self.loading.removeValue(forKey: record.id)

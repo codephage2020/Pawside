@@ -25,13 +25,13 @@ cxx=(zig c++ -target x86_64-windows-gnu -std=c++17 -O2 -UNDEBUG -DUNICODE -D_UNI
 
 bash windows/build/package-glass.sh
 out=.desktop-build/Windows
-"${python_cmd[@]}" -IB tests/windows_bridge.py windows/build/paw.exe "$out/PawTrio-Glass/paw.exe"
-"$temp/resources.exe" windows/build/PawTrio.exe "$out/PawTrio-Glass/PawTrio-Glass.exe"
+"${python_cmd[@]}" -IB tests/windows_bridge.py windows/build/paw.exe "$out/Pawside-Glass/paw.exe"
+"$temp/resources.exe" windows/build/Pawside.exe "$out/Pawside-Glass/Pawside-Glass.exe"
 
 release=.desktop-build/windows-release
 mkdir -p "$release"
 cp "$out/爪爪-Windows-Setup.exe" "$release/Pawside-Windows-x64-Setup.exe"
-cp "$out/PawTrio-Glass.zip" "$release/Pawside-Windows-x64-Portable.zip"
+cp "$out/Pawside-Glass.zip" "$release/Pawside-Windows-x64-Portable.zip"
 (
     cd "$release"
     # Keep the same two-space format as the published checksum files.

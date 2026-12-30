@@ -1,8 +1,8 @@
 #!/bin/bash
-# End-to-end hermetic integration test suite for 爪爪 (PawTrio) AI-Native Bridge,
+# End-to-end hermetic integration test suite for 爪爪 (Pawside) AI-Native Bridge,
 # CLI (`paw`), native stdio MCP server (`paw mcp`), and agent harness hooks.
 #
-# Never touches a running 爪爪.app or ~/Library/Application Support/PawTrio.
+# Never touches a running 爪爪.app or ~/Library/Application Support/Pawside.
 #
 # Environment overrides:
 #   PAW_TEST_APP=/path/to/爪爪.app   Reuse an existing built app bundle in Part A
@@ -75,7 +75,7 @@ else
         [[ -d "$app" ]] || fail "PAW_TEST_APP does not exist: $app"
         codesign --verify --deep --strict "$app"
         mkdir -p "$tmp/smoke" "$tmp/smoke-bridge"
-        TMPDIR="$tmp/smoke/" PAW_BRIDGE_DIR="$tmp/smoke-bridge" "$app/Contents/MacOS/PawTrio" --check
+        TMPDIR="$tmp/smoke/" PAW_BRIDGE_DIR="$tmp/smoke-bridge" "$app/Contents/MacOS/Pawside" --check
         pass "Verified existing app bundle signature and --check"
     else
         mkdir -p "$tmp/out" "$tmp/smoke-bridge"
@@ -87,7 +87,7 @@ else
             ditto "$app" "$tmp/out/爪爪.app"
         )
         app="$tmp/out/爪爪.app"
-        pass "Built 爪爪.app cleanly into isolated temp dir (codesign + PawTrio --check passed)"
+        pass "Built 爪爪.app cleanly into isolated temp dir (codesign + Pawside --check passed)"
     fi
 
     plist="$app/Contents/Info.plist"
@@ -100,9 +100,10 @@ url_types = info.get("CFBundleURLTypes") or []
 schemes = []
 for entry in url_types:
     schemes.extend(entry.get("CFBundleURLSchemes") or [])
-assert "pawtrio" in [s.lower() for s in schemes], f"Expected pawtrio URL scheme in CFBundleURLTypes, got {schemes!r}"
+assert info["CFBundleExecutable"] == info["CFBundleIconFile"] == "Pawside"
+assert schemes[:2] == ["pawside", "pawtrio"], f"Expected pawside URL scheme in CFBundleURLTypes, got {schemes!r}"
 PY
-    pass "Info.plist registers pawtrio:// URL scheme"
+    pass "Info.plist registers pawside:// URL scheme"
 
     PAW_CLI="$app/Contents/MacOS/paw"
     [[ -x "$PAW_CLI" ]] || fail "Bundled paw CLI missing or not executable: $PAW_CLI"
@@ -144,6 +145,18 @@ struct BridgeHostMain {
         settings.preferredPort = 0 // Ephemeral loopback port; never collides with user's app
 
         let bridgeHub = PawBridgeHub(settings: settings)
+        var drawing: String?
+        bridgeHub.onDrawing = { request in
+            if let ticket = request.ticket {
+                guard ticket == drawing else { return PawDrawingReceipt(status: "expired") }
+                if request.cancel == true { drawing = nil; return PawDrawingReceipt(status: "cancelled") }
+                return PawDrawingReceipt(status: "saved", name: "接星星", played: true)
+            }
+            guard request.pet == "bai", request.prompt == "摘一颗星星" else { return PawDrawingReceipt(status: "failed") }
+            drawing = String(repeating: "e", count: 64)
+            return PawDrawingReceipt(status: "drawing", name: "接星星", ticket: drawing)
+        }
+        bridgeHub.onCancelDrawings = { drawing = nil }
         bridgeHub.onSnapshotBase = {
             PawBridgeHub.BaseState(
                 hidden: false,
@@ -153,7 +166,8 @@ struct BridgeHostMain {
                 focusRemaining: nil,
                 roster: [
                     PawPetDescriptor(id: "bai", name: "小白", kind: "dog", slot: "bai", isCustom: false),
-                    PawPetDescriptor(id: "liu", name: "小六", kind: "cat", slot: "liu", isCustom: false),
+                    PawPetDescriptor(id: "B84860AE-82F7-44FE-8319-872178503FF4", name: "跳跳", kind: "cat", slot: "liu", isCustom: true,
+                                     customActions: ["击掌", "High five"]),
                     PawPetDescriptor(id: "fan", name: "饭团", kind: "dog", slot: "fan", isCustom: false)
                 ]
             )
@@ -194,10 +208,13 @@ struct BridgeHostMain {
 
         // Exercise the same local callbacks as a click on the pet. A remote
         // client has no endpoint for fabricating an answer or user message.
-        for sig in [SIGUSR1, SIGUSR2, SIGHUP] {
+        for sig in [SIGUSR1, SIGUSR2, SIGHUP, SIGINFO] {
             signal(sig, SIG_IGN)
             let source = DispatchSource.makeSignalSource(signal: sig, queue: .main)
             source.setEventHandler {
+                if sig == SIGINFO {
+                    bridgeHub.updateSettings { $0.allowActionCreation.toggle() }
+                }
                 if sig == SIGHUP {
                     bridgeHub.updateSettings { $0.allowInteractiveAsk.toggle() }
                 }
@@ -284,7 +301,7 @@ python3 - "$ping_out" "$state_out" <<'PY'
 import json, sys
 ping = json.loads(sys.argv[1])
 state = json.loads(sys.argv[2])
-assert ping["ok"] is True and ping["protocolVersion"] == 1 and ping["app"] == "PawTrio", ping
+assert ping["ok"] is True and ping["protocolVersion"] == 1 and ping["app"] == "Pawside", ping
 assert state["protocolVersion"] == 1, state
 slots = [p["slot"] for p in state["roster"]]
 assert slots == ["bai", "liu", "fan"], f"unexpected roster: {slots}"
@@ -363,6 +380,20 @@ lines = [json.loads(line) for line in open(sys.argv[2], encoding="utf-8") if lin
 assert any(item["action"] == "jump" and item.get("pet") == "bai" for item in lines), lines
 PY
 pass "5. paw act jump --pet bai (bridge onAct callback verified)"
+custom_resp=$(paw_cli act custom --pet 跳跳 --value "High five")
+python3 - "$custom_resp" "$act_log" <<'PY'
+import json, sys
+assert json.loads(sys.argv[1]) == {"ok":True, "action":"custom"}
+with open(sys.argv[2], encoding="utf-8") as log:
+    assert any(event.get("pet") == "B84860AE-82F7-44FE-8319-872178503FF4" and
+               event.get("value") == "High five" for event in map(json.loads, log))
+PY
+if paw_cli act custom --pet bai --value 击掌 >/dev/null 2>&1 ||
+   paw_cli act custom --value 击掌 >/dev/null 2>&1 ||
+   paw_cli act custom --pet 跳跳 --value hide >/dev/null 2>&1; then
+    fail "Unexpected custom action outside this companion's saved list"
+fi
+pass "5b. Saved gesture restricted to its owner and exact name"
 
 # 6. paw ime + ime.hint event
 ime_resp=$(paw_cli ime --lang zh-Hans --badge AI --text "润色建议" --suggest "a:优雅实现,b:清晰表达")
@@ -532,6 +563,32 @@ with events_path.open("w") as stream, start("watch", "--since", "0", output=stre
         assert invoke(6, "paw_emit", plugin="paw.companion", event="typing", action="show")["isError"]
         assert invoke(7, "paw_emit", plugin="paw.companion", event="progress", progress=0.8)["structuredContent"]["action"] == "working"
         assert invoke(8, "paw_emit", plugin="paw.companion", event="clear")["structuredContent"]["status"] == "cleared"
+        assert not run("state")["actionCreation"]
+        def create(i, **extra):
+            return invoke(i, "paw_create_action", pet="bai", prompt="摘一颗星星", **extra)
+        assert "允许助手画新动作" in create(9)["content"][0]["text"]
+        os.kill(host, signal.SIGINFO)
+        eventually(lambda: run("state")["actionCreation"])
+        cli_job = run("draw", "create", data=json.dumps({"pet":"bai","prompt":"摘一颗星星"}))
+        assert cli_job["status"] == "drawing"
+        assert run("draw", "result", data=json.dumps({"ticket":cli_job["ticket"]}))["played"]
+        assert run("draw", "result", data=json.dumps({"ticket":cli_job["ticket"],"cancel":True}))["status"] == "cancelled"
+        assert create(10, output="/tmp/surprise.png")["isError"]
+        assert create(11, provider="other")["isError"]
+        receipt = create(12)["structuredContent"]
+        assert receipt["status"] == "drawing" and len(receipt["ticket"]) == 64
+        assert invoke(13, "paw_action_result", ticket="bad")["isError"]
+        assert invoke(14, "paw_action_result", ticket=receipt["ticket"])["structuredContent"]["played"]
+        assert receipt["ticket"] not in json.dumps(run("state")) and "摘一颗星星" not in str(run("state"))
+        os.kill(host, signal.SIGINFO)
+        eventually(lambda: not run("state")["actionCreation"])
+        os.kill(host, signal.SIGINFO)
+        eventually(lambda: run("state")["actionCreation"])
+        assert invoke(15, "paw_action_result", ticket=receipt["ticket"])["isError"]
+        receipt = create(16)["structuredContent"]
+        assert invoke(17, "paw_action_result", ticket=receipt["ticket"], cancel=True)["structuredContent"]["status"] == "cancelled"
+        os.kill(host, signal.SIGINFO)
+        eventually(lambda: not run("state")["actionCreation"])
         mcp.stdin.close()
         assert mcp.wait(timeout=3) == 0
 
@@ -565,28 +622,31 @@ mcp_out=$(PAW_BRIDGE_DIR="$bridge_dir" "$PAW_CLI" mcp <<'EOF'
 {"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}
 {"jsonrpc":"2.0","id":3,"method":"resources/list","params":{}}
 {"jsonrpc":"2.0","id":4,"method":"resources/read","params":{"uri":"paw://state"}}
-{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"paw_say","arguments":{"text":"来自MCP的问候","mood":"happy","id":"mcp-1"}}}
+{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"paw_say","arguments":{"text":"来自MCP的问候","pet":"B84860AE-82F7-44FE-8319-872178503FF4","mood":"happy","id":"mcp-1"}}}
 {"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"paw_set_status","arguments":{"source":"mcp-test","state":"working","label":"MCP执行中","progress":0.4}}}
 {"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"paw_get_state","arguments":{}}}
+{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"paw_act","arguments":{"pet":"B84860AE-82F7-44FE-8319-872178503FF4","action":"greet"}}}
+{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"paw_act","arguments":{"pet":"B84860AE-82F7-44FE-8319-872178503FF4","action":"custom","value":"击掌"}}}
+{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"paw_act","arguments":{"pet":"fan","action":"custom","value":"击掌"}}}
 EOF
 )
 
-python3 - "$mcp_out" <<'PY'
+python3 - "$mcp_out" "$act_log" <<'PY'
 import json, sys
 
 lines = [line.strip() for line in sys.argv[1].splitlines() if line.strip()]
-assert len(lines) == 7, f"Expected 7 JSON-RPC responses (notification must not reply), got {len(lines)}: {lines}"
+assert len(lines) == 10, f"Expected 10 JSON-RPC responses (notification must not reply), got {len(lines)}: {lines}"
 resps = {obj["id"]: obj for obj in (json.loads(l) for l in lines)}
 
 # 1: initialize
 r1 = resps[1]["result"]
-assert r1["serverInfo"]["name"] == "pawtrio", r1
+assert r1["serverInfo"]["name"] == "pawside", r1
 assert "tools" in r1["capabilities"] and "resources" in r1["capabilities"], r1
 
 # 2: tools/list
 tool_names = {t["name"] for t in resps[2]["result"]["tools"]}
 expected_tools = {"paw_get_state", "paw_say", "paw_set_status", "paw_ask_user", "paw_act", "paw_ime_hint",
-                  "paw_ask_result", "paw_cancel_ask", "paw_listen", "paw_task", "paw_plugins", "paw_emit"}
+                  "paw_ask_result", "paw_cancel_ask", "paw_listen", "paw_task", "paw_plugins", "paw_emit", "paw_create_action", "paw_action_result"}
 assert expected_tools == tool_names, tool_names
 
 # 3: resources/list
@@ -615,10 +675,60 @@ assert st_obj["source"] == "mcp-test" and st_obj["state"] == "working", st_obj
 r7 = resps[7]["result"]
 assert r7["isError"] is False, r7
 final_state = json.loads(r7["content"][0]["text"])
+
+# 8: Target the custom companion by its own ID.
+custom = [item for item in final_state["roster"] if item["name"] == "跳跳"]
+assert len(custom) == 1 and custom[0]["isCustom"]
+target = custom[0]["id"]
+assert say_obj["pet"] == target
+assert resps[8]["result"]["structuredContent"]["ok"] is True
+assert custom[0]["customActions"] == ["击掌", "High five"]
+assert resps[9]["result"]["structuredContent"]["ok"] is True
+assert resps[10]["result"]["isError"] is True
+with open(sys.argv[2], encoding="utf-8") as log:
+    events = list(map(json.loads, log))
+    assert any(event.get("pet") == target and event["action"] == "greet" for event in events)
+    assert any(event.get("pet") == target and event["action"] == "custom" and event.get("value") == "击掌" for event in events)
+    assert all(event.get("pet") == target for event in events if event["action"] == "custom")
 assert final_state["activeBubble"]["text"] == "来自MCP的问候", final_state
 assert any(s["source"] == "mcp-test" and s["label"] == "MCP执行中" for s in final_state["activeStatuses"]), final_state
 PY
-pass "9. Native MCP server (initialize, tools/list, resources/list+read, paw_say, paw_set_status, paw_get_state)"
+pass "9. Native MCP server (initialize, tools/list, resources/list+read, custom paw_act + paw_say, paw_set_status, paw_get_state)"
+
+# A shared pet can tell callers apart even when the model omits source.
+PAW_BRIDGE_DIR="$bridge_dir" python3 - "$PAW_CLI" <<'PY'
+import json, subprocess, sys
+
+def check(client, expected, default=None, source=None, modern=False):
+    info = {"name": client, "version": "1"}
+    params = {"name": "paw_say", "arguments": {"text": "穿搭验证"}}
+    if source:
+        params["arguments"]["source"] = source
+    requests = []
+    if modern:
+        params["_meta"] = {"io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                           "io.modelcontextprotocol/clientCapabilities": {}, "io.modelcontextprotocol/clientInfo": info}
+    else:
+        requests.append(dict(jsonrpc="2.0", id=1, method="initialize",
+                             params=dict(protocolVersion="2025-11-25", capabilities={}, clientInfo=info)))
+    requests.append(dict(jsonrpc="2.0", id=2, method="tools/call", params=params))
+    args = [sys.argv[1], "mcp"] + (["--source", default] if default else [])
+    result = subprocess.run(args, input="".join(json.dumps(r) + "\n" for r in requests),
+                            text=True, capture_output=True, timeout=10, check=True)
+    response = next(r for r in map(json.loads, result.stdout.splitlines()) if r["id"] == 2)
+    bubble = json.loads(response["result"]["content"][0]["text"])
+    assert bubble["source"] == expected, bubble
+
+check("codex-mcp-client", "codex")
+check("Claude Code", "claude-code", modern=True)
+check("local private name", "mcp")
+check("codex", "绘画助手", default="绘画助手")
+check("codex", "文案助手", default="绘画助手", source="文案助手")
+for invalid in ["", " ", "agent\n2", "a"*49]:
+    result = subprocess.run([sys.argv[1], "mcp", "--source", invalid], input=b"", capture_output=True, timeout=5)
+    assert result.returncode != 0 and not result.stdout
+PY
+pass "9a. Agent display source, configured names, explicit override and private name fallback"
 
 # 10. Claude Code & Codex Hook Adapters + Offline Fail-Safe
 printf '%s\n' '{"hook_event_name":"PreToolUse","session_id":"sess-1","tool_name":"Bash","tool_input":{"command":"pytest -q"}}' \

@@ -8,7 +8,6 @@ enum PawTheme { static let muted = Color.gray }
 enum Pet: Int, CaseIterable { case bai, liu, fan }
 struct PetRecord {
     let id: String
-    static let example = Self(id: "tabby")
 }
 struct PhotoPet { let record: PetRecord }
 enum RosterMember: Hashable {

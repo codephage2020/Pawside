@@ -297,6 +297,28 @@ struct PawIMEHint: Identifiable, Codable, Equatable {
     var expiresAt: Date
 }
 
+/// New drawings are private exchanges between the desktop and an opted-in
+/// local client. Only the names of successfully installed actions are public.
+struct PawDrawingRequest: Codable, Sendable {
+    var pet: String?
+    var name: String?
+    var prompt: String?
+    var provider: String?
+    var ticket: String?
+    var cancel: Bool?
+}
+
+struct PawDrawingReceipt: Codable, Sendable {
+    var status: String
+    var name: String?
+    var ticket: String?
+    var reference: String?
+    var output: String?
+    var imagePrompt: String?
+    var message: String?
+    var played: Bool?
+}
+
 struct PawActRequest: Codable, Equatable {
     var action: String
     var pet: String?
@@ -316,9 +338,10 @@ struct PawBridgeEvent: Identifiable, Codable, Equatable {
 struct PawPetDescriptor: Identifiable, Codable, Equatable {
     let id: String
     let name: String
-    let kind: String // "dog", "cat" or "gecko"
+    let kind: String // "dog" or "cat"
     let slot: String // "bai", "liu", "fan"
     let isCustom: Bool
+    var customActions: [String]? = nil
 }
 
 struct PawRuntimeInfo: Codable, Equatable {
@@ -354,6 +377,7 @@ struct PawStateSnapshot: Codable, Equatable {
     let imeBadge: String?
     let frontmostApp: String?
     let recentEventsCount: Int
+    var actionCreation: Bool = false
 }
 
 struct PawBridgeSettings: Codable, Equatable {
@@ -367,6 +391,7 @@ struct PawBridgeSettings: Codable, Equatable {
     var enableSoundCues: Bool = false
     var preferredPort: UInt16 = 47621
     var allowControls = false
+    var allowActionCreation = false
     var allowShortcuts = false
     var quietDuringFocus = true
 
@@ -383,6 +408,7 @@ struct PawBridgeSettings: Codable, Equatable {
         enableSoundCues = try values.decodeIfPresent(Bool.self, forKey: .enableSoundCues) ?? enableSoundCues
         preferredPort = try values.decodeIfPresent(UInt16.self, forKey: .preferredPort) ?? preferredPort
         allowControls = try values.decodeIfPresent(Bool.self, forKey: .allowControls) ?? allowControls
+        allowActionCreation = try values.decodeIfPresent(Bool.self, forKey: .allowActionCreation) ?? allowActionCreation
         allowShortcuts = try values.decodeIfPresent(Bool.self, forKey: .allowShortcuts) ?? allowShortcuts
         quietDuringFocus = try values.decodeIfPresent(Bool.self, forKey: .quietDuringFocus) ?? quietDuringFocus
     }
@@ -405,13 +431,18 @@ struct PawBridgeSettings: Codable, Equatable {
 }
 
 enum PawBridgePaths {
+    static func acceptsScheme(_ scheme: String?) -> Bool {
+        guard let scheme = scheme?.lowercased() else { return false }
+        return scheme == "pawside" || scheme == "pawtrio"
+    }
+
     static var supportDir: URL {
         if let custom = ProcessInfo.processInfo.environment["PAW_BRIDGE_DIR"], !custom.isEmpty {
             return URL(fileURLWithPath: custom, isDirectory: true)
         }
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support", isDirectory: true)
-        return base.appendingPathComponent("PawTrio", isDirectory: true)
+        return base.appendingPathComponent("Pawside", isDirectory: true)
     }
 
     static var socketURL: URL {

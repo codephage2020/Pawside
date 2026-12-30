@@ -1,7 +1,6 @@
 import Foundation
-import CryptoKit
 
-struct PetMakerConfiguration: Equatable, Codable, Sendable {
+struct PetImageEndpoint: Equatable, Codable, Sendable {
     var endpoint: String
     var model: String
     var size: String
@@ -10,13 +9,6 @@ struct PetMakerConfiguration: Equatable, Codable, Sendable {
                               model: "gpt-image-2.6-sunburst", size: "1536x1152")
     static let openAI = Self(endpoint: "https://api.openai.com/v1/images/edits",
                              model: "gpt-image-1", size: "1536x1024")
-
-    static func load() -> Self {
-        guard let address = prefs.string(forKey: "paw.maker.endpoint"), !address.isEmpty else { return .apiMart }
-        let preset = address == apiMart.endpoint ? apiMart : openAI
-        return Self(endpoint: address, model: prefs.string(forKey: "paw.maker.model") ?? preset.model,
-                    size: prefs.string(forKey: "paw.maker.size") ?? preset.size)
-    }
 
     var url: URL? {
         let address = endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -50,55 +42,6 @@ struct PetMakerConfiguration: Equatable, Codable, Sendable {
         return Self(endpoint: url.absoluteString, model: model, size: size)
     }
 
-    func save(newKey: String) throws -> PetMakerAPI {
-        let settings = try validated()
-        let key = newKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        let api = try PetMakerAPI(settings: settings, key: key.isEmpty ? PetMakerSecret.read(settings) : key)
-        if !key.isEmpty { try PetMakerSecret.save(key, for: settings) }
-        prefs.set(settings.endpoint, forKey: "paw.maker.endpoint")
-        prefs.set(settings.model, forKey: "paw.maker.model")
-        prefs.set(settings.size, forKey: "paw.maker.size")
-        return api
-    }
-}
-
-enum PetMakerSecret {
-    static var directory: URL { PetRecord.library.appendingPathComponent("Maker", isDirectory: true) }
-
-    private static func file(_ settings: PetMakerConfiguration) throws -> URL {
-        let address = try settings.validated().endpoint
-        let suffix = address == PetMakerConfiguration.apiMart.endpoint ? "" :
-            "-" + SHA256.hash(data: Data(address.utf8)).map { String(format: "%02x", $0) }.joined()
-        return directory.appendingPathComponent("image-api-key" + suffix)
-    }
-
-    static func read(_ settings: PetMakerConfiguration) -> String {
-        let manager = FileManager.default
-        guard let path = try? file(settings),
-              (try? directory.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == false,
-              let attributes = try? manager.attributesOfItem(atPath: path.path),
-              (attributes[.ownerAccountID] as? NSNumber)?.uint32Value == getuid(),
-              let permissions = attributes[.posixPermissions] as? NSNumber, permissions.intValue & 0o077 == 0,
-              let data = try? PetRecord.readFile(path, limit: 4096),
-              let value = String(data: data, encoding: .utf8) else { return "" }
-        return value
-    }
-
-    static func save(_ value: String, for settings: PetMakerConfiguration) throws {
-        let path = try file(settings)
-        let manager = FileManager.default
-        try manager.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        guard try directory.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == false else {
-            throw PetFailure("请检查本机密钥目录。")
-        }
-        try manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
-        if value.isEmpty {
-            if manager.fileExists(atPath: path.path) { try manager.removeItem(at: path) }
-            return
-        }
-        try Data(value.utf8).write(to: path, options: .atomic)
-        try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path.path)
-    }
 }
 
 private final class MakerNoRedirect: NSObject, URLSessionTaskDelegate {
@@ -109,15 +52,15 @@ private final class MakerNoRedirect: NSObject, URLSessionTaskDelegate {
 }
 
 struct PetMakerAPI: Sendable {
-    let settings: PetMakerConfiguration
+    let settings: PetImageEndpoint
     private let endpoint: URL
     private let key: String
     private let protocols: [AnyClass]
 
-    init(settings: PetMakerConfiguration, key: String, protocols: [AnyClass] = []) throws {
+    init(settings: PetImageEndpoint, key: String, protocols: [AnyClass] = []) throws {
         self.settings = try settings.validated()
         guard let url = self.settings.url else { throw PetFailure("请检查生图接口地址。") }
-        guard !key.isEmpty || PetMakerConfiguration.isLocal(url.host?.lowercased() ?? "") else {
+        guard !key.isEmpty || PetImageEndpoint.isLocal(url.host?.lowercased() ?? "") else {
             throw PetFailure("这个接口还没有保存密钥，请填写 API 密钥。")
         }
         guard key.utf8.count <= 4096, key.utf8.allSatisfy({ (33...126).contains($0) }) else {
@@ -132,7 +75,7 @@ struct PetMakerAPI: Sendable {
 
     private func failure(_ status: Int) -> PetFailure {
         switch status {
-        case 401: return PetFailure("接口认证失败（401）。请更新密钥，再点「继续未完成动作」。")
+        case 401: return PetFailure("接口认证失败（401）。请更新密钥后重试。")
         case 403: return PetFailure("服务商拒绝访问（403）。请检查账号和模型权限。")
         case 402: return PetFailure("生图账户余额不足，请在服务商处确认余额。")
         case 404: return PetFailure("找不到接口或任务（404）。请检查接口路径。")
@@ -174,7 +117,7 @@ struct PetMakerAPI: Sendable {
         if let bytes = Data(base64Encoded: payload), bytes.count <= limit { return bytes }
         guard let url = URL(string: source), let host = url.host?.lowercased(),
               url.user == nil, url.password == nil, url.fragment == nil,
-              url.scheme == "https" || (url.scheme == "http" && PetMakerConfiguration.isLocal(host) &&
+              url.scheme == "https" || (url.scheme == "http" && PetImageEndpoint.isLocal(host) &&
                 host == endpoint.host?.lowercased() && url.port == endpoint.port) else {
             throw PetFailure("图片下载地址不受支持，请使用 HTTPS 或返回 PNG 的 Base64 数据。")
         }

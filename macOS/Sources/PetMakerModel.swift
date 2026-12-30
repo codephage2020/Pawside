@@ -18,7 +18,7 @@ final class PetMakerModel: ObservableObject {
     private var work: Task<Void, Never>?
 
     private nonisolated static func read(_ urls: [URL]) async throws -> [PhotoSource.Photo] {
-        guard (1...4).contains(urls.count) else { throw PetFailure("请一次选择 1–4 张照片。") }
+        guard PhotoSource.photoCount.contains(urls.count) else { throw PetFailure(PhotoSource.selectionHint) }
         return try urls.map { url in
             try Task.checkCancellation()
             return try PhotoSource.Photo(url)

@@ -149,9 +149,6 @@ struct ActiveRoster: Equatable {
            records.contains(where: { $0.id == savedID }) {
             return ActiveRoster(members: [.custom(id: savedID)])
         }
-        if welcome && PetRecord.hasExample && records.contains(where: { $0.id == PetRecord.example.id }) {
-            return ActiveRoster(members: [.custom(id: PetRecord.example.id)])
-        }
         let legacyMode = defaults.object(forKey: "mode") as? Int ?? (welcome ? 1 : 0)
         if legacyMode == 0 { return .trio }
         if let pet = Pet(rawValue: legacyMode - 1) { return ActiveRoster(members: [.builtin(pet)]) }

@@ -14,7 +14,7 @@ enum PawStickerClipboard {
         let root =
             directory
             ?? fm.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("PawTrio/StickerCopies", isDirectory: true)
+            .appendingPathComponent("Pawside/StickerCopies", isDirectory: true)
         try fm.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let name = String(title.filter { $0 != "/" && $0 != ":" && !$0.isNewline && $0 != "\0" }.prefix(12))
         let file = root.appendingPathComponent("爪爪-\(name.utf8.count > 120 ? "表情" : name)-\(UUID().uuidString.prefix(8)).gif")

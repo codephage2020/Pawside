@@ -47,7 +47,7 @@ func (s *server) external() []M {
 			}
 		}
 		if len(events) > 0 {
-			rows = append(rows, M{"id": id, "name": p.Entry.Name, "events": events})
+			rows = append(rows, M{"id": id, "name": p.manifest.Name, "events": events})
 		}
 	}
 	return rows
@@ -118,7 +118,7 @@ func (s *server) emit(m M) (M, int) {
 	if slices.Contains(motions, r.Action) {
 		return s.motion(r.Action)
 	}
-	source := "插件 · " + p.Entry.Name
+	source := "插件 · " + p.manifest.Name
 	session := id + ":" + first(m.str("session"), "main")
 	text := first(m.str("text"), r.Text)
 	args := M{"source": source, "sessionId": session, "text": text}

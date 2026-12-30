@@ -13,12 +13,11 @@ final class PawPhotoDrop {
         self.finish = finish
     }
 
-    static func choose(limit: Int = 4) -> [URL] {
-        guard limit > 0 else { return [] }
+    static func choose() -> [URL] {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = PhotoSource.types
-        panel.allowsMultipleSelection = limit > 1
-        panel.message = limit == 1 ? "再选 1 张同一只猫狗的照片" : "选择同一只猫狗的照片，最多 \(limit) 张"
+        panel.allowsMultipleSelection = true
+        panel.message = PhotoSource.selectionHint
         panel.prompt = "选择照片"
         guard panel.runModal() == .OK else { return [] }
         return panel.urls
@@ -28,7 +27,7 @@ final class PawPhotoDrop {
         let type = UTType.fileURL.identifier
         let files = providers.filter { $0.hasItemConformingToTypeIdentifier(type) }
         guard !files.isEmpty else { return false }
-        guard files.count <= 4 else { finish([]); return false }
+        guard PhotoSource.photoCount.contains(files.count) else { finish([]); return false }
         let batch = PawPhotoDrop(count: files.count, finish: finish)
         for (index, provider) in files.enumerated() {
             provider.loadDataRepresentation(forTypeIdentifier: type) { data, _ in

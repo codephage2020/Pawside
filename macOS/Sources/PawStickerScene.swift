@@ -3,7 +3,7 @@ import CoreText
 
 // Coordinates for facial details use the same 320 pt, top-down rig as the wardrobe.
 extension PawStickerScene.Mood {
-    func draw(in g: CGContext, face: PetCellAnatomy, isGecko: Bool) {
+    func draw(in g: CGContext, face: PetCellAnatomy) {
         guard self != .plain, face.posture != .sleeping, face.posture != .belly else { return }
         let side = face.posture == .profile
         let spacing = face.lensSpacing ?? face.headWidth * (side ? 0.34 : 0.38)
@@ -15,7 +15,7 @@ extension PawStickerScene.Mood {
         g.scaleBy(x: spacing, y: spacing)
         g.setLineCap(.round)
         g.setLineJoin(.round)
-        let eyeY: CGFloat = isGecko ? 0.24 : 0.145
+        let eyeY: CGFloat = 0.145
         let sides: [CGFloat] = side ? [0] : [-1, 1]
         func ellipse(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ tint: Int, _ opacity: CGFloat = 1) {
             g.setFillColor(PawSticker.color(tint, opacity))
@@ -26,14 +26,8 @@ extension PawStickerScene.Mood {
             let out = sign == 0 ? -1 : sign
             switch self {
             case .shy, .loving, .joy, .cheeky, .proud:
-                let cx = x + out * (isGecko ? -0.055 : 0.19)
-                let cy = eyeY + (isGecko ? 0.025 : 0.13)
-                if isGecko {
-                    g.saveGState()
-                    g.translateBy(x: cx, y: cy)
-                    g.scaleBy(x: 0.78, y: 0.74)
-                    g.translateBy(x: -cx, y: -cy)
-                }
+                let cx = x + out * 0.19
+                let cy = eyeY + 0.13
                 let strength: CGFloat = self == .shy ? 0.72 : (self == .joy ? 0.38 : 0.5)
                 ellipse(cx, cy, 0.56, 0.25, 0xff5573, strength * 0.25)
                 ellipse(cx, cy, 0.46, 0.21, 0xff5979, strength)
@@ -44,12 +38,11 @@ extension PawStickerScene.Mood {
                     g.addLine(to: CGPoint(x: cx + dx + 0.026, y: cy - 0.044))
                 }
                 g.strokePath()
-                if isGecko { g.restoreGState() }
                 if self == .loving {
                     g.saveGState()
                     g.translateBy(x: x, y: 0)
                     g.scaleBy(x: 1, y: -1)
-                    StickerInk.heart(in: g, x: 0, y: 0, r: isGecko ? 0.24 : 0.176, angle: out * 0.12)
+                    StickerInk.heart(in: g, x: 0, y: 0, r: 0.176, angle: out * 0.12)
                     g.restoreGState()
                 }
             case .sad, .cry:

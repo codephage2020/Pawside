@@ -61,7 +61,7 @@ func rpc(req M) M {
 		default:
 			v = "2025-06-18"
 		}
-		return M{"protocolVersion": v, "capabilities": M{"tools": M{}, "resources": M{}}, "serverInfo": M{"name": "pawtrio", "version": "1.0.0"}}
+		return M{"protocolVersion": v, "capabilities": M{"tools": M{}, "resources": M{}}, "serverInfo": M{"name": "pawside", "version": "1.0.0"}}
 	case "ping":
 		return M{}
 	case "tools/list":
@@ -71,7 +71,7 @@ func rpc(req M) M {
 		}
 		return M{"tools": list}
 	case "resources/list":
-		return M{"resources": []M{{"uri": "paw://state", "name": "PawTrio", "mimeType": "application/json"}}}
+		return M{"resources": []M{{"uri": "paw://state", "name": "Pawside", "mimeType": "application/json"}}}
 	case "resources/read":
 		if params["uri"] != "paw://state" {
 			return nil

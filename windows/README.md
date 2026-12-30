@@ -6,7 +6,7 @@
 
 适用于 Windows 10 / 11 x64。桌面伙伴由 Win32 绘制，控制台需要 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。
 
-预览版 4 的安装版与便携版均在 Windows x64 上构建和验证。打开「设置」可查看预览序号和安装类型。
+预览版 4 提供内置桌宠，可体验跟随、换装和专注。用自家猫狗的照片制作桌宠，目前请使用 [Mac 源码版](../macOS/README.md#照片桌宠源码版)。打开「设置」可查看预览序号和安装类型。
 
 ## 安装与校验
 
@@ -18,9 +18,13 @@ Get-FileHash .\Pawside-Windows-x64-Portable.zip -Algorithm SHA256
 ```
 
 - **安装版**　双击安装程序，为当前用户安装。更新时沿用原安装目录和设置。
-- **便携版**　完整解压 ZIP，双击 `PawTrio-Glass.exe`。请保留同目录的 `paw.exe` 和 `WebView2Loader.dll`。便携版独立保存设置与陪伴记录。
+- **便携版**　完整解压 ZIP，双击解压目录中以 `-Glass.exe` 结尾的主程序。请保留同目录的 `paw.exe` 和 `WebView2Loader.dll`。便携版独立保存设置与陪伴记录。
 
 切换版本前，在任务栏通知区域右键点击爪印，选择「退出爪爪」，避免两套伙伴同时出场。
+
+## 开始使用
+
+在任务栏通知区域点击爪印打开控制台，右键点击可打开快捷菜单。按 **Alt + P** 叫出玩耍盘，按 **Esc** 收起玩具。控制台中按 **Ctrl + 1** 到 **Ctrl + 7** 切换页面，按 **Ctrl + W** 收起窗口，伙伴会留在桌面上。
 
 ## Windows 预览版 3 新功能
 
@@ -28,7 +32,7 @@ Get-FileHash .\Pawside-Windows-x64-Portable.zip -Algorithm SHA256
 
 - **高帧率跟随**　在「设置 → 桌面」或托盘中开关，默认开启。快速跟随时按屏幕刷新率更新位置，最高 120 Hz，原画绘制最高 60 帧。空闲降至 30 Hz，休眠降至 12 Hz。系统节能、关闭动画或持续负载较高时上限为 60 Hz。
 - **动作扩帧**　在「设置 → 桌面」开启。三只伙伴各从 48 张扩到 60 张原画，包含步行、跑步、刹车与转身。到「伙伴 → 姿势图鉴 → 动作扩帧」逐张查看。
-- **AI 互联**　用 `Ctrl + 7` 打开，默认关闭。开启「本机连接」，复制 Codex 或通用 MCP 配置，合并到客户端设置后重启客户端。Codex 桌面任务还要开启「允许提问和留言」「Codex 搭子」，并把「桌面钩子」配置合并进 Codex 的 hooks 配置。Claude Code 使用「Claude Code」按钮生成的钩子配置。点击桌面提示可回到任务卡。
+- **AI 互联**　用 `Ctrl + 7` 打开，默认关闭。开启「本机连接」，复制 Codex 或通用 MCP 配置，合并到客户端设置后重启客户端。Codex 桌面任务还要开启「允许提问和留言」「Codex」，并把「桌面钩子」配置合并进 Codex 的 hooks 配置。Claude Code 使用「Claude Code」按钮生成的钩子配置。点击桌面提示可回到任务卡。
 - **输入法搭子**　按前台窗口的键盘布局语言触发动作。共享键盘语言和允许控制桌宠分别授权。专注、打字或静默接收期间，可从 AI 互联页查看任务。
 
 保留主程序旁的 `paw.exe`。进入相应程序目录，在 PowerShell 中测试本机连接。
@@ -39,7 +43,7 @@ Get-FileHash .\Pawside-Windows-x64-Portable.zip -Algorithm SHA256
 .\paw.exe ask "继续检查哪一项？" --actions "动作,换装" --input
 ```
 
-本机服务仅监听 `127.0.0.1` 的动态端口。安装版的连接文件在 `%LOCALAPPDATA%\PawTrio\Bridge`，便携版使用 `%LOCALAPPDATA%\PawTrioGlass\Bridge`。请妥善保管连接文件、问题票据和任务票据。已连接程序可以读取公开状态和进度，提问正文与回复仅在对应任务或问题中传递。请在原应用中确认权限、付款和外发操作。关闭连接时会结束当前会话并清空内存中的任务和回复。
+本机服务仅监听 `127.0.0.1` 的动态端口。新装源码版的连接文件在 `%LOCALAPPDATA%\Pawside\Bridge`，便携版使用 `%LOCALAPPDATA%\PawsideGlass\Bridge`。预览版 4 和升级用户沿用原数据目录。请妥善保管连接文件、问题票据和任务票据。已连接程序可以读取公开状态和进度，提问正文与回复仅在对应任务或问题中传递。请在原应用中确认权限、付款和外发操作。关闭连接时会结束当前会话并清空内存中的任务和回复。
 
 ## Windows 预览版 4 新功能
 
@@ -49,7 +53,7 @@ Get-FileHash .\Pawside-Windows-x64-Portable.zip -Algorithm SHA256
 
 开启本机连接后，通过 `paw.exe plugin list` 查看已启用的外部事件，使用 `paw.exe plugin emit <插件标识> <事件名>` 触发。MCP 对应工具为 `paw_plugins` 和 `paw_emit`。本地规则与 Codex 钩子由客户端调度。插件包采用[声明式规则](../plugin/schema.json)，安装时校验 SHA-256、元数据和规则。Codex 事件限定为已核验的官方包。
 
-**活跃会话直投**　开启「本机连接」「允许提问和留言」「Codex 搭子」，复制新的「桌面钩子」配置并合并到 Codex。建议使用同一 Windows 用户，以普通权限运行两个程序。开始新任务后，在「当前任务」查看投递方式。
+**活跃会话直投**　开启「本机连接」「允许提问和留言」「Codex」，复制新的「桌面钩子」配置并合并到 Codex。建议使用同一 Windows 用户，以普通权限运行两个程序。开始新任务后，在「当前任务」查看投递方式。
 
 - 显示「活跃会话直投」时，任务已绑定本机 Codex 的会话与轮次。发送前会再次核对进程、会话与轮次。收到匹配回执后显示「已直投当前轮次」。
 - 显示「任务队列」时，原任务可通过监听、工具调用或阶段检查领取补充。直投通道在写入前暂时不可用时，也会使用原任务队列。
@@ -101,11 +105,7 @@ bash windows/build/package-glass.sh
 | 文件 | 用法 |
 | --- | --- |
 | `爪爪-Windows-Setup.exe` | 在 Windows 上运行，为当前用户安装 |
-| `PawTrio-Glass.zip` | 完整解压，保持 `PawTrio-Glass.exe`、`paw.exe` 与 `WebView2Loader.dll` 同目录，运行 EXE |
-
-## 开始使用
-
-在任务栏通知区域点击爪印打开控制台，右键点击可打开快捷菜单。按 **Alt + P** 叫出玩耍盘，按 **Esc** 收起玩具。控制台中按 **Ctrl + 1** 到 **Ctrl + 7** 切换页面，按 **Ctrl + W** 收起窗口，伙伴会留在桌面上。
+| `Pawside-Glass.zip` | 完整解压，保持 `Pawside-Glass.exe`、`paw.exe` 与 `WebView2Loader.dll` 同目录，运行 EXE |
 
 ## 源码入口
 

@@ -103,7 +103,7 @@ struct ShiftActorSpec {
     let voicePet: VoicePet
 
     var builtin: Bool { custom == nil }
-    var selfPronoun: String { custom?.record.isGecko == true ? "本守宫" : (isDog ? "本汪" : "本喵") }
+    var selfPronoun: String { isDog ? "本汪" : "本喵" }
 }
 
 struct ShiftVoiceCue {

@@ -141,7 +141,7 @@ enum PawCodexSteering {
                   getsockopt(fd, SOL_LOCAL, LOCAL_PEERPID, &peer, &length) == 0, peer > 0,
                   stat(path, &info) == 0, info.st_uid == user, info.st_ino == inode else { throw Failure.unavailable }
             try upgrade()
-            _ = try call("initialize", ["clientInfo": ["name": "PawTrio", "version": "1.0"],
+            _ = try call("initialize", ["clientInfo": ["name": "Pawside", "version": "1.0"],
                                         "capabilities": ["experimentalApi": false]])
             try frame(Data(#"{"method":"initialized"}"#.utf8))
         }

@@ -4,7 +4,7 @@ import CryptoKit
 import Foundation
 
 // A plugin is data. The application that owns the event runs its own code,
-// outside PawTrio. The pet only interprets these finite, reviewable actions.
+// outside Pawside. The pet only interprets these finite, reviewable actions.
 struct PawPlugin: Codable, Equatable, Identifiable, Sendable {
     enum Action: String, Codable, CaseIterable, Sendable {
         case type, greet, jump, stretch, lick, belly, snack, petting, nap, chase, think
@@ -91,11 +91,18 @@ struct PawPlugin: Codable, Equatable, Identifiable, Sendable {
     // Codex events come from the host's task adapter. Only this reviewed
     // release can bind them, whether delivered in the app or by the market.
     static let codexID = "studio.codex"
-    static let codexName = "Codex 搭子"
+    static let codexName = "Codex"
+    // Exact wire name in the immutable 1.0.0 manifest, index and old profiles.
+    static let codexReleaseName = "Codex 搭子"
     static let codexOrigin = PawPluginOrigin(
-        source: "codephage2020/pawside/plugin", author: "PawTrio Lab", version: "1.0.0",
+        source: "codephage2020/pawside/plugin", author: "Pawside Lab", version: "1.0.0",
         sha256: "21430032ead3d821283f9363af3d24f94443c92cbf097c82b31a72277ed2e903")
-    static let codexRestricted = Invalid("Codex 搭子由爪爪提供。请从官方插件市场或随附插件中安装。")
+    static let codexRestricted = Invalid("「\(codexName)」插件由爪爪提供。请从官方插件市场或随附插件中安装。")
+
+    static func isReservedCodexName(_ name: String) -> Bool {
+        let folded = name.lowercased()
+        return folded == codexName.lowercased() || folded == codexReleaseName.lowercased()
+    }
 
     static func digest(_ data: Data) -> String {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
@@ -103,7 +110,7 @@ struct PawPlugin: Codable, Equatable, Identifiable, Sendable {
 
     static func bundledCodex(at url: URL? = nil) throws -> Self {
         guard let url = url ?? Bundle.main.url(forResource: codexID, withExtension: "pawplugin") else {
-            throw Invalid("随附的 Codex 搭子缺失。请从官方插件市场安装，或重新安装爪爪。")
+            throw Invalid("随附的「\(codexName)」插件缺失。请从官方插件市场安装，或重新安装爪爪。")
         }
         return try decode(readData(url), origin: codexOrigin)
     }
@@ -175,7 +182,7 @@ struct PawPlugin: Codable, Equatable, Identifiable, Sendable {
         guard data.count <= maxBytes,
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let rows = json["rules"] as? [[String: Any]],
-              let manifest = try? JSONDecoder().decode(Self.self, from: data) else {
+              var manifest = try? JSONDecoder().decode(Self.self, from: data) else {
             throw Invalid("插件格式有误。请对照示例检查事件与动作。")
         }
         guard let format = json["schema"] as? NSNumber, !CFNumberIsFloatType(format),
@@ -194,6 +201,7 @@ struct PawPlugin: Codable, Equatable, Identifiable, Sendable {
             }
         }
         try manifest.validate()
+        if manifest.isCodex { manifest.name = codexName }
         return manifest
     }
 
@@ -211,16 +219,19 @@ struct PawPlugin: Codable, Equatable, Identifiable, Sendable {
     }
 
     func validate() throws {
-        if schema == 3 || isCodex || name.lowercased() == Self.codexName.lowercased() ||
+        if schema == 3 || isCodex || Self.isReservedCodexName(name) ||
             rules.contains(where: { $0.trigger == .codex }) {
             // Preferences store a Codable value, which discards the release's
             // whitespace and key order. Pin that representation too, covering
             // every event, action, label and absence of external parameters.
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-            guard schema == 3, isCodex, name == Self.codexName, version == Self.codexOrigin.version,
-                  bundleID == nil, rules.count == 14, rules.allSatisfy({ $0.trigger == .codex }),
-                  try Self.digest(encoder.encode(self)) == "ed4374edaae71455b34af87e1155e71b43786ab4eba22ea3c1f2f4741102beae"
+            guard schema == 3, isCodex, name == Self.codexName || name == Self.codexReleaseName,
+                  version == Self.codexOrigin.version, bundleID == nil, rules.count == 14,
+                  rules.allSatisfy({ $0.trigger == .codex }) else { throw Self.codexRestricted }
+            var release = self
+            release.name = Self.codexReleaseName
+            guard try Self.digest(encoder.encode(release)) == "ed4374edaae71455b34af87e1155e71b43786ab4eba22ea3c1f2f4741102beae"
             else { throw Self.codexRestricted }
             return
         }
@@ -281,6 +292,12 @@ struct PawPlugin: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
+// A local preference of the bundled Codex integration. A missing value
+// keeps the original pointer and also decodes existing plugin profiles.
+enum PawCodexPointerStyle: String, Codable, Sendable {
+    case pet, paw
+}
+
 // Local app bindings never go into the public catalog, event history or snapshots.
 @MainActor
 final class PawPlugins: ObservableObject {
@@ -291,6 +308,7 @@ final class PawPlugins: ObservableObject {
         var showInputBadge = true
         var showInputName = false
         var inputDuration = 1.8
+        var codexPointer: PawCodexPointerStyle? = nil
 
         func applied(to plugin: PawPlugin) -> PawPlugin {
             var result = plugin
@@ -310,7 +328,8 @@ final class PawPlugins: ObservableObject {
 
         func compatible(with plugin: PawPlugin) -> Self {
             if plugin.isCodex {
-                return Self(muted: muted.intersection(plugin.rules.filter(\.canMuteCodexProgress).map(\.event)))
+                return Self(muted: muted.intersection(plugin.rules.filter(\.canMuteCodexProgress).map(\.event)),
+                            codexPointer: codexPointer)
             }
             let names = Set(plugin.rules.map(\.event))
             let overrides = actions.filter { name, replacement in
@@ -365,6 +384,12 @@ final class PawPlugins: ObservableObject {
     var onInputSourceMotion: ((String, String, PawPlugin.Action, Bool) -> Void)?
     var onStopMotion: ((String) -> Void)?
     var onBindingsChanged: (() -> Void)?
+    var onCodexPointerChanged: ((PawCodexPointerStyle?) -> Void)?
+
+    var codexPointer: PawCodexPointerStyle? {
+        guard codexEnabled, let item = entry(PawPlugin.codexID), item.origin == PawPlugin.codexOrigin else { return nil }
+        return item.options.codexPointer
+    }
 
     var installed: [Entry] { saved.installed }
     var companion: Entry {
@@ -373,6 +398,18 @@ final class PawPlugins: ObservableObject {
     var linkedTypingOnly: Bool { saved.linkedTypingOnly }
     private(set) var hasTypingBindings = false
     private var byTrigger = [PawPlugin.Trigger: [String: (String, PawPlugin.Rule)]]()
+
+    static func availableName(_ name: String, among entries: [Entry], personal: Bool) -> String {
+        let taken = Set(entries.map { $0.plugin.name.lowercased() })
+        guard PawPlugin.isReservedCodexName(name) || taken.contains(name.lowercased()) else { return name }
+        var number = 1
+        while true {
+            let suffix = (personal ? " · 自定义" : " · 第三方") + (number == 1 ? "" : " \(number)")
+            let candidate = String(name.prefix(28 - suffix.count)) + suffix
+            if !taken.contains(candidate.lowercased()) { return candidate }
+            number += 1
+        }
+    }
 
     func start(hub: PawBridgeHub, defaults: UserDefaults?, testing: Bool) {
         stop()
@@ -384,9 +421,20 @@ final class PawPlugins: ObservableObject {
         if let data = defaults?.data(forKey: Self.key) {
             do {
                 guard data.count <= 600_000 else { throw PawPlugin.Invalid("插件过多。") }
-                let restored = try JSONDecoder().decode(Saved.self, from: data)
-                try validate(restored)
-                saved = restored
+                var restored = try JSONDecoder().decode(Saved.self, from: data)
+                for i in restored.installed.indices {
+                    let item = restored.installed[i]
+                    restored.installed[i].origin = item.origin?.currentPublisher(for: item.id)
+                }
+                // A local binding to Codex.app could already use the newly reserved name.
+                if let i = restored.installed.firstIndex(where: {
+                    !$0.plugin.isCodex && $0.plugin.name.lowercased() == PawPlugin.codexName.lowercased()
+                }) {
+                    let item = restored.installed[i]
+                    restored.installed[i].plugin.name = Self.availableName(item.plugin.name, among: restored.installed,
+                                                                          personal: item.personal)
+                }
+                saved = try validated(restored)
             } catch {
                 saved = Saved()
                 saved.companionEnabled = false
@@ -396,9 +444,11 @@ final class PawPlugins: ObservableObject {
             }
         } else { saved = Saved() }
         updateObserver()
+        if let codexPointer { onCodexPointerChanged?(codexPointer) }
     }
 
     func stop() {
+        if codexPointer != nil { onCodexPointerChanged?(nil) }
         running = false
         removeObserver()
         resetRemote()
@@ -441,13 +491,15 @@ final class PawPlugins: ObservableObject {
         }
     }
 
-    private func validate(_ next: Saved) throws {
+    private func validated(_ candidate: Saved) throws -> Saved {
+        var next = candidate
         guard next.installed.count <= 32 else { throw PawPlugin.Invalid("最多可添加 32 个插件。请先移除一个。") }
         var names = Set([PawPlugin.companion.name]), ids = Set<String>(), bindings = Set<String>()
         guard next.companionOptions == next.companionOptions.compatible(with: .companion) else {
             throw PawPlugin.Invalid("请检查应用搭档的动作。")
         }
-        for entry in next.installed {
+        for index in next.installed.indices {
+            let entry = next.installed[index]
             try entry.plugin.validate()
             guard entry.plugin.isCodex == (entry.origin == PawPlugin.codexOrigin) else {
                 throw PawPlugin.codexRestricted
@@ -460,7 +512,8 @@ final class PawPlugins: ObservableObject {
             guard entry.options == entry.options.compatible(with: entry.plugin) else {
                 throw PawPlugin.Invalid("请检查用户设置的动作。")
             }
-            let plugin = entry.effective
+            if entry.plugin.isCodex { next.installed[index].plugin.name = PawPlugin.codexName }
+            let plugin = next.installed[index].effective
             guard ids.insert(plugin.id).inserted, names.insert(plugin.name.lowercased()).inserted else {
                 throw PawPlugin.Invalid("已有同名插件或相同标识。请检查名称和标识。")
             }
@@ -477,6 +530,7 @@ final class PawPlugins: ObservableObject {
                 }
             }
         }
+        return next
     }
 
     // Preserve the exact bytes, including settings from a newer version.
@@ -493,9 +547,9 @@ final class PawPlugins: ObservableObject {
         loadWarning = nil
     }
 
-    private func commit(_ next: Saved) throws {
+    private func commit(_ candidate: Saved) throws {
         if let loadWarning { throw PawPlugin.Invalid(loadWarning) }
-        try validate(next)
+        let next = try validated(candidate)
         let data = try JSONEncoder().encode(next)
         guard data.count <= 600_000 else { throw PawPlugin.Invalid("插件内容过多，请先移除一个。") }
         let old = [companion] + installed
@@ -504,6 +558,7 @@ final class PawPlugins: ObservableObject {
         let inputChanged = next.installed.filter { $0.plugin.usesInputSource } !=
             saved.installed.filter { $0.plugin.usesInputSource }
         let previousCodex = entry(PawPlugin.codexID)?.enabled
+        let previousPointer = codexPointer
         defaults?.set(data, forKey: Self.key)
         saved = next
         for previous in old where previous.enabled {
@@ -520,6 +575,7 @@ final class PawPlugins: ObservableObject {
             onBindingsChanged?()
         }
         if inputChanged { hub?.inputSourcePluginsChanged() }
+        if previousPointer != codexPointer { onCodexPointerChanged?(codexPointer) }
         if previousCodex != entry(PawPlugin.codexID)?.enabled {
             hub?.codexPluginChanged(enabled: codexEnabled)
         }
@@ -753,6 +809,7 @@ extension PawPlugins.Options {
         showInputBadge = try values.decodeIfPresent(Bool.self, forKey: .showInputBadge) ?? showInputBadge
         showInputName = try values.decodeIfPresent(Bool.self, forKey: .showInputName) ?? showInputName
         inputDuration = try values.decodeIfPresent(Double.self, forKey: .inputDuration) ?? inputDuration
+        codexPointer = try values.decodeIfPresent(PawCodexPointerStyle.self, forKey: .codexPointer)
     }
 }
 
@@ -879,6 +936,15 @@ struct PawPluginOrigin: Codable, Equatable, Sendable {
     let author: String
     let version: String
     let sha256: String
+
+    // Only the two original official releases changed publisher spelling.
+    func currentPublisher(for id: String) -> Self {
+        guard author == "PawTrio Lab", source == PawPlugin.codexOrigin.source, version == "1.0.0",
+              (id == PawPlugin.codexID && sha256 == PawPlugin.codexOrigin.sha256) ||
+              (id == "studio.input" && sha256 == "be458a59c07a464842f9a07118321cefaa264d71079078a265e889244f7e5684")
+        else { return self }
+        return Self(source: source, author: PawPlugin.codexOrigin.author, version: version, sha256: sha256)
+    }
 
     static func components(_ version: String) -> [Int]? {
         let parts = version.split(separator: ".", omittingEmptySubsequences: false)

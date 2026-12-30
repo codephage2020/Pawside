@@ -28,8 +28,8 @@ extension PawCodexSetup.Result {
         guard isInstalled, let registration else { return nil }
         switch registration {
         case .added, .alreadyAdded: return nil
-        case .unregistered: return "本机事件需要 MCP。请在「Codex 搭子」中登记。"
-        case .conflict: return "本机事件的 MCP 配置与当前爪爪不符。请在 Codex 核对 pawtrio 的路径和启用状态。"
+        case .unregistered: return "本机事件需要 MCP。请在「\(PawPlugin.codexName)」插件中登记。"
+        case .conflict: return "本机事件的 MCP 配置与当前爪爪不符。请在 Codex 核对爪爪的工具路径和启用状态。"
         case .missing: return "缺少 Codex 命令行工具。可在「工具路径与手动配置」中选择。"
         case .timedOut: return "本机事件的 MCP 登记检查超时，请稍后再试。"
         case .failed: return "无法确认本机事件的 MCP 登记。请检查 Codex 的安装位置和配置。"
@@ -51,10 +51,10 @@ extension PawCodexSetup.Result {
             return ("请在「互动与隐私」打开「提问和传话」。", false)
         }
         guard isInstalled || guide.isInstalled else {
-            return ("本机连接正常。在「Codex 搭子」里添加会话指引，再新开会话。", false)
+            return ("本机连接正常。在「\(PawPlugin.codexName)」插件里添加会话指引，再新开会话。", false)
         }
         guard settings.allowCodexTasks else {
-            return ("已暂停跟随。请在「已安装」中开启「Codex 搭子」。", false)
+            return ("已暂停跟随。请在「已安装」中开启「\(PawPlugin.codexName)」插件。", false)
         }
         if guide.status == .legacy { return (guide.message, false) }
         guard isInstalled else { return (guide.message, false) }
@@ -72,17 +72,20 @@ struct PawCodexDesktopGuide: View {
     let activity: String?
     let plugin: PawPlugin?
     @Binding private var muted: Set<String>
+    @Binding private var pointer: PawCodexPointerStyle?
+    private enum Section { case connection, events, pointer }
     @PawViewState private var pending: Change?
     @PawViewState private var busy = false
     @PawViewState private var cleanup = false
-    @PawViewState private var showingEvents = false
+    @PawViewState private var section = Section.connection
     @PawViewState private var feedback: String?
     @PawViewState private var failed = false
     @PawViewState private var checkedAt: Date?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(state: AppState, hub: PawBridgeHub, setup: PawAgentSetup, activity: String?,
-         plugin: PawPlugin? = nil, muted: Binding<Set<String>> = .constant([])) {
+         plugin: PawPlugin? = nil, muted: Binding<Set<String>> = .constant([]),
+         pointer: Binding<PawCodexPointerStyle?> = .constant(nil)) {
         self.state = state
         self.hub = hub
         self.plugins = hub.plugins
@@ -90,6 +93,7 @@ struct PawCodexDesktopGuide: View {
         self.activity = activity
         self.plugin = plugin
         _muted = muted
+        _pointer = pointer
     }
 
     private enum Change: String, Identifiable, Sendable {
@@ -113,6 +117,9 @@ struct PawCodexDesktopGuide: View {
 
     static func status(state: AppState, hub: PawBridgeHub, entry: PawPlugins.Entry) -> String {
         if !entry.enabled { return "已停用，设置保留在本机。" }
+        if let style = hub.plugins.codexPointer, !hub.isRunning || !hub.settings.allowInteractiveAsk {
+            return style == .pet ? "宠物鼠标已开启。宠物会跟随 Codex 的电脑操作。" : "爪爪指针已开启。电脑操作时，小爪子会跟随 Codex。"
+        }
         if !hub.isRunning { return "已启用，等待开启本机连接。" }
         if !hub.settings.allowInteractiveAsk { return "已启用，等待允许提问和传话。" }
         if hub.receivers.contains(where: \.isDesktopTask) { return "正在跟随桌面任务。可点宠物旁的云朵查看详情。" }
@@ -120,7 +127,7 @@ struct PawCodexDesktopGuide: View {
         if let hooks = state.codexDesktop, hooks.isInstalled {
             return (guided ? "会话指引已添加" : "本机事件") + "  ·  " + hooks.summary
         }
-        return guided ? "会话指引已添加。请在 Codex 新开会话使用。" : "已启用。进入插件设置，选择会话指引或本机事件。"
+        return guided ? "会话指引已添加。请在 Codex 新开会话使用。" : "已启用。可设置宠物鼠标、会话指引和本机事件。"
     }
 
     private func title(for change: Change) -> String {
@@ -157,12 +164,12 @@ struct PawCodexDesktopGuide: View {
     @ViewBuilder private var launcher: some View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 5) {
-                Label { Text("Codex 搭子") } icon: { PawCodexMark().frame(width: 21, height: 21) }
+                Label { Text(PawPlugin.codexName) } icon: { PawCodexMark().frame(width: 21, height: 21) }
                     .font(.system(size: 14, weight: .semibold))
                 if let entry {
                     note(Self.status(state: state, hub: hub, entry: entry))
                 } else {
-                    note("安装插件后，可让桌宠跟随任务、传递提问和补充要求。")
+                    note("安装插件后，可让宠物跟随 Codex 指针、传递提问和补充要求。")
                 }
             }
             Spacer(minLength: 0)
@@ -192,7 +199,7 @@ struct PawCodexDesktopGuide: View {
                         if let hooks, hooks.status != .absent { reveal("查看事件配置", worker.hooksURL) }
                         codexSettingsButton
                     }
-                    note("如需移除 MCP，请在 Codex 设置中核对并删除 pawtrio。其他手动配置由你管理。")
+                    note("如需移除 MCP，请在 Codex 设置中核对并删除爪爪的配置。其他手动配置由你管理。")
                     if let feedback { note(feedback, issue: failed) }
                 }.padding(.top, 8).disabled(state.registrationPending || busy)
             }
@@ -203,11 +210,12 @@ struct PawCodexDesktopGuide: View {
     private func management(_ plugin: PawPlugin) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
-                Picker("插件设置", selection: $showingEvents) {
-                    Text("连接设置").tag(false)
-                    Text("本机事件 · \(PawCodexSetup.Hook.allCases.count)").tag(true)
+                Picker("插件设置", selection: $section) {
+                    Text("连接设置").tag(Section.connection)
+                    Text("本机事件 · \(PawCodexSetup.Hook.allCases.count)").tag(Section.events)
+                    Text("宠物鼠标").tag(Section.pointer)
                 }
-                .pickerStyle(.segmented).labelsHidden().frame(width: 255)
+                .pickerStyle(.segmented).labelsHidden().frame(width: 337)
                 .accessibilityIdentifier("codex.tabs")
                 Spacer()
                 Label(entry?.enabled == true ? "插件已启用" : "插件已停用",
@@ -216,8 +224,10 @@ struct PawCodexDesktopGuide: View {
                     .foregroundStyle(entry?.enabled == true ? PawTheme.mint : PawTheme.muted)
                 refreshButton
             }
-            if showingEvents { eventDetails(plugin) }
-            else {
+            if section == .events { eventDetails(plugin) }
+            else if section == .pointer {
+                PawCodexPointerSettings(state: state, style: $pointer)
+            } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
                         if let issue = hub.codexMigrationIssue { note(issue, issue: true) }
@@ -232,7 +242,10 @@ struct PawCodexDesktopGuide: View {
             HStack(spacing: 8) {
                 if busy { ProgressView().controlSize(.small) }
                 if let feedback { note(feedback, issue: failed) }
-                else if showingEvents {
+                else if section == .pointer {
+                    note(entry?.enabled == true ? "宠物覆盖 Codex 箭头。精确动作只在本机处理 Codex 的鼠标事件，你的鼠标保持原样。" :
+                         "当前只预览效果。启用「\(PawPlugin.codexName)」插件后可跟随电脑操作。")
+                } else if section == .events {
                     note("也可在 Codex CLI 输入 /hooks 核对信任。最近触发仅统计本次启动以来收到的事件。")
                 } else {
                     note("支持实时连接的会话能立即收到补充，其他会话在执行步骤之间接收。")
@@ -241,7 +254,7 @@ struct PawCodexDesktopGuide: View {
             .lineLimit(2).frame(height: 34, alignment: .topLeading)
         }
         .frame(height: 360)
-        .onChange(of: showingEvents) { _, _ in if !busy { feedback = nil } }
+        .onChange(of: section) { _, _ in if !busy { feedback = nil } }
         .disabled(state.registrationPending || busy)
     }
 
@@ -269,7 +282,7 @@ struct PawCodexDesktopGuide: View {
 
     private var mcpNote: String {
         guard let registration else { return "待检查。登记后，Codex 可调用桌宠工具。" }
-        if registration.succeeded { return "已核对 pawtrio 的工具路径，可在新会话中使用。" }
+        if registration.succeeded { return "已核对 Pawside 的工具路径，可在新会话中使用。" }
         if registration == .unregistered { return "尚未登记。通过本机事件跟随任务时需要 MCP。" }
         return registration.message
     }
@@ -495,11 +508,11 @@ struct PawCodexDesktopGuide: View {
         case .replies:
             return "所有已连接的本机应用都可发来提问，并接收你主动发出的回复。只向信任的助手回复，可在「AI 互联」关闭。"
         case .addMCP:
-            return "将使用 \(tool?.path ?? "Codex 命令行工具") 在当前用户配置中登记 pawtrio。Codex 可通过它报告进度、提问并接收你的回复。内容可能交给云端模型处理。"
+            return "将使用 \(tool?.path ?? "Codex 命令行工具") 在当前用户配置中登记 pawside。Codex 可通过它报告进度、提问并接收你的回复。内容可能交给云端模型处理。"
         case .addGuide:
-            return "在 \(worker.guidanceURL.path) 末尾追加一段可移除的指引，保留原文。新开的 Codex 桌面主会话可调用 \(setup.cliPath) 发送进度、提问和领取你的补充。内容可能交给云端模型处理。"
+            return "在 \(worker.guidanceURL.path) 末尾追加一段可移除的指引，保留原文。新开的 Codex 桌面主会话可调用 \(setup.cliPath) 发送进度、提问和领取你的补充。另开绘制权限后，还能按你的要求画新动作。内容可能交给云端模型处理。"
         case .upgradeGuide:
-            return "只更新 \(worker.guidanceURL.path) 中由爪爪添加的旧版指引，保留其他内容。支持实时连接的任务可随时收到补充。内容可能交给云端模型处理，权限在 Codex 中确认。"
+            return "只更新 \(worker.guidanceURL.path) 中由爪爪添加的旧版指引，保留其他内容。支持实时连接的任务可随时收到补充。另开绘制权限后，能按你的要求画新动作。内容可能交给云端模型处理，权限在 Codex 中确认。"
         case .removeGuide:
             return "只移除爪爪追加的指引。已打开的会话可能保留旧指引。可在「已安装」中暂停跟随。"
         case .addHooks:

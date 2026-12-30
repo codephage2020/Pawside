@@ -13,7 +13,7 @@ on:
         description: 当前版本尚未使用的预览序号
         type: string
         required: true
-        default: '4'
+        default: '5'
 
 permissions: {}
 concurrency:
