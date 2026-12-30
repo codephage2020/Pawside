@@ -159,6 +159,24 @@ extension Family {
             following.followSurface(b.point, at: 4.45)
             precondition(following.frame(at: 4.46).phase == .dropping)
             precondition(following.frame(at: 4.8).phase == .idle)
+            // A short drag may have already landed when the helper moves
+            // forward toward the next click, even after a partial update.
+            for partial in [false, true] {
+                var short = PawCodexGesture(at: .zero)
+                let drop = CGPoint(x: 92, y: 0), next = CGPoint(x: 103, y: -8)
+                short.send(.down, to: .zero, at: 0)
+                short.send(.up, to: drop, at: 0.001)
+                if partial { short.followSurface(CGPoint(x: 40, y: 0), at: 0.05) }
+                precondition(short.frame(at: 0.26).phase == .dropping)
+                short.followSurface(next, at: 0.468)
+                let move = short.frame(at: 0.47)
+                precondition(move.phase == .running && move.point == next && !short.held)
+                short.send(.down, to: next, at: 0.5)
+                short.send(.up, to: next, at: 0.55)
+                precondition(short.frame(at: 0.58).phase == .pressing)
+                precondition(short.frame(at: 0.64).phase == .releasing)
+                precondition(short.frame(at: 0.94).phase == .idle)
+            }
             // A 364 pt drag can begin with a 4 pt diagonal before
             // Computer Use curves toward the actual destination.
             var curved = PawCodexGesture(at: .zero)
