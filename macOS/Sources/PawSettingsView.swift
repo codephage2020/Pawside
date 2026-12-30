@@ -11,7 +11,7 @@ private extension SettingsTab {
     var shortTitle: String {
         switch self {
         case .desktop: return "桌面"
-        case .ai, .plugins: return title
+        case .ai, .plugins, .maker: return title
         }
     }
 
@@ -20,6 +20,7 @@ private extension SettingsTab {
         case .desktop: return "macwindow"
         case .ai: return "sparkles"
         case .plugins: return "puzzlepiece.extension"
+        case .maker: return "photo.badge.plus"
         }
     }
 }
@@ -73,6 +74,7 @@ struct PawSettingsView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
+                case .maker: PawMakerSettings(state: state, maker: state.maker)
                 case .plugins:
                     if let hub = state.bridgeHub {
                         PawPluginsView(state: state, hub: hub, plugins: hub.plugins)
@@ -116,6 +118,7 @@ struct PawSettingsView: View {
         case .desktop: return "⌥P 玩耍  ·  Esc 收起玩具"
         case .ai: return "让毛孩子捎来进度、提问和输入提示"
         case .plugins: return "选择应用，安排毛孩子的小动作"
+        case .maker: return "用照片制作 48 帧桌宠"
         }
     }
 

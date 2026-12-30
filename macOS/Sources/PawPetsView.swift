@@ -57,7 +57,7 @@ struct PawPetsView: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: layout.spacing) {
                 HStack(spacing: 8) {
-                    Text(mine.isEmpty ? "桌面伙伴" : "我的毛孩子")
+                    Text("我的毛孩子")
                         .font(.system(size: 19 + 2 * layout.scale, weight: .bold))
                         .accessibilityAddTraits(.isHeader)
                     Spacer()
@@ -68,9 +68,14 @@ struct PawPetsView: View {
                 }
                 .foregroundStyle(PawTheme.ink)
 
+                personalGrid(mine, layout: layout)
+                Text("爪爪原住民")
+                    .font(.system(size: 17 + 2 * layout.scale, weight: .bold))
+                    .foregroundStyle(PawTheme.ink)
+                    .accessibilityAddTraits(.isHeader)
                 LazyVGrid(columns: columns, spacing: layout.gap) {
                     ForEach(residents) { member in
-                        residentCard(member, layout: layout, fullHeight: mine.isEmpty)
+                        residentCard(member, layout: layout)
                     }
                 }
             }
@@ -107,12 +112,12 @@ struct PawPetsView: View {
         .lineLimit(1)
     }
 
-    private func residentCard(_ member: RosterMember, layout: CompanionLayout, fullHeight: Bool) -> some View {
+    private func residentCard(_ member: RosterMember, layout: CompanionLayout) -> some View {
         let record = member.customID.flatMap { state.record(for: $0) }
         let name = record?.name ?? member.builtinPet?.name ?? "伙伴"
         let subtitle = record?.speciesTitle ?? member.builtinPet?.breed ?? ""
         let scale = layout.scale
-        let size = min(layout.cellWidth - 24, 218 + scale * 155)
+        let size = min(layout.cellWidth - 24, 174 + scale * 155)
         let active = state.isInRoster(member)
         return VStack(spacing: 10 + 9 * scale) {
             Button { inspect(member) } label: {
@@ -131,8 +136,8 @@ struct PawPetsView: View {
             quickActions(member, name: name, layout: layout, personal: false)
         }
         .padding(.horizontal, 6)
-        .padding(.top, (fullHeight ? 32 : 15) + 20 * scale)
-        .padding(.bottom, (fullHeight ? 24 : 14) + 14 * scale)
+        .padding(.top, 15 + 20 * scale)
+        .padding(.bottom, 14 + 14 * scale)
         .background(portraitSurface(active: active))
         .overlay(alignment: .topTrailing) {
             teamButton(member, name: name).padding(7)
@@ -209,6 +214,103 @@ struct PawPetsView: View {
         .pawGlass(in: Capsule())
     }
 
+    private func personalGrid(_ records: [PetRecord], layout: CompanionLayout) -> some View {
+        let columns = layout.personalColumns
+        return LazyVStack(spacing: layout.gap) {
+            ForEach(0...records.count / columns, id: \.self) { row in
+                let start = row * columns
+                let end = min(start + columns, records.count)
+                HStack(spacing: layout.gap) {
+                    ForEach(records[start..<end], id: \.id) { record in
+                        personalCard(record, layout: layout)
+                            .frame(width: layout.personalWidth)
+                    }
+                    if end - start < columns {
+                        createPetTile(height: start == end ? 94 : layout.personalHeight)
+                    }
+                }
+            }
+        }
+    }
+
+    private func personalCard(_ record: PetRecord, layout: CompanionLayout) -> some View {
+        let member = RosterMember.custom(id: record.id)
+        let size = max(0, min(layout.personalHeight - 22, layout.personalWidth - 5 * layout.toolSize - 78))
+        let subtitle = state.loadingIDs.contains(record.id) ? "正在载入动作…" : record.speciesTitle
+        return HStack(spacing: 12 + 12 * layout.scale) {
+            Button { inspect(member) } label: {
+                PetPortraitImage(member: member, record: record)
+                    .frame(width: size, height: size)
+                    .shadow(color: PawTheme.glassShade, radius: 6, y: 3)
+            }
+            .buttonStyle(.plain)
+            .focusable(false)
+            .accessibilityHidden(true)
+            .help("打开\(record.name)的档案")
+            .contextMenu { detailMenu(member) }
+            VStack(spacing: 12 + 8 * layout.scale) {
+                Button { inspect(member) } label: {
+                    profileTitle(record.name, subtitle: subtitle, size: 18 + layout.scale * 4)
+                        .frame(maxWidth: .infinity).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .pawHint("打开\(record.name)的档案 · \(subtitle)")
+                .contextMenu { detailMenu(member) }
+                quickActions(member, name: record.name, layout: layout, personal: true)
+            }
+            .frame(width: 5 * layout.toolSize + 24)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: layout.personalHeight)
+        .background(portraitSurface(active: state.isInRoster(member)))
+        .overlay(alignment: .topTrailing) { teamButton(member, name: record.name).padding(7) }
+    }
+
+    private func createPetTile(height: CGFloat) -> some View {
+        let title = state.maker.job == nil ? "用照片创建桌宠" : "查看制作进度"
+        return Button { state.chooseCreatorPhotos() } label: {
+            HStack(spacing: 16) {
+                Image(systemName: "photo.badge.plus")
+                    .font(.system(size: 22, weight: .medium))
+                    .foregroundStyle(PawTheme.accent)
+                    .frame(width: 52, height: 52)
+                    .pawGlass(in: Circle(), interactive: true)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(receivingPhotos ? "正在读取…" : title)
+                        .font(.system(size: 16, weight: .semibold)).foregroundStyle(PawTheme.ink)
+                    Text(state.maker.job == nil ? "选择或拖入 1–4 张猫狗照片" : "继续当前任务或取消制作")
+                        .font(.system(size: 12)).foregroundStyle(PawTheme.muted)
+                }
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .semibold)).foregroundStyle(PawTheme.muted)
+            }
+            .padding(.horizontal, 24).frame(maxWidth: .infinity).frame(height: height)
+            .background(LiquidGlassSurface(radius: 24, tint: isDropping ? PawTheme.accentSoft : nil))
+            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .strokeBorder(PawTheme.accent.opacity(isDropping ? 0.9 : 0.36),
+                              style: StrokeStyle(lineWidth: isDropping ? 2 : 1, dash: [6, 5])))
+            .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .disabled(receivingPhotos)
+        .alert("照片读取失败", isPresented: $dropFailed) {
+            Button("选择照片…") { state.chooseCreatorPhotos() }
+            Button("取消", role: .cancel) {}
+        } message: { Text("请从本机选择 1–4 张猫狗照片。") }
+        .onDrop(of: [.fileURL], isTargeted: $isDropping, perform: handleDroppedProviders)
+    }
+
+    private func handleDroppedProviders(_ providers: [NSItemProvider]) -> Bool {
+        guard !receivingPhotos else { return false }
+        let accepted = PawPhotoDrop.read(providers) { urls in
+            receivingPhotos = false
+            guard !state.showMaker else { return }
+            if urls.isEmpty { dropFailed = true }
+            else { state.openCreator(urls: urls) }
+        }
+        receivingPhotos = accepted
+        return accepted
+    }
 }
 
 // MARK: - Pet details

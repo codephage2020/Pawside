@@ -145,6 +145,8 @@
 !/tests/windows_bridge.py
 !/tests/test_release.py
 !/tests/ai-bridge.sh
+!/tests/PetMaker.swift
+!/tests/pet-maker.sh
 
 # Never stage local environments, recordings, signing keys or build output.
 .DS_Store

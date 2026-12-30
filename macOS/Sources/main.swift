@@ -2788,7 +2788,7 @@ final class Family:NSObject, NSApplicationDelegate,NSMenuDelegate {
             self.addAIItems(to: actions)
             precondition(actions.items.contains { $0.title.contains("AI 互联") })
             precondition(self.appState.bridgeHub === self.bridgeHub && !self.bridgeHub.settings.enabled)
-            precondition(SettingsTab.allCases == [.desktop, .ai, .plugins])
+            precondition(SettingsTab.allCases == [.desktop, .ai, .plugins, .maker])
         }
         print("Free AI hub, plugins and opt-in connection OK")
         print("144 portrait frames + 36 extra poses for all three, trio selection and clean menu OK")

@@ -40,6 +40,10 @@ struct PawHouseRootView: View {
             if ![.pets, .wardrobe, .stickers].contains(page) { PetAvatarCache.shared.clearPreview() }
         }
         .onDisappear { PetAvatarCache.shared.clearPreview() }
+        .sheet(isPresented: $state.showMaker) {
+            PawMakerView(state: state, maker: state.maker)
+                .interactiveDismissDisabled()
+        }
     }
 
     private var navigation: some View {
@@ -119,6 +123,7 @@ struct PawHouseRootView: View {
 
     private var windowTools: some View {
         HStack(spacing: 2) {
+            PawMakerButton(state: state, maker: state.maker)
             Button { state.openAIHub() } label: {
                 Image(systemName: state.pendingAskCount > 0 ? "questionmark.bubble.fill" :
                         (state.receivers.isEmpty ? "sparkles" : "paperplane.fill"))
@@ -210,6 +215,12 @@ struct SquadPickerPopoverView: View {
                 ScrollView {
                     VStack(spacing: 8) {
 
+                        if !state.customRecords.isEmpty {
+                            sectionTag("我的毛孩子")
+                            ForEach(state.customRecords, id: \.id) { record in
+                                squadRow(member: .custom(id: record.id), record: record, title: record.name, subtitle: record.speciesTitle)
+                            }
+                        }
                         sectionTag("爪爪原住民")
                         ForEach(Pet.allCases, id: \.rawValue) { pet in
                             let member = RosterMember.builtin(pet)
@@ -359,6 +370,10 @@ final class PawHouseWindowController: NSObject, NSWindowDelegate {
             case ",":
                 state.settingsTab = .desktop
                 state.selectTab(.settings)
+                return true
+            case "n":
+                guard window.attachedSheet == nil else { return false }
+                state.chooseCreatorPhotos()
                 return true
             case "m": window.performMiniaturize(nil); return true
             default: break

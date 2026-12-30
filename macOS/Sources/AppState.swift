@@ -79,13 +79,14 @@ enum StageSkyMode: Int, CaseIterable, Identifiable {
 }
 
 enum SettingsTab: Int, CaseIterable, Identifiable {
-    case desktop, ai, plugins
+    case desktop, ai, plugins, maker
     var id: Int { rawValue }
     var title: String {
         switch self {
         case .desktop: return "桌面偏好"
         case .ai: return "AI 互联"
         case .plugins: return "插件"
+        case .maker: return "桌宠制作"
         }
     }
 }
@@ -97,6 +98,16 @@ final class AppState: ObservableObject {
     @Published var settingsTab: SettingsTab = .desktop
     weak var houseWindow: StudioWindow?
     @Published var inspectedMember: RosterMember? = nil
+    @Published var showMaker = false
+    let maker = PetMakerModel()
+
+    init() {
+        maker.onInstalled = { [weak self] record in
+            self?.refreshRecords()
+            self?.showToast("「\(record.name)」的 48 帧动作已就绪，可在「毛孩子」中查看。")
+        }
+        maker.restore()
+    }
 
     // MARK: - Roster & Pets
     @Published var roster: ActiveRoster = .trio

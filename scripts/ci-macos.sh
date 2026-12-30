@@ -27,6 +27,7 @@ clang++ -O2 -std=c++17 -Wall -Wextra -Werror tests/VoiceDSP.cpp voice/Voice.cpp 
 clang++ -O2 -std=c++17 windows/src/fetch_check.cpp work/Fetch.cpp -o "$temp/fetch"
 "$temp/fetch"
 
+bash tests/pet-maker.sh
 if [[ $# -eq 0 ]]; then
     bash tests/ai-bridge.sh
 else

@@ -1,0 +1,351 @@
+import AppKit
+
+enum Pet { case bai, liu }
+enum Portraits {
+    static let outlined = false
+    static func outlineImage(_ image: CGImage) -> CGImage { image }
+}
+@MainActor final class AppState {
+    let maker = PetMakerModel()
+    var showMaker = false
+}
+let prefs = UserDefaults(suiteName: "MakerCheck-" + UUID().uuidString)!
+
+private func check(_ condition: Bool, _ message: String, line: UInt = #line) {
+    guard condition else {
+        fputs("PetMaker.swift:\(line) \(message)\n", stderr)
+        exit(1)
+    }
+}
+
+private final class ImageService: URLProtocol {
+    enum Mode { case edits, interrupted, pending, denied, forbidden, missing, invalidHost, expired }
+    private static let lock = NSLock()
+    private static var mode = Mode.edits
+    private static var sheets = [Data]()
+    private static var sent = 0
+    private static var polls = 0
+    private static var downloads = 0
+    static var counts: (Int, Int, Int) { lock.withLock { (sent, polls, downloads) } }
+
+    static func configure(_ mode: Mode, _ sheets: [Data]) {
+        lock.withLock {
+            self.mode = mode
+            self.sheets = sheets
+            sent = 0
+            polls = 0
+            downloads = 0
+        }
+    }
+
+    private func body() -> Data {
+        if let data = request.httpBody { return data }
+        guard let stream = request.httpBodyStream else { return Data() }
+        stream.open()
+        defer { stream.close() }
+        var data = Data(), buffer = [UInt8](repeating: 0, count: 16384)
+        while true {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            if count <= 0 { return data }
+            data.append(buffer, count: count)
+        }
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    private func send(_ bytes: Data, mime: String, status: Int = 200) {
+        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",
+                                       headerFields: ["Content-Type": mime, "Cache-Control": "no-store"])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: bytes)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    private func reply(_ object: [String: Any], status: Int = 200) {
+        send(try! JSONSerialization.data(withJSONObject: object), mime: "application/json", status: status)
+    }
+
+    override func startLoading() {
+        let url = request.url!
+        let key = request.value(forHTTPHeaderField: "Authorization")
+        let mode = Self.lock.withLock { Self.mode }
+        if url.host == "getapib.org" || url.host == "cdn.example.test" {
+            check(key == nil, "credential passed to the download host")
+            let index = Int(url.deletingPathExtension().lastPathComponent)!
+            let data = Self.lock.withLock { Self.downloads += 1; return Self.sheets[index] }
+            send(data, mime: "image/png")
+            return
+        }
+        check(key == "Bearer local-test-key", "missing API key")
+        if request.httpMethod == "POST" {
+            let index = Self.lock.withLock { let count = Self.sent; Self.sent += 1; return count }
+            if mode == .denied || mode == .forbidden {
+                reply(["error": "sensitive body"], status: mode == .denied ? 401 : 403)
+                return
+            }
+            if mode == .edits {
+                check(url.absoluteString == "https://images.example.test/v1/images/edits", "wrong edits URL")
+                let multipart = String(decoding: body(), as: UTF8.self)
+                for field in ["prompt", "model", "background", "output_format", "size", "image[]"] {
+                    check(multipart.contains("name=\"\(field)\""), "missing multipart field \(field)")
+                }
+                check(multipart.contains("guide.png") && multipart.contains("reference-01.jpg"), "missing images")
+                if index.isMultiple(of: 2) {
+                    reply(["data": [["b64_json": Self.sheets[index].base64EncodedString()]]])
+                } else {
+                    reply(["images": [["url": "https://cdn.example.test/\(index).png"]]])
+                }
+                return
+            }
+            check(url.absoluteString == PetMakerConfiguration.apiMart.endpoint, "wrong APIMart endpoint")
+            let json = try! JSONSerialization.jsonObject(with: body()) as! [String: Any]
+            check(json["model"] as? String == "gpt-image-2.6-sunburst" && json["size"] as? String == "1536x1152" &&
+                  json["quality"] as? String == "high" && json["background"] as? String == "transparent" &&
+                  json["output_format"] as? String == "png" && json["n"] as? Int == 1, "APIMart format")
+            let images = json["image_urls"] as! [String]
+            check(images.count == 3 && images[0].hasPrefix("data:image/png;base64,") &&
+                  images.dropFirst().allSatisfy { $0.hasPrefix("data:image/jpeg;base64,") }, "wrong input order")
+            check((json["prompt"] as? String)?.contains("4 columns and 3 rows") == true, "missing grid prompt")
+            reply(["code": 0, "data": [["task_id": "task-\(index)"]]])
+        } else {
+            check(url.host == "api.apimart.ai" && url.path.hasPrefix("/v1/tasks/task-") && url.query == "language=zh", "poll URL")
+            let index = Int(url.lastPathComponent.split(separator: "-").last!)!
+            let polls = Self.lock.withLock { Self.polls += 1; return Self.polls }
+            if mode == .interrupted && polls == 2 {
+                client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
+                return
+            }
+            if mode == .missing { reply(["code": 404], status: 404); return }
+            if mode == .pending || mode == .expired {
+                reply(["data": ["status": mode == .pending ? "processing" : "expired"]])
+                return
+            }
+            let host = mode == .invalidHost ? "apimart.ai.example.test" : "getapib.org"
+            reply(["code": 0, "data": ["status": "completed",
+                                       "result": ["images": [["url": ["https://\(host)/\(index).png"]]]]]])
+        }
+    }
+}
+
+@main @MainActor private enum MakerCheck {
+    static let portraits = URL(fileURLWithPath: CommandLine.arguments.last!, isDirectory: true)
+    static let edits = PetMakerConfiguration(endpoint: "https://images.example.test/v1/images/edits",
+                                             model: "gpt-image-1", size: "1536x1024")
+
+    static func sheet(_ group: Int) -> Data {
+        let context = CGContext(data: nil, width: 800, height: 600, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        for index in 0..<12 {
+            context.setFillColor(red: CGFloat(group + 1) / 5, green: CGFloat(index + 1) / 13, blue: 0.5, alpha: 1)
+            context.fillEllipse(in: CGRect(x: index % 4 * 200 + 34, y: index / 4 * 200 + 16, width: 130, height: 162))
+        }
+        return NSBitmapImageRep(cgImage: context.makeImage()!).representation(using: .png, properties: [:])!
+    }
+
+    static func prepare(_ jpeg: Data, agent: Bool = false) async throws -> OpenPetMaker {
+        let record = PetRecord(id: UUID().uuidString.lowercased(), name: "测试", dog: true)
+        let job = PetMakerJob(record: record, photoCount: 2, agent: agent ? "Codex" : nil)
+        let maker = OpenPetMaker(job: job, portraits: portraits)
+        try await maker.prepare(photos: [jpeg, jpeg])
+        try job.remember()
+        return maker
+    }
+
+    static func api(_ settings: PetMakerConfiguration = .apiMart) throws -> PetMakerAPI {
+        try PetMakerAPI(settings: settings, key: "local-test-key", protocols: [ImageService.self])
+    }
+
+    static func main() async throws {
+        guard PetRecord.testing else { fatalError("use tests/pet-maker.sh") }
+        defer { try? FileManager.default.removeItem(at: PetRecord.library) }
+        let photo = try PhotoSource.Photo(portraits.appendingPathComponent("fan.png"))
+        let source = CGImageSourceCreateWithData(photo.jpeg as CFData, nil)!
+        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as! [String: Any]
+        check(properties[kCGImagePropertyGPSDictionary as String] == nil &&
+              properties[kCGImagePropertyExifDictionary as String] == nil, "photo metadata")
+        let sheets = (0..<4).map(sheet)
+        try checkSettings()
+        try await checkAPI(photo.jpeg, sheets)
+        try await checkErrors(photo.jpeg, sheets)
+        try await checkAgent(photo.jpeg, sheets)
+        try await checkModel(photo.jpeg, sheets)
+        print("Pet maker OK · API, recovery, cancellation, Agent, template rejection, 48 frames")
+    }
+
+    static func checkSettings() throws {
+        for address in ["http://example.test/images/edits", "https://user:pass@example.test/images/edits",
+                        "https://example.test/api?secret=oops", "https://example.test/#key"] {
+            var form = edits
+            form.endpoint = address
+            check(form.url == nil, "unsafe API endpoint accepted")
+        }
+        check((try? edits.save(newKey: "")) == nil, "missing key accepted for remote host")
+        var local = edits
+        local.endpoint = "http://127.0.0.1:8080/v1/images/edits"
+        _ = try local.save(newKey: "")
+        _ = try PetMakerConfiguration.apiMart.save(newKey: "  local-test-key\n")
+        check(PetMakerConfiguration.load() == .apiMart && PetMakerSecret.read(.apiMart) == "local-test-key", "key round trip")
+        check(PetMakerSecret.read(edits).isEmpty, "key reused on another endpoint")
+        check((try? edits.save(newKey: "invalid\nheader")) == nil, "header injection")
+        let key = PetMakerSecret.directory.appendingPathComponent("image-api-key")
+        let files = FileManager.default
+        for (url, expected) in [(key, 0o600), (PetMakerSecret.directory, 0o700)] {
+            let mode = try files.attributesOfItem(atPath: url.path)[.posixPermissions] as? NSNumber
+            check(mode?.intValue == expected, "wrong file mode")
+        }
+        try files.setAttributes([.posixPermissions: 0o644], ofItemAtPath: key.path)
+        check(PetMakerSecret.read(.apiMart).isEmpty, "insecure key file accepted")
+        try PetMakerSecret.save("", for: .apiMart)
+        check(!files.fileExists(atPath: key.path), "key not removed")
+        print("Photo cleanup, endpoint checks and key isolation OK")
+    }
+
+    static func checkAPI(_ jpeg: Data, _ sheets: [Data]) async throws {
+        for mode in [ImageService.Mode.edits, .interrupted] {
+            ImageService.configure(mode, sheets)
+            let maker = try await prepare(jpeg)
+            let client = try api(mode == .edits ? edits : .apiMart)
+            if mode == .interrupted {
+                do {
+                    _ = try await maker.render(api: client) { _ in }
+                    check(false, "interruption expected")
+                } catch is URLError {}
+                check(ImageService.counts == (2, 2, 1), "unexpected retry")
+                check(try maker.job.taskID(index: 1, endpoint: client.settings.endpoint) == "task-1", "lost poll token")
+                check(try maker.job.taskID(index: 1, endpoint: edits.endpoint) == nil, "task ID on different endpoint")
+                check(PetMakerJob.load()?.record == maker.job.record, "lost pending job")
+                check(try await !maker.render(api: nil) { _ in }, "partial installation")
+                check(ImageService.counts == (2, 2, 1), "restore made a billable request")
+            }
+            let resumed = OpenPetMaker(job: PetMakerJob.load()!, portraits: portraits)
+            check(try await resumed.render(api: client) { _ in }, "install failed")
+            check(ImageService.counts == (mode == .edits ? (4, 0, 2) : (4, 5, 4)), "resubmitted a paid task")
+            let record = maker.job.record
+            check(PetRecord.list().contains(record), "missing companion")
+            let pet = try PhotoPet(record, sheets: record.sheets())
+            check(try record.sheets() == sheets && pet.frames.count == 48 && !pet.hasInbetweens, "wrong frames")
+            PhotoPet.slots = [.bai: pet]
+            check(PhotoPet.custom(for: .bai) === pet && PhotoPet.custom(for: .liu) == nil, "wrong roster identity")
+            PhotoPet.slots = [:]
+            try maker.job.forget()
+        }
+        print("Images Edits and APIMart OK · 4 submissions, 5 polls across restart, 4 unsigned downloads")
+    }
+
+    static func checkErrors(_ jpeg: Data, _ sheets: [Data]) async throws {
+        let maker = try await prepare(jpeg)
+        let client = try api()
+        for (mode, message) in [(ImageService.Mode.denied, "401"), (.forbidden, "403"), (.expired, "失败"), (.missing, "找不到"), (.invalidHost, "域名")] {
+            ImageService.configure(mode, sheets)
+            do {
+                _ = try await maker.render(api: client) { _ in }
+                check(false, "expected failure")
+            } catch let error as PetFailure {
+                check(error.message.contains(message) && !error.message.contains("sensitive"), "wrong failure mapping")
+            }
+            check(ImageService.counts.0 == 1 && ImageService.counts.2 == 0, "provider error did not stop work")
+        }
+        try maker.job.forget()
+        let pending = try await prepare(jpeg)
+        ImageService.configure(.pending, sheets)
+        let task = Task { try await pending.render(api: client) { _ in } }
+        for _ in 0..<200 where ImageService.counts.1 == 0 { try await Task.sleep(for: .milliseconds(50)) }
+        task.cancel()
+        do { _ = try await task.value; check(false, "cancellation ignored") }
+        catch is CancellationError {}
+        check(ImageService.counts == (1, 1, 0) && !PetRecord.list().contains(pending.job.record), "late installation")
+        try pending.job.forget()
+        print("Authentication, permissions, rejected downloads, expired tasks and polling cancellation OK")
+    }
+
+    static func checkAgent(_ jpeg: Data, _ sheets: [Data]) async throws {
+        let maker = try await prepare(jpeg, agent: true)
+        let job = maker.job
+        for filename in ["brief.json", "prompt.md", "README.md"] + job.references + job.templates {
+            let data = try Data(contentsOf: job.folder.appendingPathComponent(filename))
+            check(!data.isEmpty && data.range(of: Data("local-test-key".utf8)) == nil, "workspace leaked key or file missing")
+        }
+        let executable = job.folder.appendingPathComponent("Agent's tool")
+        let script = """
+        #!/bin/zsh -f
+        [[ "$PWD" == "$PAW_JOB_DIR" && "$#" == 1 && -f "$PAW_BRIEF" ]] || exit 1
+        printf '%s' "$1" > "$PAW_JOB_DIR/received"
+        """
+        try Data(script.utf8).write(to: executable)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)
+        let runtime = PetAgentRuntime(host: .codex, executable: executable)
+        let prompt = PetAgentLauncher.message(job: job.folder, prompts: job.instructions) + "\n'$(touch injection)'"
+        let command = try PetAgentLauncher.writeCommand(runtime, job: job.folder, prompt: prompt)
+        let process = Process()
+        process.executableURL = command
+        try process.run()
+        process.waitUntilExit()
+        check(process.terminationStatus == 0, "Agent launch")
+        check(try Data(contentsOf: job.folder.appendingPathComponent("received")) == Data(prompt.utf8), "prompt changed")
+        check(!FileManager.default.fileExists(atPath: job.folder.appendingPathComponent("injection").path), "shell injection")
+        let runner = """
+        #!/bin/zsh -f
+        touch "$PAW_JOB_DIR/started"
+        exec /bin/sleep 30
+        """
+        try Data(runner.utf8).write(to: executable)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)
+        let live = Process()
+        live.executableURL = command
+        try live.run()
+        let started = job.folder.appendingPathComponent("started")
+        for _ in 0..<60 where !FileManager.default.fileExists(atPath: started.path) {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        check(live.isRunning && FileManager.default.fileExists(atPath: started.path), "Agent did not start")
+        try job.stopAgent()
+        for _ in 0..<60 where live.isRunning { try await Task.sleep(for: .milliseconds(50)) }
+        if live.isRunning { live.terminate(); check(false, "Agent ignored cancellation") }
+        check(live.terminationStatus == SIGTERM, "wrong Agent stop signal")
+        try job.forget()
+        let monitor = try await prepare(jpeg, agent: true)
+        let files = PetMakerJob.outputNames.map { monitor.job.output.appendingPathComponent($0) }
+        let template = try Data(contentsOf: portraits.appendingPathComponent("bai.png"))
+        try template.write(to: files[0])
+        try sheets[1].write(to: files[1])
+        try sheets[1].write(to: files[2])
+        try FileManager.default.createSymbolicLink(at: files[3], withDestinationURL: files[1])
+        var rejected = Set<Int>()
+        let task = Task {
+            try await monitor.render(api: nil) { update in
+                if case .invalid(let index, _) = update { rejected.insert(index) }
+            }
+        }
+        for _ in 0..<200 where rejected.count < 3 { try await Task.sleep(for: .milliseconds(50)) }
+        check(rejected == [0, 2, 3] && !PetRecord.list().contains(monitor.job.record), "accepted template, duplicate or symlink")
+        for (file, data) in zip(files, sheets) {
+            try FileManager.default.removeItem(at: file)
+            try data.write(to: file, options: .atomic)
+        }
+        check(try await task.value && PetRecord.list().contains(monitor.job.record), "failed to install Agent results")
+        try monitor.job.forget()
+        print("Agent workspace, CLI arguments, live cancellation, template and duplicate rejection OK")
+    }
+
+    static func checkModel(_ jpeg: Data, _ sheets: [Data]) async throws {
+        let maker = try await prepare(jpeg, agent: true)
+        let model = PetMakerModel()
+        model.restore()
+        check(model.running && model.job?.record == maker.job.record, "job recovery")
+        check(await model.close(), "cancel failed")
+        check(!model.running && model.job == nil && PetMakerJob.load() == nil, "cancelled job resurrected")
+        check(FileManager.default.fileExists(atPath: maker.job.folder.appendingPathComponent(".paw-cancel").path), "Agent stop flag")
+        let selected = portraits.appendingPathComponent("liu.png")
+        model.choose([selected])
+        while model.running { try await Task.sleep(for: .milliseconds(25)) }
+        check(model.photos.count == 1 && model.job == nil, "photo selection")
+        ImageService.configure(.edits, sheets)
+        model.start(name: "桌宠", dog: false, api: try api(edits))
+        while model.running { try await Task.sleep(for: .milliseconds(25)) }
+        check(model.problem == nil && model.installed && model.frames.count == 4, model.problem ?? "missing installed state")
+        check(await model.close() && PetMakerJob.load() == nil, "finish workflow")
+        print("Photo selection, progress model, recovery and Agent cancellation OK")
+    }
+}
