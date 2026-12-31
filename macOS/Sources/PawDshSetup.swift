@@ -80,7 +80,8 @@ struct PawDshSetup: Sendable {
         guard !name.isEmpty, name.utf8.count <= 128,
               name == name.trimmingCharacters(in: .whitespacesAndNewlines),
               name != ".", name != "..", !name.hasPrefix("-"),
-              !name.contains("/"), !name.contains("\0") else { return false }
+              name != "node_modules",
+              !name.contains("/"), !name.contains("\\"), !name.contains("\0") else { return false }
         return !name.unicodeScalars.contains {
             CharacterSet.controlCharacters.contains($0)
         }

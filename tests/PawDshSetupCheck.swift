@@ -39,6 +39,8 @@ enum PawDshSetupCheck {
         try makeProfile("invalid", in: profiles, dependency: nil, bundles: nil, invalid: true)
         try fm.createDirectory(at: profiles.appendingPathComponent("empty"), withIntermediateDirectories: true)
         try fm.createDirectory(at: profiles.appendingPathComponent("desktop"), withIntermediateDirectories: true)
+        try fm.createDirectory(at: profiles.appendingPathComponent("node_modules"), withIntermediateDirectories: true)
+        try fm.createDirectory(at: profiles.appendingPathComponent("bad\\name"), withIntermediateDirectories: true)
 
         let listed = Dictionary(uniqueKeysWithValues: fixtures.profiles().map { ($0.name, $0) })
         precondition(listed["enabled"]?.state == .enabled("link:\(plugin.path)"))
@@ -49,11 +51,13 @@ enum PawDshSetupCheck {
         precondition(listed["invalid"]?.state == .invalid)
         precondition(listed["empty"]?.state == .absent)
         precondition(listed["desktop"]?.state == .absent)
+        precondition(listed["node_modules"] == nil)
+        precondition(listed["bad\\name"] == nil)
         precondition(fixtures.linksToBundledPlugin(listed["enabled"]!))
         precondition(!fixtures.linksToBundledPlugin(listed["other-link"]!))
         precondition(fixtures.profiles().last?.name == "desktop")
 
-        for bad in ["", ".", "..", "-web", "a/b", "bad\nname", " leading", "trailing ", "nul\0name"] {
+        for bad in ["", ".", "..", "-web", "a/b", "bad\\name", "node_modules", "bad\nname", " leading", "trailing ", "nul\0name"] {
             precondition(!PawDshSetup.isValidProfileName(bad), "Accepted invalid profile: \(bad.debugDescription)")
         }
         for good in ["web", "acp", "team-2", "自建 profile"] {
