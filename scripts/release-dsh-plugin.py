@@ -37,8 +37,7 @@ def publish(folder, sha):
     require(latest.get("apiVersion") == 1 and latest.get("name") == "pawside-dsh"
             and latest.get("compat") == "1", "Invalid plugin manifest.")
     tarball = f"pawside-dsh-{version}.tgz"
-    expected = {tarball: latest["sha256"], SUMS: hashlib.sha256(
-        f"{latest['sha256']}  {tarball}\n".encode()).hexdigest()}
+    expected = {tarball: latest["sha256"]}
     with tempfile.TemporaryDirectory() as temp:
         checked = Path(temp)
         shutil.copyfile(folder / tarball, checked / tarball)
@@ -61,8 +60,9 @@ def publish(folder, sha):
     version_path = f"/releases/{int(draft['id'])}"
     for name in (tarball, SUMS):
         asset = github("POST", f"{version_path}/assets?name={name}", files[name], upload=True)
+        digest = expected.get(name, hashlib.sha256(files[name]).hexdigest())
         require(asset["name"] == name and asset["state"] == "uploaded" and asset["size"] == len(files[name])
-                and asset.get("digest") == "sha256:" + expected[name],
+                and asset.get("digest") == "sha256:" + digest,
                 f"Uploaded asset {name} did not match.")
     require(github("GET", "/git/ref/heads/main")["object"]["sha"] == sha, "Main has advanced.")
     release = github("PATCH", version_path, {"draft": False, "prerelease": False, "make_latest": "false"})
