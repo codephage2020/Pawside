@@ -72,7 +72,7 @@ jobs:
               plugin_changed=true
             fi
             if git diff --quiet HEAD^ HEAD -- . ':(exclude)integrations/dsh/pawside-dsh' \
-                 ':(exclude).github/workflows/mac-mini.yml'; then
+                 ':(exclude).github'; then
               app_changed=false
             fi
           fi
