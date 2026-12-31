@@ -60,7 +60,10 @@ def github(method, path, data=None, *, upload=False, missing_ok=False):
     try:
         # Installer uploads can take several minutes on the Windows runner.
         with urllib.request.build_opener(NoRedirect).open(request, timeout=360 if upload else 150) as response:
-            return json.load(response)
+            body = response.read()
+            if response.status == 204 or not body:
+                return None
+            return json.loads(body.decode("utf-8"))
     except urllib.error.HTTPError as exc:
         if missing_ok and exc.code == 404:
             return None

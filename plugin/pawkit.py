@@ -32,6 +32,104 @@ MAX_HOST_CATALOG = 1024 * 1024
 HOST_PLATFORMS = ("macos-arm64", "macos-x64", "windows-x64", "linux-x64")
 HOST_TRUST_LEVELS = ("official", "verified", "community")
 ED25519_SPKI_PREFIX = bytes.fromhex("302a300506032b6570032100")
+ED25519_PKCS8_PREFIX = bytes.fromhex("302e020100300506032b657004220420")
+# Pure-Python RFC 8032 Ed25519 parameters (zero external OpenSSL dependency; works on stock macOS LibreSSL & Python 3.9+).
+_ED_P = (1 << 255) - 19
+_ED_L = (1 << 252) + 27742317777372353535851937790883648493
+_ED_D = (-121665 * pow(121666, -1, _ED_P)) % _ED_P
+_ED_I = pow(2, (_ED_P - 1) // 4, _ED_P)
+
+
+def _ed_recover_x(y, sign):
+    if y >= _ED_P:
+        return None
+    x2 = ((y * y - 1) * pow(_ED_D * y * y + 1, -1, _ED_P)) % _ED_P
+    if x2 == 0:
+        return None if sign else 0
+    x = pow(x2, (_ED_P + 3) // 8, _ED_P)
+    if (x * x - x2) % _ED_P != 0:
+        x = (x * _ED_I) % _ED_P
+    if (x * x - x2) % _ED_P != 0:
+        return None
+    if (x & 1) != sign:
+        x = _ED_P - x
+    return x
+
+
+_ED_BY = (4 * pow(5, -1, _ED_P)) % _ED_P
+_ED_BX = _ed_recover_x(_ED_BY, 0)
+_ED_G = (_ED_BX, _ED_BY, 1, (_ED_BX * _ED_BY) % _ED_P)
+_ED_ID = (0, 1, 1, 0)
+
+
+def _ed_add(p1, p2):
+    x1, y1, z1, t1 = p1
+    x2, y2, z2, t2 = p2
+    a = ((y1 - x1) * (y2 - x2)) % _ED_P
+    b = ((y1 + x1) * (y2 + x2)) % _ED_P
+    c = (2 * _ED_D * t1 * t2) % _ED_P
+    d = (2 * z1 * z2) % _ED_P
+    e, f, g, h = (b - a) % _ED_P, (d - c) % _ED_P, (d + c) % _ED_P, (b + a) % _ED_P
+    return ((e * f) % _ED_P, (g * h) % _ED_P, (f * g) % _ED_P, (e * h) % _ED_P)
+
+
+def _ed_mul(s, pt):
+    res = _ED_ID
+    addend = pt
+    while s > 0:
+        if s & 1:
+            res = _ed_add(res, addend)
+        addend = _ed_add(addend, addend)
+        s >>= 1
+    return res
+
+
+def _ed_encode_point(pt):
+    x, y, z, _ = pt
+    zi = pow(z, -1, _ED_P)
+    x = (x * zi) % _ED_P
+    y = (y * zi) % _ED_P
+    return (y | ((x & 1) << 255)).to_bytes(32, "little")
+
+
+def _ed_decode_point(raw):
+    if len(raw) != 32:
+        return None
+    val = int.from_bytes(raw, "little")
+    y = val & ((1 << 255) - 1)
+    x = _ed_recover_x(y, val >> 255)
+    if x is None:
+        return None
+    return (x, y, 1, (x * y) % _ED_P)
+
+
+def _ed_clamp(h):
+    s = bytearray(h[:32])
+    s[0] &= 248
+    s[31] &= 127
+    s[31] |= 64
+    return int.from_bytes(s, "little")
+
+
+def _ed_seed_to_pub(seed):
+    h = hashlib.sha512(seed).digest()
+    return _ed_encode_point(_ed_mul(_ed_clamp(h), _ED_G))
+
+
+def _ed_read_pem_seed(priv_pem_path):
+    priv = Path(priv_pem_path)
+    require(priv.is_file() and not priv.is_symlink(), f"找不到私钥文件 {priv}。")
+    text = priv.read_text(encoding="ascii")
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip() and not ln.startswith("-----")]
+    der = base64.b64decode("".join(lines), validate=True)
+    require(len(der) == 48 and der[:16] == ED25519_PKCS8_PREFIX, "无法读取 Ed25519 PKCS#8 私钥。")
+    return der[16:]
+
+
+def _ed_wrap_pem(label, der):
+    b64 = base64.b64encode(der).decode("ascii")
+    body = "\n".join(b64[i:i + 64] for i in range(0, len(b64), 64))
+    return f"-----BEGIN {label}-----\n{body}\n-----END {label}-----\n".encode("ascii")
 CAPABILITY_RE = re.compile(r"^paw\.bridge\.[a-z0-9]+(?:\.[a-z0-9]+)*\.v[1-9][0-9]*$")
 HOST_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{1,31}$")
 PUBLISHER_ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,62}[a-z0-9]$")
@@ -530,14 +628,6 @@ def key_id_for_public_key(pub_b64):
     return sha(raw)[:32]
 
 
-def _run_openssl(args, input_bytes=None):
-    try:
-        proc = subprocess.run(["openssl", *args], input=input_bytes, capture_output=True, check=False)
-    except FileNotFoundError as error:
-        raise Invalid("需要系统 openssl 以执行 Ed25519 签名与校验。") from error
-    return proc
-
-
 def ed25519_keygen(out_dir, publisher_id, name):
     require(isinstance(publisher_id, str) and PUBLISHER_ID_RE.fullmatch(publisher_id),
             "publisher id 请使用小写字母、数字、点、横线或下划线。")
@@ -547,42 +637,36 @@ def ed25519_keygen(out_dir, publisher_id, name):
     pub = out_dir / f"{publisher_id}.public.pem"
     meta_path = out_dir / f"{publisher_id}.pub.json"
     require(not priv.exists() and not pub.exists(), f"{priv.name} 已存在，避免覆盖既有密钥。")
-    proc = _run_openssl(["genpkey", "-algorithm", "ED25519", "-out", str(priv)])
-    require(proc.returncode == 0, f"生成 Ed25519 私钥失败：{proc.stderr.decode('utf-8', 'replace').strip()}")
+    seed = os.urandom(32)
+    raw_pub = _ed_seed_to_pub(seed)
+    write(priv, _ed_wrap_pem("PRIVATE KEY", ED25519_PKCS8_PREFIX + seed))
     os.chmod(priv, 0o600)
-    proc = _run_openssl(["pkey", "-in", str(priv), "-pubout", "-out", str(pub)])
-    require(proc.returncode == 0, "导出 Ed25519 公钥失败。")
-    key_id, pub_b64 = ed25519_public_from_private(priv)
+    write(pub, _ed_wrap_pem("PUBLIC KEY", ED25519_SPKI_PREFIX + raw_pub))
+    pub_b64 = base64.b64encode(raw_pub).decode("ascii")
+    key_id = sha(raw_pub)[:32]
     meta = {"id": publisher_id, "name": name, "keyId": key_id, "publicKey": pub_b64}
     write(meta_path, encode(meta), replace=True)
     return meta, priv, pub
 
 
 def ed25519_public_from_private(priv_pem_path):
-    priv = Path(priv_pem_path)
-    require(priv.is_file() and not priv.is_symlink(), f"找不到私钥文件 {priv}。")
-    proc = _run_openssl(["pkey", "-in", str(priv), "-pubout", "-outform", "DER"])
-    require(proc.returncode == 0 and len(proc.stdout) >= 44 and proc.stdout[:-32] == ED25519_SPKI_PREFIX,
-            "无法读取 Ed25519 私钥。")
-    raw_pub = proc.stdout[-32:]
+    seed = _ed_read_pem_seed(priv_pem_path)
+    raw_pub = _ed_seed_to_pub(seed)
     pub_b64 = base64.b64encode(raw_pub).decode("ascii")
     return sha(raw_pub)[:32], pub_b64
 
 
 def ed25519_sign(priv_pem_path, message_bytes):
-    priv = Path(priv_pem_path)
-    require(priv.is_file() and not priv.is_symlink(), f"找不到私钥文件 {priv}。")
-    with tempfile.TemporaryDirectory() as tmp:
-        tmp_path = Path(tmp)
-        msg_file = tmp_path / "msg.bin"
-        sig_file = tmp_path / "sig.bin"
-        msg_file.write_bytes(message_bytes)
-        proc = _run_openssl(["pkeyutl", "-sign", "-inkey", str(priv), "-rawin",
-                             "-in", str(msg_file), "-out", str(sig_file)])
-        require(proc.returncode == 0, "Ed25519 签名失败。")
-        sig = sig_file.read_bytes()
-        require(len(sig) == 64, "Ed25519 签名长度异常。")
-        return base64.b64encode(sig).decode("ascii")
+    seed = _ed_read_pem_seed(priv_pem_path)
+    h = hashlib.sha512(seed).digest()
+    a = _ed_clamp(h)
+    prefix = h[32:]
+    pub = _ed_encode_point(_ed_mul(a, _ED_G))
+    r = int.from_bytes(hashlib.sha512(prefix + message_bytes).digest(), "little") % _ED_L
+    r_enc = _ed_encode_point(_ed_mul(r, _ED_G))
+    k = int.from_bytes(hashlib.sha512(r_enc + pub + message_bytes).digest(), "little") % _ED_L
+    s = (r + k * a) % _ED_L
+    return base64.b64encode(r_enc + s.to_bytes(32, "little")).decode("ascii")
 
 
 def ed25519_verify(pub_b64, message_bytes, sig_b64):
@@ -593,19 +677,15 @@ def ed25519_verify(pub_b64, message_bytes, sig_b64):
         return False
     if len(raw_pub) != 32 or len(raw_sig) != 64:
         return False
-    der_pub = ED25519_SPKI_PREFIX + raw_pub
-    with tempfile.TemporaryDirectory() as tmp:
-        tmp_path = Path(tmp)
-        pub_file = tmp_path / "pub.der"
-        msg_file = tmp_path / "msg.bin"
-        sig_file = tmp_path / "sig.bin"
-        pub_file.write_bytes(der_pub)
-        msg_file.write_bytes(message_bytes)
-        sig_file.write_bytes(raw_sig)
-        proc = _run_openssl(["pkeyutl", "-verify", "-pubin", "-keyform", "DER",
-                             "-inkey", str(pub_file), "-rawin",
-                             "-in", str(msg_file), "-sigfile", str(sig_file)])
-        return proc.returncode == 0
+    a_pt = _ed_decode_point(raw_pub)
+    r_pt = _ed_decode_point(raw_sig[:32])
+    s = int.from_bytes(raw_sig[32:], "little")
+    if a_pt is None or r_pt is None or s >= _ED_L:
+        return False
+    k = int.from_bytes(hashlib.sha512(raw_sig[:32] + raw_pub + message_bytes).digest(), "little") % _ED_L
+    lhs = _ed_mul(s, _ED_G)
+    rhs = _ed_add(r_pt, _ed_mul(k, a_pt))
+    return _ed_encode_point(lhs) == _ed_encode_point(rhs)
 
 
 def pkg_signing_message(manifest_sha256, tree_sha256):

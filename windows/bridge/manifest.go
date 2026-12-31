@@ -49,7 +49,9 @@ const official = "https://raw.githubusercontent.com/codephage2020/Pawside/main/p
 const codexLegacyDigest = "21430032ead3d821283f9363af3d24f94443c92cbf097c82b31a72277ed2e903"
 const codexDigest = "edcc899fd3a204e7097d610a5f3c22643cc6076747c6df24fc246496d5cca556"
 const codexName = "Codex"
-const inputDigest = "be458a59c07a464842f9a07118321cefaa264d71079078a265e889244f7e5684"
+const codexLegacyName = "Codex 搭子"
+const inputLegacyDigest = "be458a59c07a464842f9a07118321cefaa264d71079078a265e889244f7e5684"
+const inputDigest = "34cdfa0f9491b06d77f1946e42d2e71369fefee8eb193261693df1e5a5bb99fe"
 
 var invalidPackage = errors.New("插件格式、来源或校验值不匹配")
 var keyPattern = regexp.MustCompile("^[a-z0-9][a-z0-9._-]*$")
@@ -70,10 +72,11 @@ var codexRelease = func() entry {
 	return entry{p.ID, p.Name, p.Version, p.Summary, "Pawside Lab", "开发", codexDigest}
 }()
 
-// Preserve the original publisher identity only for the two pinned releases.
+// Preserve the original publisher identity for the pinned official releases.
 func (e *entry) updatePublisher(source string) {
-	if source == official && e.Author == "PawTrio Lab" && e.Version == "1.0.0" &&
-		((e.ID == "studio.codex" && e.SHA == codexLegacyDigest) || (e.ID == "studio.input" && e.SHA == inputDigest)) {
+	if source == official && e.Author == "PawTrio Lab" &&
+		((e.ID == "studio.codex" && (e.SHA == codexLegacyDigest || e.SHA == codexDigest)) ||
+			(e.ID == "studio.input" && (e.SHA == inputLegacyDigest || e.SHA == inputDigest))) {
 		e.Author = codexRelease.Author
 	}
 }
@@ -101,7 +104,7 @@ func (e entry) valid() bool {
 	if e.ID == "studio.codex" {
 		return true
 	}
-	return !strings.EqualFold(e.Name, codexName) && !strings.EqualFold(e.Name, codexRelease.Name)
+	return !strings.EqualFold(e.Name, codexName) && !strings.EqualFold(e.Name, codexRelease.Name) && !strings.EqualFold(e.Name, codexLegacyName)
 }
 
 // Decode only the published, case-sensitive fields. Reject duplicate keys and nulls.

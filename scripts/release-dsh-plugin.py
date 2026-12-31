@@ -49,26 +49,34 @@ def publish(folder, sha):
                              f"pawside-dsh-v{version}/{tarball}", "Manifest URL mismatch.")
 
     version_tag = f"pawside-dsh-v{version}"
-    require(github("GET", "/git/ref/tags/" + version_tag, missing_ok=True) is None,
-            "Plugin version tag already exists.")
-    draft = github("POST", "/releases", {
-        "tag_name": version_tag, "target_commitish": sha,
-        "name": f"pawside-dsh {version}",
-        "body": f"Immutable pawside-dsh plugin release {version}. Check `latest.json` from the `pawside-dsh-latest` release for automatic updates.",
-        "draft": True, "prerelease": False,
-    })
-    version_path = f"/releases/{int(draft['id'])}"
-    for name in (tarball, SUMS):
-        asset = github("POST", f"{version_path}/assets?name={name}", files[name], upload=True)
-        digest = expected.get(name, hashlib.sha256(files[name]).hexdigest())
-        require(asset["name"] == name and asset["state"] == "uploaded" and asset["size"] == len(files[name])
-                and asset.get("digest") == "sha256:" + digest,
-                f"Uploaded asset {name} did not match.")
-    require(github("GET", "/git/ref/heads/main")["object"]["sha"] == sha, "Main has advanced.")
-    release = github("PATCH", version_path, {"draft": False, "prerelease": False, "make_latest": "false"})
-    require(not release["draft"] and release["tag_name"] == version_tag, "Version release publication failed.")
-    require(github("GET", "/git/ref/tags/" + version_tag, missing_ok=True) is not None,
-            "Version tag was not created.")
+    existing_version_release = release_by_tag(version_tag)
+    if existing_version_release is not None:
+        existing_assets = {a["name"]: a.get("digest") for a in existing_version_release.get("assets", [])}
+        wanted_assets = {name: "sha256:" + expected.get(name, hashlib.sha256(files[name]).hexdigest())
+                         for name in (tarball, SUMS)}
+        require(existing_assets == wanted_assets,
+                "Plugin version tag already exists with different assets.")
+    else:
+        require(github("GET", "/git/ref/tags/" + version_tag, missing_ok=True) is None,
+                "Plugin version tag already exists.")
+        draft = github("POST", "/releases", {
+            "tag_name": version_tag, "target_commitish": sha,
+            "name": f"pawside-dsh {version}",
+            "body": f"Immutable pawside-dsh plugin release {version}. Check `latest.json` from the `pawside-dsh-latest` release for automatic updates.",
+            "draft": True, "prerelease": False,
+        })
+        version_path = f"/releases/{int(draft['id'])}"
+        for name in (tarball, SUMS):
+            asset = github("POST", f"{version_path}/assets?name={name}", files[name], upload=True)
+            digest = expected.get(name, hashlib.sha256(files[name]).hexdigest())
+            require(asset["name"] == name and asset["state"] == "uploaded" and asset["size"] == len(files[name])
+                    and asset.get("digest") == "sha256:" + digest,
+                    f"Uploaded asset {name} did not match.")
+        require(github("GET", "/git/ref/heads/main")["object"]["sha"] == sha, "Main has advanced.")
+        release = github("PATCH", version_path, {"draft": False, "prerelease": False, "make_latest": "false"})
+        require(not release["draft"] and release["tag_name"] == version_tag, "Version release publication failed.")
+        require(github("GET", "/git/ref/tags/" + version_tag, missing_ok=True) is not None,
+                "Version tag was not created.")
 
     rolling = release_by_tag(PLUGIN_TAG)
     if rolling is None:

@@ -218,16 +218,16 @@ func TestCodexNameReservation(t *testing.T) {
 	item := s.market.Installed["studio.codex"]
 	e := item.Entry
 	e.ID = "demo.editor"
-	for _, name := range []string{"Codex", "cOdEx", strings.ToUpper(item.Entry.Name)} {
+	for _, name := range []string{"Codex", "cOdEx", codexLegacyName, strings.ToUpper(codexLegacyName)} {
 		e.Name = name
 		if e.valid() {
 			t.Fatal("accepted reserved name", name)
 		}
 	}
 	e = item.Entry
-	e.Name = "Codex"
+	e.Name = codexLegacyName
 	if _, err := validate(item.Bytes, e, official); err == nil {
-		t.Fatal("display name bypassed release metadata validation")
+		t.Fatal("legacy name bypassed release metadata validation")
 	}
 	s.market.Source = "https://mirror.local"
 	for _, row := range s.marketView()["list"].([]entry) {
