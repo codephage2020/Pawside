@@ -23,7 +23,8 @@ mkdir -p .desktop-build
 temp=$(mktemp -d "$PWD/.desktop-build/ci.XXXXXXXX")
 trap 'rm -rf "$temp"' EXIT
 python3 -B -m unittest discover -s plugin/tests
-python3 -B plugin/pawkit.py verify --registry plugin
+python3 -B plugin/pawkit.py verify --registry plugin --kind all --sources
+python3 -B plugin/pawkit.py verify --vectors plugin/vectors/host-contract.json
 python3 -IB -m unittest discover -s tests -p 'test_release.py'
 python3 -IB -m unittest discover -s tests -p 'test_package_dsh_plugin.py'
 if command -v node >/dev/null 2>&1; then
@@ -34,6 +35,7 @@ else
 fi
 bash tests/paw-dsh-store.sh
 bash tests/paw-dsh-setup.sh
+bash tests/paw-host-plugin.sh
 clang++ -O2 -std=c++17 -Wall -Wextra -Werror tests/VoiceDSP.cpp voice/Voice.cpp -o "$temp/dsp"
 "$temp/dsp"
 clang++ -O2 -std=c++17 windows/src/fetch_check.cpp work/Fetch.cpp -o "$temp/fetch"

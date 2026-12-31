@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Pawside Host Plugin Manifest (v1)",
+  "description": "Cross-boundary manifest.json packaged inside a .pawpkg archive.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "kind",
+    "id",
+    "version",
+    "host",
+    "publisher",
+    "name",
+    "summary",
+    "platforms",
+    "bridgeCapabilities",
+    "bridgePermissions",
+    "hostEntry",
+    "payloadDigest"
+  ],
+  "properties": {
+    "schema": { "type": "integer", "const": 1 },
+    "kind": { "type": "string", "const": "host" },
+    "id": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^(?!paw\\.)(?!.*\\.\\.)(?=.*\\.)[a-z0-9][a-z0-9._-]*[a-z0-9_-]$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^(?:0|[1-9][0-9]{0,5})(?:\\.(?:0|[1-9][0-9]{0,5})){2}$"
+    },
+    "host": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 32,
+      "pattern": "^[a-z0-9][a-z0-9_-]*$"
+    },
+    "publisher": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "keyId"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-z0-9][a-z0-9._-]*[a-z0-9]$"
+        },
+        "name": { "$ref": "#/$defs/line", "maxLength": 40 },
+        "keyId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{16,64}$"
+        }
+      }
+    },
+    "name": { "$ref": "#/$defs/line", "maxLength": 36 },
+    "summary": { "$ref": "#/$defs/line", "maxLength": 140 },
+    "category": { "enum": ["输入法", "效率", "开发", "创作", "生活", "其他"] },
+    "homepage": { "type": "string", "format": "uri", "maxLength": 240 },
+    "platforms": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "uniqueItems": true,
+      "items": { "enum": ["macos-arm64", "macos-x64", "windows-x64", "linux-x64"] }
+    },
+    "minAdapterVersion": { "type": "integer", "minimum": 1, "maximum": 999 },
+    "bridgeCapabilities": {
+      "type": "array",
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^paw\\.bridge\\.[a-z0-9]+(?:\\.[a-z0-9]+)*\\.v[1-9][0-9]*$"
+      }
+    },
+    "bridgePermissions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["events", "ask", "session", "mcp"],
+      "properties": {
+        "events": {
+          "type": "array",
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "maxLength": 48,
+            "pattern": "^(?!.*\\.\\.)[a-z0-9][a-z0-9._-]*$"
+          }
+        },
+        "ask": { "type": "boolean" },
+        "session": { "type": "boolean" },
+        "mcp": { "type": "boolean" },
+        "rateLimitPerMinute": { "type": "integer", "minimum": 1, "maximum": 600 }
+      }
+    },
+    "hostEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["packageName"],
+      "properties": {
+        "packageName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*$"
+        },
+        "supportsRestartless": { "type": "boolean" },
+        "persistentDataPaths": {
+          "type": "array",
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^(?!/)(?!.*\\.\\.)[A-Za-z0-9._/-]+$"
+          }
+        }
+      }
+    },
+    "events": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["event", "label", "defaultAction"],
+        "properties": {
+          "event": {
+            "type": "string",
+            "maxLength": 48,
+            "pattern": "^(?!.*\\.\\.)[a-z0-9][a-z0-9._-]*$"
+          },
+          "label": { "$ref": "#/$defs/line", "maxLength": 24 },
+          "defaultAction": {
+            "enum": [
+              "type", "greet", "jump", "stretch", "lick", "belly", "snack",
+              "petting", "nap", "chase", "think",
+              "say", "thinking", "working", "waiting", "success", "error", "clear", "ask"
+            ]
+          },
+          "mutable": { "type": "boolean" }
+        }
+      }
+    },
+    "payloadDigest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["algorithm", "treeSha256", "fileCount", "totalBytes", "files"],
+      "properties": {
+        "algorithm": { "const": "sha256" },
+        "treeSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "fileCount": { "type": "integer", "minimum": 1, "maximum": 256 },
+        "totalBytes": { "type": "integer", "minimum": 1, "maximum": 16777216 },
+        "files": {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 256,
+          "additionalProperties": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "line": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!\\s)(?!.*\\s$)[^\\x00-\\x1f\\x7f-\\x9f\\u061c\\u200b-\\u200f\\u2028-\\u202e\\u2066-\\u2069]+$"
+    }
+  }
+}

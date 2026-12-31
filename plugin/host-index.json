@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "catalogId": "pawside.official",
+  "revision": 1,
+  "publishedAt": "2026-12-31T08:31:40Z",
+  "expiresAt": "2027-06-29T08:31:40Z",
+  "trustLevel": "official",
+  "publishers": [
+    {
+      "id": "pawside.lab",
+      "name": "Pawside Lab",
+      "keyId": "301b9800129bc4d5eb744db3680351ca",
+      "publicKey": "q72UdgrtCLY+FjTEf38CrOxAgRmi6T1uCoqM0+RSgxA="
+    }
+  ],
+  "plugins": [
+    {
+      "id": "pawside.dsh",
+      "host": "dsh",
+      "version": "1.1.0",
+      "name": "DeepSeek Harness 联动",
+      "summary": "为 dsh 提供与 Codex 桌面端一致的桌宠进度、提问和补充指令联动。",
+      "publisherId": "pawside.lab",
+      "publisherKeyId": "301b9800129bc4d5eb744db3680351ca",
+      "platforms": [
+        "macos-arm64",
+        "macos-x64"
+      ],
+      "bridgeCapabilities": [
+        "paw.bridge.events.v1",
+        "paw.bridge.ask.v1",
+        "paw.bridge.session.v1",
+        "paw.bridge.mcp.v1"
+      ],
+      "bridgePermissions": {
+        "events": [
+          "session.start",
+          "prompt.submit",
+          "tool.pre",
+          "tool.post",
+          "model.pre",
+          "model.post",
+          "compact.pre",
+          "compact.post",
+          "subagent.start",
+          "subagent.stop",
+          "permission.request",
+          "turn.stop",
+          "turn.interrupt",
+          "session.end"
+        ],
+        "ask": true,
+        "session": true,
+        "mcp": true,
+        "rateLimitPerMinute": 240
+      },
+      "hostPackageName": "pawside-dsh",
+      "packagePath": "host-packages/dsh/pawside.dsh/1.1.0.pawpkg",
+      "sha256": "808aec51bfae88e179603429fe4b24251813b5114e6b497692b2bfa9fbbfd818",
+      "size": 11309,
+      "manifestSha256": "0f141a10ed84759f07da80afcf06535a6c0971eadf164fb6d44ea44a86ac598a",
+      "trustLevel": "official",
+      "category": "开发",
+      "minAdapterVersion": 1,
+      "hostConstraints": {
+        "engines": {
+          "node": ">=22"
+        },
+        "peerDependencies": {
+          "@deepseek-ai/cordis": "~4.2.1"
+        }
+      }
+    }
+  ],
+  "revoked": [],
+  "signature": {
+    "algorithm": "ed25519",
+    "keyId": "b93e2ff706430c6578ef8ae7102e2b75",
+    "publicKey": "H8H1Tpb4XYuNjtPHAHfCCInS0R/YXl5dIAOWuqXCDBY=",
+    "signature": "8ipwLthETaLqiLPY4Jt5dDNIRNzdIHkVi/sDJmZpN/zTQIVZlTo+FdE7P3GB/5gF+9Km3NbAL6QgYR9A0oqTAw=="
+  }
+}

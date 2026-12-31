@@ -46,7 +46,8 @@ type manifest struct {
 }
 
 const official = "https://raw.githubusercontent.com/codephage2020/Pawside/main/plugin"
-const codexDigest = "21430032ead3d821283f9363af3d24f94443c92cbf097c82b31a72277ed2e903"
+const codexLegacyDigest = "21430032ead3d821283f9363af3d24f94443c92cbf097c82b31a72277ed2e903"
+const codexDigest = "edcc899fd3a204e7097d610a5f3c22643cc6076747c6df24fc246496d5cca556"
 const codexName = "Codex"
 const inputDigest = "be458a59c07a464842f9a07118321cefaa264d71079078a265e889244f7e5684"
 
@@ -72,7 +73,7 @@ var codexRelease = func() entry {
 // Preserve the original publisher identity only for the two pinned releases.
 func (e *entry) updatePublisher(source string) {
 	if source == official && e.Author == "PawTrio Lab" && e.Version == "1.0.0" &&
-		((e.ID == "studio.codex" && e.SHA == codexDigest) || (e.ID == "studio.input" && e.SHA == inputDigest)) {
+		((e.ID == "studio.codex" && e.SHA == codexLegacyDigest) || (e.ID == "studio.input" && e.SHA == inputDigest)) {
 		e.Author = codexRelease.Author
 	}
 }

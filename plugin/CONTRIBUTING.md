@@ -1,4 +1,4 @@
-[爪爪首页](../README.md) · [插件市场](README.md)
+[爪爪首页](../README.md) · [插件市场](README.md) · [系统设计](DESIGN.md)
 
 # 开发与发布爪爪插件
 

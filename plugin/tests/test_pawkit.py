@@ -145,9 +145,13 @@ class CodexTests(unittest.TestCase):
         self.assertEqual(row, pawkit.CODEX)
         self.assertEqual((ROOT / pawkit.package(row)).read_bytes(), self.raw)
         self.assertEqual(hashlib.sha256(self.raw).hexdigest(),
+                         "edcc899fd3a204e7097d610a5f3c22643cc6076747c6df24fc246496d5cca556")
+        self.assertEqual(versions[Path("packages/studio.codex/1.0.0.pawplugin")],
                          "21430032ead3d821283f9363af3d24f94443c92cbf097c82b31a72277ed2e903")
         self.assertEqual(versions[Path("packages/studio.input/1.0.0.pawplugin")],
                          "be458a59c07a464842f9a07118321cefaa264d71079078a265e889244f7e5684")
+        self.assertEqual(versions[Path("packages/studio.input/1.1.0.pawplugin")],
+                         "34cdfa0f9491b06d77f1946e42d2e71369fefee8eb193261693df1e5a5bb99fe")
         schema = json.loads((ROOT / "schema.json").read_bytes())
         self.assertEqual(schema["$defs"]["codex"]["title"], "Codex")
         self.assertEqual(schema["$defs"]["codex"]["const"], self.doc)
@@ -172,7 +176,7 @@ class CodexTests(unittest.TestCase):
         rules = self.doc["rules"]
         mutations = [
             dict(self.doc, id="demo.copy"), dict(self.doc, version="1.0.1"),
-            dict(self.doc, name="Codex"),
+            dict(self.doc, name=pawkit.CODEX_LEGACY["name"]),
             dict(self.doc, rules=rules[:-1]), dict(self.doc, rules=rules[::-1]),
             dict(self.doc, bundleID="demo.app"), dict(ime(), schema=3),
         ]
@@ -196,15 +200,16 @@ class CodexTests(unittest.TestCase):
             ]:
                 with self.subTest(doc=doc), self.assertRaises(pawkit.Invalid):
                     pawkit.manifest(pawkit.encode(doc))
-            for name in ("Codex", "cOdEX", self.doc["name"], self.doc["name"].swapcase()):
+            legacy_name = pawkit.CODEX_LEGACY["name"]
+            for name in ("Codex", "cOdEX", legacy_name, legacy_name.swapcase()):
                 with self.subTest(schema=schema, name=name):
                     with self.assertRaisesRegex(pawkit.Invalid, "「Codex」") as error:
                         pawkit.manifest(pawkit.encode(dict(ordinary, name=name)))
-                    self.assertNotIn(self.doc["name"], str(error.exception))
+                    self.assertNotIn(legacy_name, str(error.exception))
 
     def test_official_metadata_cannot_be_reassigned(self):
         for change in [
-            {"author": "示例作者"}, {"category": "效率"}, {"name": "另一个名字"}, {"name": "Codex"},
+            {"author": "示例作者"}, {"category": "效率"}, {"name": "另一个名字"}, {"name": pawkit.CODEX_LEGACY["name"]},
             {"summary": "另一份介绍"}, {"version": "1.0.1"}, {"sha256": "0" * 64},
         ]:
             index = {"schema": 1, "plugins": [dict(pawkit.CODEX, **change)]}

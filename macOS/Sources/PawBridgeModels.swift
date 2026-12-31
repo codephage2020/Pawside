@@ -477,6 +477,18 @@ enum PawBridgePaths {
         supportDir.appendingPathComponent("dsh/pawside-dsh", isDirectory: true)
     }
 
+    static var thinClientURL: URL {
+        PawBridgeThinClient.entryURL(in: supportDir)
+    }
+
+    static var credentialsDir: URL {
+        supportDir.appendingPathComponent("credentials", isDirectory: true)
+    }
+
+    static var hostPluginsDir: URL {
+        supportDir.appendingPathComponent("plugins/host", isDirectory: true)
+    }
+
     static var bundledCLIPath: String {
         let exec = Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("paw").path
         if let exec, FileManager.default.isExecutableFile(atPath: exec) {

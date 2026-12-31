@@ -66,13 +66,13 @@
   "$defs": {
     "codex": {
       "title": "Codex",
-      "description": "schema 3 只接受审核过的 Codex 插件。1.0.0 包保留原始名称，PawKit 另行校验文件原始字节的 SHA-256。",
+      "description": "schema 3 只接受审核过的 Codex 插件。PawKit 另行校验文件原始字节的 SHA-256。",
       "const": {
         "schema": 3,
         "id": "studio.codex",
-        "name": "Codex 搭子",
-        "version": "1.0.0",
-        "summary": "让桌宠跟进 Codex 任务，提醒你做决定。你也可以直接回复或补充指令。",
+        "name": "Codex",
+        "version": "1.1.0",
+        "summary": "跟进 Codex 本机与桌面任务进度、子代理协作与提问确认，支持直接回复和补充指令。",
         "rules": [
           { "event": "sessionStart", "trigger": "codex", "action": "working", "label": "会话开始" },
           { "event": "userPromptSubmit", "trigger": "codex", "action": "working", "label": "收到任务" },

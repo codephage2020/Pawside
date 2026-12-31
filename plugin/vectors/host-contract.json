@@ -1,0 +1,958 @@
+{
+  "schema": 1,
+  "ed25519": [
+    {
+      "name": "valid-ed25519",
+      "publicKey": "wlOTWO7G6hM/1jDNoxMLEjxmp3Y601+/2Sz0Ih8DOaQ=",
+      "expectedKeyId": "0b09f11d28a8e4bd889a574d3eee6a6f",
+      "message": "pawside-host-pkg-v1\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "signature": "rmKn4J8pkTTNZcVAJwh8Fud3hn7J2GnhhCjFbBw22P6yQ4/sOy3tb2A0TsG4tpKzo4wpUSTY7XpmdaBePkJsAg==",
+      "expectValid": true
+    },
+    {
+      "name": "wrong-key-ed25519",
+      "publicKey": "wlOTWO7G6hM/1jDNoxMLEjxmp3Y601+/2Sz0Ih8DOaQ=",
+      "expectedKeyId": "0b09f11d28a8e4bd889a574d3eee6a6f",
+      "message": "pawside-host-pkg-v1\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "signature": "JZbInX1anpiqhxdVVhYTheEp873279Z/jwcDMsDFGvAp22KD0kq/mbQovfnLxBqMDhL3vJGy6Pb426Of5vSxAA==",
+      "expectValid": false
+    },
+    {
+      "name": "tampered-msg-ed25519",
+      "publicKey": "wlOTWO7G6hM/1jDNoxMLEjxmp3Y601+/2Sz0Ih8DOaQ=",
+      "message": "pawside-host-pkg-v1\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbx",
+      "signature": "rmKn4J8pkTTNZcVAJwh8Fud3hn7J2GnhhCjFbBw22P6yQ4/sOy3tb2A0TsG4tpKzo4wpUSTY7XpmdaBePkJsAg==",
+      "expectValid": false
+    }
+  ],
+  "manifests": [
+    {
+      "name": "valid-dsh-manifest",
+      "manifest": {
+        "schema": 1,
+        "kind": "host",
+        "id": "pawside.dsh",
+        "version": "1.0.0",
+        "host": "dsh",
+        "publisher": {
+          "id": "pawside.lab",
+          "name": "Pawside Lab",
+          "keyId": "0b09f11d28a8e4bd889a574d3eee6a6f"
+        },
+        "name": "DeepSeek Harness 联动",
+        "summary": "为 dsh 提供桌宠进度、提问与补充指令联动。",
+        "category": "开发",
+        "platforms": [
+          "macos-arm64",
+          "macos-x64"
+        ],
+        "minAdapterVersion": 1,
+        "bridgeCapabilities": [
+          "paw.bridge.events.v1",
+          "paw.bridge.ask.v1",
+          "paw.bridge.session.v1",
+          "paw.bridge.mcp.v1"
+        ],
+        "bridgePermissions": {
+          "events": [
+            "session.start",
+            "session.end"
+          ],
+          "ask": true,
+          "session": true,
+          "mcp": true,
+          "rateLimitPerMinute": 120
+        },
+        "hostEntry": {
+          "packageName": "pawside-dsh",
+          "supportsRestartless": false,
+          "persistentDataPaths": [
+            "state.json"
+          ]
+        },
+        "events": [
+          {
+            "event": "session.start",
+            "label": "会话开始",
+            "defaultAction": "working",
+            "mutable": true
+          },
+          {
+            "event": "session.end",
+            "label": "会话结束",
+            "defaultAction": "clear",
+            "mutable": false
+          }
+        ],
+        "payloadDigest": {
+          "algorithm": "sha256",
+          "treeSha256": "25663097b3685354edacb6baf94a2c1bdbeba5c6139a51d793e2b83c03fb1f44",
+          "fileCount": 2,
+          "totalBytes": 1024,
+          "files": {
+            "index.js": "1111111111111111111111111111111111111111111111111111111111111111",
+            "package.json": "2222222222222222222222222222222222222222222222222222222222222222"
+          }
+        }
+      },
+      "expectValid": true
+    },
+    {
+      "name": "missing-required-capability",
+      "manifest": {
+        "schema": 1,
+        "kind": "host",
+        "id": "pawside.dsh",
+        "version": "1.0.0",
+        "host": "dsh",
+        "publisher": {
+          "id": "pawside.lab",
+          "name": "Pawside Lab",
+          "keyId": "0b09f11d28a8e4bd889a574d3eee6a6f"
+        },
+        "name": "DeepSeek Harness 联动",
+        "summary": "为 dsh 提供桌宠进度、提问与补充指令联动。",
+        "category": "开发",
+        "platforms": [
+          "macos-arm64",
+          "macos-x64"
+        ],
+        "minAdapterVersion": 1,
+        "bridgeCapabilities": [
+          "paw.bridge.events.v1"
+        ],
+        "bridgePermissions": {
+          "events": [
+            "session.start",
+            "session.end"
+          ],
+          "ask": true,
+          "session": true,
+          "mcp": true,
+          "rateLimitPerMinute": 120
+        },
+        "hostEntry": {
+          "packageName": "pawside-dsh",
+          "supportsRestartless": false,
+          "persistentDataPaths": [
+            "state.json"
+          ]
+        },
+        "events": [
+          {
+            "event": "session.start",
+            "label": "会话开始",
+            "defaultAction": "working",
+            "mutable": true
+          },
+          {
+            "event": "session.end",
+            "label": "会话结束",
+            "defaultAction": "clear",
+            "mutable": false
+          }
+        ],
+        "payloadDigest": {
+          "algorithm": "sha256",
+          "treeSha256": "25663097b3685354edacb6baf94a2c1bdbeba5c6139a51d793e2b83c03fb1f44",
+          "fileCount": 2,
+          "totalBytes": 1024,
+          "files": {
+            "index.js": "1111111111111111111111111111111111111111111111111111111111111111",
+            "package.json": "2222222222222222222222222222222222222222222222222222222222222222"
+          }
+        }
+      },
+      "expectValid": false
+    },
+    {
+      "name": "undeclared-event-preference",
+      "manifest": {
+        "schema": 1,
+        "kind": "host",
+        "id": "pawside.dsh",
+        "version": "1.0.0",
+        "host": "dsh",
+        "publisher": {
+          "id": "pawside.lab",
+          "name": "Pawside Lab",
+          "keyId": "0b09f11d28a8e4bd889a574d3eee6a6f"
+        },
+        "name": "DeepSeek Harness 联动",
+        "summary": "为 dsh 提供桌宠进度、提问与补充指令联动。",
+        "category": "开发",
+        "platforms": [
+          "macos-arm64",
+          "macos-x64"
+        ],
+        "minAdapterVersion": 1,
+        "bridgeCapabilities": [
+          "paw.bridge.events.v1",
+          "paw.bridge.ask.v1",
+          "paw.bridge.session.v1",
+          "paw.bridge.mcp.v1"
+        ],
+        "bridgePermissions": {
+          "events": [
+            "session.start",
+            "session.end"
+          ],
+          "ask": true,
+          "session": true,
+          "mcp": true,
+          "rateLimitPerMinute": 120
+        },
+        "hostEntry": {
+          "packageName": "pawside-dsh",
+          "supportsRestartless": false,
+          "persistentDataPaths": [
+            "state.json"
+          ]
+        },
+        "events": [
+          {
+            "event": "session.start",
+            "label": "会话开始",
+            "defaultAction": "working",
+            "mutable": true
+          },
+          {
+            "event": "session.end",
+            "label": "会话结束",
+            "defaultAction": "clear",
+            "mutable": false
+          },
+          {
+            "event": "undeclared.evt",
+            "label": "未声明",
+            "defaultAction": "say"
+          }
+        ],
+        "payloadDigest": {
+          "algorithm": "sha256",
+          "treeSha256": "25663097b3685354edacb6baf94a2c1bdbeba5c6139a51d793e2b83c03fb1f44",
+          "fileCount": 2,
+          "totalBytes": 1024,
+          "files": {
+            "index.js": "1111111111111111111111111111111111111111111111111111111111111111",
+            "package.json": "2222222222222222222222222222222222222222222222222222222222222222"
+          }
+        }
+      },
+      "expectValid": false
+    },
+    {
+      "name": "path-traversal-persistent-data",
+      "manifest": {
+        "schema": 1,
+        "kind": "host",
+        "id": "pawside.dsh",
+        "version": "1.0.0",
+        "host": "dsh",
+        "publisher": {
+          "id": "pawside.lab",
+          "name": "Pawside Lab",
+          "keyId": "0b09f11d28a8e4bd889a574d3eee6a6f"
+        },
+        "name": "DeepSeek Harness 联动",
+        "summary": "为 dsh 提供桌宠进度、提问与补充指令联动。",
+        "category": "开发",
+        "platforms": [
+          "macos-arm64",
+          "macos-x64"
+        ],
+        "minAdapterVersion": 1,
+        "bridgeCapabilities": [
+          "paw.bridge.events.v1",
+          "paw.bridge.ask.v1",
+          "paw.bridge.session.v1",
+          "paw.bridge.mcp.v1"
+        ],
+        "bridgePermissions": {
+          "events": [
+            "session.start",
+            "session.end"
+          ],
+          "ask": true,
+          "session": true,
+          "mcp": true,
+          "rateLimitPerMinute": 120
+        },
+        "hostEntry": {
+          "packageName": "pawside-dsh",
+          "supportsRestartless": false,
+          "persistentDataPaths": [
+            "../escape"
+          ]
+        },
+        "events": [
+          {
+            "event": "session.start",
+            "label": "会话开始",
+            "defaultAction": "working",
+            "mutable": true
+          },
+          {
+            "event": "session.end",
+            "label": "会话结束",
+            "defaultAction": "clear",
+            "mutable": false
+          }
+        ],
+        "payloadDigest": {
+          "algorithm": "sha256",
+          "treeSha256": "25663097b3685354edacb6baf94a2c1bdbeba5c6139a51d793e2b83c03fb1f44",
+          "fileCount": 2,
+          "totalBytes": 1024,
+          "files": {
+            "index.js": "1111111111111111111111111111111111111111111111111111111111111111",
+            "package.json": "2222222222222222222222222222222222222222222222222222222222222222"
+          }
+        }
+      },
+      "expectValid": false
+    }
+  ],
+  "permissionDiffs": [
+    {
+      "name": "bugfix-unchanged-auto-update",
+      "old": {
+        "minAdapterVersion": 1,
+        "bridgeCapabilities": [
+          "paw.bridge.events.v1",
+          "paw.bridge.session.v1"
+        ],
+        "bridgePermissions": {
+          "events": [
+            "a",
+            "b"
+          ],
+          "ask": false,
+          "session": true,
+          "mcp": false,
+          "rateLimitPerMinute": 60
+        }
+      },
+      "new": {
+        "minAdapterVersion": 1,
+        "bridgeCapabilities": [
+          "paw.bridge.events.v1",
+          "paw.bridge.session.v1"
+        ],
+        "bridgePermissions": {
+          "events": [
+            "a",
+            "b"
+          ],
+          "ask": false,
+          "session": true,
+          "mcp": false,
+          "rateLimitPerMinute": 60
+        }
+      },
+      "expectRequiresReapproval": false,
+      "expectAutoUpdateAllowed": true
+    },
+    {
+      "name": "narrowed-permissions-auto-update",
+      "old": {
+        "minAdapterVersion": 1,
+        "bridgeCapabilities": [
+          "paw.bridge.events.v1",
+          "paw.bridge.session.v1"
+        ],
+        "bridgePermissions": {
+          "events": [
+            "a",
+            "b"
+          ],
+          "ask": false,
+          "session": true,
+          "mcp": false,
+          "rateLimitPerMinute": 60
+        }
+      },
+      "new": {
+        "minAdapterVersion": 1,
+        "bridgeCapabilities": [
+          "paw.bridge.events.v1",
+          "paw.bridge.session.v1"
+        ],
+        "bridgePermissions": {
+          "events": [
+            "a"
+          ],
+          "ask": false,
+          "session": true,
+          "mcp": false,
+          "rateLimitPerMinute": 60
+        }
+      },
+      "expectRequiresReapproval": false,
+      "expectAutoUpdateAllowed": true
+    },
+    {
+      "name": "expanded-ask-reapproval",
+      "old": {
+        "minAdapterVersion": 1,
+        "bridgeCapabilities": [
+          "paw.bridge.events.v1",
+          "paw.bridge.session.v1"
+        ],
+        "bridgePermissions": {
+          "events": [
+            "a",
+            "b"
+          ],
+          "ask": false,
+          "session": true,
+          "mcp": false,
+          "rateLimitPerMinute": 60
+        }
+      },
+      "new": {
+        "minAdapterVersion": 1,
+        "bridgeCapabilities": [
+          "paw.bridge.events.v1",
+          "paw.bridge.session.v1",
+          "paw.bridge.ask.v1"
+        ],
+        "bridgePermissions": {
+          "events": [
+            "a",
+            "b"
+          ],
+          "ask": true,
+          "session": true,
+          "mcp": false,
+          "rateLimitPerMinute": 60
+        }
+      },
+      "expectRequiresReapproval": true,
+      "expectAutoUpdateAllowed": false
+    },
+    {
+      "name": "expanded-event-reapproval",
+      "old": {
+        "minAdapterVersion": 1,
+        "bridgeCapabilities": [
+          "paw.bridge.events.v1",
+          "paw.bridge.session.v1"
+        ],
+        "bridgePermissions": {
+          "events": [
+            "a",
+            "b"
+          ],
+          "ask": false,
+          "session": true,
+          "mcp": false,
+          "rateLimitPerMinute": 60
+        }
+      },
+      "new": {
+        "minAdapterVersion": 1,
+        "bridgeCapabilities": [
+          "paw.bridge.events.v1",
+          "paw.bridge.session.v1"
+        ],
+        "bridgePermissions": {
+          "events": [
+            "a",
+            "b",
+            "c"
+          ],
+          "ask": false,
+          "session": true,
+          "mcp": false,
+          "rateLimitPerMinute": 60
+        }
+      },
+      "expectRequiresReapproval": true,
+      "expectAutoUpdateAllowed": false
+    }
+  ],
+  "compatStage1": [
+    {
+      "name": "all-compatible",
+      "entry": {
+        "id": "pawside.dsh",
+        "host": "dsh",
+        "version": "1.0.0",
+        "platforms": [
+          "macos-arm64"
+        ],
+        "minAdapterVersion": 1,
+        "bridgeCapabilities": [
+          "paw.bridge.events.v1",
+          "paw.bridge.ask.v1"
+        ],
+        "hostConstraints": {
+          "engines": {
+            "node": ">=22"
+          }
+        }
+      },
+      "env": {
+        "platform": "macos-arm64",
+        "adapterVersions": {
+          "dsh": 1
+        },
+        "supportedBridgeCapabilities": [
+          "paw.bridge.events.v1",
+          "paw.bridge.ask.v1",
+          "paw.bridge.session.v1"
+        ],
+        "hostNodeVersion": "22.4.0"
+      },
+      "expectCompatible": true,
+      "expectMissingProvider": null
+    },
+    {
+      "name": "missing-paw-capability",
+      "entry": {
+        "id": "pawside.dsh",
+        "host": "dsh",
+        "version": "1.0.0",
+        "platforms": [
+          "macos-arm64"
+        ],
+        "minAdapterVersion": 1,
+        "bridgeCapabilities": [
+          "paw.bridge.events.v1",
+          "paw.bridge.ask.v1"
+        ],
+        "hostConstraints": {
+          "engines": {
+            "node": ">=22"
+          }
+        }
+      },
+      "env": {
+        "platform": "macos-arm64",
+        "adapterVersions": {
+          "dsh": 1
+        },
+        "supportedBridgeCapabilities": [
+          "paw.bridge.events.v1"
+        ],
+        "hostNodeVersion": "22.4.0"
+      },
+      "expectCompatible": false,
+      "expectMissingProvider": "paw"
+    },
+    {
+      "name": "old-host-node-version",
+      "entry": {
+        "id": "pawside.dsh",
+        "host": "dsh",
+        "version": "1.0.0",
+        "platforms": [
+          "macos-arm64"
+        ],
+        "minAdapterVersion": 1,
+        "bridgeCapabilities": [
+          "paw.bridge.events.v1",
+          "paw.bridge.ask.v1"
+        ],
+        "hostConstraints": {
+          "engines": {
+            "node": ">=22"
+          }
+        }
+      },
+      "env": {
+        "platform": "macos-arm64",
+        "adapterVersions": {
+          "dsh": 1
+        },
+        "supportedBridgeCapabilities": [
+          "paw.bridge.events.v1",
+          "paw.bridge.ask.v1",
+          "paw.bridge.session.v1"
+        ],
+        "hostNodeVersion": "20.11.0"
+      },
+      "expectCompatible": false,
+      "expectMissingProvider": "host"
+    },
+    {
+      "name": "missing-adapter",
+      "entry": {
+        "id": "pawside.dsh",
+        "host": "dsh",
+        "version": "1.0.0",
+        "platforms": [
+          "macos-arm64"
+        ],
+        "minAdapterVersion": 1,
+        "bridgeCapabilities": [
+          "paw.bridge.events.v1",
+          "paw.bridge.ask.v1"
+        ],
+        "hostConstraints": {
+          "engines": {
+            "node": ">=22"
+          }
+        }
+      },
+      "env": {
+        "platform": "macos-arm64",
+        "adapterVersions": {},
+        "supportedBridgeCapabilities": [
+          "paw.bridge.events.v1",
+          "paw.bridge.ask.v1",
+          "paw.bridge.session.v1"
+        ],
+        "hostNodeVersion": "22.4.0"
+      },
+      "expectCompatible": false,
+      "expectMissingProvider": "installer"
+    }
+  ],
+  "catalogs": [
+    {
+      "name": "valid-signed-catalog-with-rotation-and-revocation",
+      "catalog": {
+        "schema": 1,
+        "catalogId": "pawside.official",
+        "revision": 5,
+        "publishedAt": "2026-12-01T00:00:00Z",
+        "expiresAt": "2027-01-15T00:00:00Z",
+        "trustLevel": "official",
+        "publishers": [
+          {
+            "id": "pawside.lab",
+            "name": "Pawside Lab",
+            "keyId": "0b09f11d28a8e4bd889a574d3eee6a6f",
+            "publicKey": "wlOTWO7G6hM/1jDNoxMLEjxmp3Y601+/2Sz0Ih8DOaQ="
+          },
+          {
+            "id": "pawside.lab",
+            "name": "Pawside Lab",
+            "keyId": "e2548172ad181414bcc4bf662e650436",
+            "publicKey": "YAcifvM6IKZnjv81w2CG0XqY0xXn9u2VU4FukJXNh9A=",
+            "rotatedFromKeyId": "0b09f11d28a8e4bd889a574d3eee6a6f",
+            "rotationProof": "a6jFcSac1KOKYZX3bH/uJt4XEBcCaSFn+LEpJs+xHSMKdjp6EmGQ/65EDtGLig0yAUy6C6zvYbzLQYPtid87Bg=="
+          }
+        ],
+        "plugins": [
+          {
+            "id": "pawside.dsh",
+            "host": "dsh",
+            "version": "1.0.0",
+            "name": "DeepSeek Harness 联动",
+            "summary": "官方 dsh 插件",
+            "category": "开发",
+            "publisherId": "pawside.lab",
+            "publisherKeyId": "e2548172ad181414bcc4bf662e650436",
+            "platforms": [
+              "macos-arm64"
+            ],
+            "minAdapterVersion": 1,
+            "bridgeCapabilities": [
+              "paw.bridge.events.v1"
+            ],
+            "bridgePermissions": {
+              "events": [
+                "session.start"
+              ],
+              "ask": false,
+              "session": false,
+              "mcp": false
+            },
+            "hostPackageName": "pawside-dsh",
+            "hostConstraints": {
+              "engines": {
+                "node": ">=22"
+              }
+            },
+            "packagePath": "host-packages/dsh/pawside.dsh/1.0.0.pawpkg",
+            "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "size": 4096,
+            "manifestSha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "trustLevel": "official"
+          }
+        ],
+        "revoked": [
+          {
+            "pluginId": "bad.plugin",
+            "host": "dsh",
+            "version": "0.9.0",
+            "reason": "发现恶意脚本，已紧急吊销",
+            "revokedAt": "2026-12-10T00:00:00Z"
+          }
+        ],
+        "signature": {
+          "algorithm": "ed25519",
+          "keyId": "3e7378c7cce2e71caf68b4932faee5ad",
+          "publicKey": "x6l12XxuuY3Dg+sJgn17nTybLbgctHejHezMTS2/dpU=",
+          "signature": "MWif08O0UpZgPKFkvLB09mysAjCy1JNZhqrksAzPUUadaeX61xQyd6vVeOQZiIeBu7MoA3bS7s6kdcOW0hPdDg=="
+        }
+      },
+      "pinnedPublicKey": "x6l12XxuuY3Dg+sJgn17nTybLbgctHejHezMTS2/dpU=",
+      "minRevision": 5,
+      "now": "2026-12-31T00:00:00Z",
+      "expectValid": true,
+      "checkRevoked": {
+        "pluginId": "bad.plugin",
+        "host": "dsh",
+        "version": "0.9.0",
+        "publisherKeyId": "0b09f11d28a8e4bd889a574d3eee6a6f",
+        "expectRevoked": true
+      }
+    },
+    {
+      "name": "reject-downgrade-revision",
+      "catalog": {
+        "schema": 1,
+        "catalogId": "pawside.official",
+        "revision": 5,
+        "publishedAt": "2026-12-01T00:00:00Z",
+        "expiresAt": "2027-01-15T00:00:00Z",
+        "trustLevel": "official",
+        "publishers": [
+          {
+            "id": "pawside.lab",
+            "name": "Pawside Lab",
+            "keyId": "0b09f11d28a8e4bd889a574d3eee6a6f",
+            "publicKey": "wlOTWO7G6hM/1jDNoxMLEjxmp3Y601+/2Sz0Ih8DOaQ="
+          },
+          {
+            "id": "pawside.lab",
+            "name": "Pawside Lab",
+            "keyId": "e2548172ad181414bcc4bf662e650436",
+            "publicKey": "YAcifvM6IKZnjv81w2CG0XqY0xXn9u2VU4FukJXNh9A=",
+            "rotatedFromKeyId": "0b09f11d28a8e4bd889a574d3eee6a6f",
+            "rotationProof": "a6jFcSac1KOKYZX3bH/uJt4XEBcCaSFn+LEpJs+xHSMKdjp6EmGQ/65EDtGLig0yAUy6C6zvYbzLQYPtid87Bg=="
+          }
+        ],
+        "plugins": [
+          {
+            "id": "pawside.dsh",
+            "host": "dsh",
+            "version": "1.0.0",
+            "name": "DeepSeek Harness 联动",
+            "summary": "官方 dsh 插件",
+            "category": "开发",
+            "publisherId": "pawside.lab",
+            "publisherKeyId": "e2548172ad181414bcc4bf662e650436",
+            "platforms": [
+              "macos-arm64"
+            ],
+            "minAdapterVersion": 1,
+            "bridgeCapabilities": [
+              "paw.bridge.events.v1"
+            ],
+            "bridgePermissions": {
+              "events": [
+                "session.start"
+              ],
+              "ask": false,
+              "session": false,
+              "mcp": false
+            },
+            "hostPackageName": "pawside-dsh",
+            "hostConstraints": {
+              "engines": {
+                "node": ">=22"
+              }
+            },
+            "packagePath": "host-packages/dsh/pawside.dsh/1.0.0.pawpkg",
+            "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "size": 4096,
+            "manifestSha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "trustLevel": "official"
+          }
+        ],
+        "revoked": [
+          {
+            "pluginId": "bad.plugin",
+            "host": "dsh",
+            "version": "0.9.0",
+            "reason": "发现恶意脚本，已紧急吊销",
+            "revokedAt": "2026-12-10T00:00:00Z"
+          }
+        ],
+        "signature": {
+          "algorithm": "ed25519",
+          "keyId": "3e7378c7cce2e71caf68b4932faee5ad",
+          "publicKey": "x6l12XxuuY3Dg+sJgn17nTybLbgctHejHezMTS2/dpU=",
+          "signature": "MWif08O0UpZgPKFkvLB09mysAjCy1JNZhqrksAzPUUadaeX61xQyd6vVeOQZiIeBu7MoA3bS7s6kdcOW0hPdDg=="
+        }
+      },
+      "pinnedPublicKey": "x6l12XxuuY3Dg+sJgn17nTybLbgctHejHezMTS2/dpU=",
+      "minRevision": 6,
+      "now": "2026-12-31T00:00:00Z",
+      "expectValid": false
+    },
+    {
+      "name": "reject-expired-catalog",
+      "catalog": {
+        "schema": 1,
+        "catalogId": "pawside.official",
+        "revision": 5,
+        "publishedAt": "2026-12-01T00:00:00Z",
+        "expiresAt": "2027-01-15T00:00:00Z",
+        "trustLevel": "official",
+        "publishers": [
+          {
+            "id": "pawside.lab",
+            "name": "Pawside Lab",
+            "keyId": "0b09f11d28a8e4bd889a574d3eee6a6f",
+            "publicKey": "wlOTWO7G6hM/1jDNoxMLEjxmp3Y601+/2Sz0Ih8DOaQ="
+          },
+          {
+            "id": "pawside.lab",
+            "name": "Pawside Lab",
+            "keyId": "e2548172ad181414bcc4bf662e650436",
+            "publicKey": "YAcifvM6IKZnjv81w2CG0XqY0xXn9u2VU4FukJXNh9A=",
+            "rotatedFromKeyId": "0b09f11d28a8e4bd889a574d3eee6a6f",
+            "rotationProof": "a6jFcSac1KOKYZX3bH/uJt4XEBcCaSFn+LEpJs+xHSMKdjp6EmGQ/65EDtGLig0yAUy6C6zvYbzLQYPtid87Bg=="
+          }
+        ],
+        "plugins": [
+          {
+            "id": "pawside.dsh",
+            "host": "dsh",
+            "version": "1.0.0",
+            "name": "DeepSeek Harness 联动",
+            "summary": "官方 dsh 插件",
+            "category": "开发",
+            "publisherId": "pawside.lab",
+            "publisherKeyId": "e2548172ad181414bcc4bf662e650436",
+            "platforms": [
+              "macos-arm64"
+            ],
+            "minAdapterVersion": 1,
+            "bridgeCapabilities": [
+              "paw.bridge.events.v1"
+            ],
+            "bridgePermissions": {
+              "events": [
+                "session.start"
+              ],
+              "ask": false,
+              "session": false,
+              "mcp": false
+            },
+            "hostPackageName": "pawside-dsh",
+            "hostConstraints": {
+              "engines": {
+                "node": ">=22"
+              }
+            },
+            "packagePath": "host-packages/dsh/pawside.dsh/1.0.0.pawpkg",
+            "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "size": 4096,
+            "manifestSha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "trustLevel": "official"
+          }
+        ],
+        "revoked": [
+          {
+            "pluginId": "bad.plugin",
+            "host": "dsh",
+            "version": "0.9.0",
+            "reason": "发现恶意脚本，已紧急吊销",
+            "revokedAt": "2026-12-10T00:00:00Z"
+          }
+        ],
+        "signature": {
+          "algorithm": "ed25519",
+          "keyId": "3e7378c7cce2e71caf68b4932faee5ad",
+          "publicKey": "x6l12XxuuY3Dg+sJgn17nTybLbgctHejHezMTS2/dpU=",
+          "signature": "MWif08O0UpZgPKFkvLB09mysAjCy1JNZhqrksAzPUUadaeX61xQyd6vVeOQZiIeBu7MoA3bS7s6kdcOW0hPdDg=="
+        }
+      },
+      "pinnedPublicKey": "x6l12XxuuY3Dg+sJgn17nTybLbgctHejHezMTS2/dpU=",
+      "minRevision": 1,
+      "now": "2027-02-01T00:00:00Z",
+      "expectValid": false
+    },
+    {
+      "name": "reject-tampered-signature",
+      "catalog": {
+        "schema": 1,
+        "catalogId": "pawside.official",
+        "revision": 6,
+        "publishedAt": "2026-12-01T00:00:00Z",
+        "expiresAt": "2027-01-15T00:00:00Z",
+        "trustLevel": "official",
+        "publishers": [
+          {
+            "id": "pawside.lab",
+            "name": "Pawside Lab",
+            "keyId": "0b09f11d28a8e4bd889a574d3eee6a6f",
+            "publicKey": "wlOTWO7G6hM/1jDNoxMLEjxmp3Y601+/2Sz0Ih8DOaQ="
+          },
+          {
+            "id": "pawside.lab",
+            "name": "Pawside Lab",
+            "keyId": "e2548172ad181414bcc4bf662e650436",
+            "publicKey": "YAcifvM6IKZnjv81w2CG0XqY0xXn9u2VU4FukJXNh9A=",
+            "rotatedFromKeyId": "0b09f11d28a8e4bd889a574d3eee6a6f",
+            "rotationProof": "a6jFcSac1KOKYZX3bH/uJt4XEBcCaSFn+LEpJs+xHSMKdjp6EmGQ/65EDtGLig0yAUy6C6zvYbzLQYPtid87Bg=="
+          }
+        ],
+        "plugins": [
+          {
+            "id": "pawside.dsh",
+            "host": "dsh",
+            "version": "1.0.0",
+            "name": "DeepSeek Harness 联动",
+            "summary": "官方 dsh 插件",
+            "category": "开发",
+            "publisherId": "pawside.lab",
+            "publisherKeyId": "e2548172ad181414bcc4bf662e650436",
+            "platforms": [
+              "macos-arm64"
+            ],
+            "minAdapterVersion": 1,
+            "bridgeCapabilities": [
+              "paw.bridge.events.v1"
+            ],
+            "bridgePermissions": {
+              "events": [
+                "session.start"
+              ],
+              "ask": false,
+              "session": false,
+              "mcp": false
+            },
+            "hostPackageName": "pawside-dsh",
+            "hostConstraints": {
+              "engines": {
+                "node": ">=22"
+              }
+            },
+            "packagePath": "host-packages/dsh/pawside.dsh/1.0.0.pawpkg",
+            "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "size": 4096,
+            "manifestSha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "trustLevel": "official"
+          }
+        ],
+        "revoked": [
+          {
+            "pluginId": "bad.plugin",
+            "host": "dsh",
+            "version": "0.9.0",
+            "reason": "发现恶意脚本，已紧急吊销",
+            "revokedAt": "2026-12-10T00:00:00Z"
+          }
+        ],
+        "signature": {
+          "algorithm": "ed25519",
+          "keyId": "3e7378c7cce2e71caf68b4932faee5ad",
+          "publicKey": "x6l12XxuuY3Dg+sJgn17nTybLbgctHejHezMTS2/dpU=",
+          "signature": "MWif08O0UpZgPKFkvLB09mysAjCy1JNZhqrksAzPUUadaeX61xQyd6vVeOQZiIeBu7MoA3bS7s6kdcOW0hPdDg=="
+        }
+      },
+      "pinnedPublicKey": "x6l12XxuuY3Dg+sJgn17nTybLbgctHejHezMTS2/dpU=",
+      "minRevision": 1,
+      "now": "2026-12-31T00:00:00Z",
+      "expectValid": false
+    }
+  ]
+}

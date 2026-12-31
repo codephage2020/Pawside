@@ -108,12 +108,6 @@
 !/integrations/plugins/
 /integrations/plugins/*
 !/integrations/plugins/README.md
-!/integrations/plugins/writer.pawplugin
-!/integrations/plugins/notes.pawplugin
-!/integrations/plugins/terminal.pawplugin
-!/integrations/plugins/preview.pawplugin
-!/integrations/plugins/finder.pawplugin
-!/integrations/plugins/reminders.pawplugin
 
 # Shared code, three built-in pets and their two backgrounds.
 /work/*
@@ -173,6 +167,8 @@
 !/tests/mac-signing.sh
 !/tests/PawDshSetupCheck.swift
 !/tests/paw-dsh-setup.sh
+!/tests/PawHostPluginCheck.swift
+!/tests/paw-host-plugin.sh
 
 # Never stage local environments, recordings, signing keys or build output.
 .DS_Store

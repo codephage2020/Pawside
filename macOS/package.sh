@@ -79,9 +79,9 @@ bridge_files=(
     integrations/portable/{paw.js,live.js,index.html,pet.html,README.md}
     integrations/{README.md,PROTOCOL.md,SKILL.md,claude-code-hooks.json,codex-hooks.json,codex-desktop.json,mcp-config.json,hammerspoon-paw.lua}
     integrations/dsh/pawside-dsh/{package.json,cordis.patch.yml,index.js,README.md}
-    integrations/plugins/{README.md,writer.pawplugin,notes.pawplugin,terminal.pawplugin,preview.pawplugin,finder.pawplugin,reminders.pawplugin}
-    plugin/{pawkit.py,schema.json,README.md,CONTRIBUTING.md}
-    plugin/packages/studio.codex/1.0.0.pawplugin
+    integrations/plugins/README.md
+    plugin/{pawkit.py,schema.json,host-manifest.schema.json,host-catalog.schema.json,README.md,CONTRIBUTING.md}
+    plugin/packages/studio.codex/1.1.0.pawplugin
 )
 bridge_resource() {
     case "$1" in

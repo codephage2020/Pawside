@@ -33,6 +33,8 @@ class PackageDshPluginTest(unittest.TestCase):
                                *map(str, args)], capture_output=True, text=True, env=env)
 
     def test_deterministic_bundle_and_manifest(self):
+        version = json.loads((self.repo / SOURCE.relative_to(ROOT) / "package.json").read_text(encoding="utf-8"))["version"]
+        tarball_name = f"pawside-dsh-{version}.tgz"
         first = self.package(self.out)
         self.assertEqual(first.returncode, 0, first.stderr)
         digests = []
@@ -40,16 +42,16 @@ class PackageDshPluginTest(unittest.TestCase):
             target = self.root / tag
             result = self.package(target)
             self.assertEqual(result.returncode, 0, result.stderr)
-            digests.append(hashlib.sha256((target / "pawside-dsh-1.0.0.tgz").read_bytes()).hexdigest())
+            digests.append(hashlib.sha256((target / tarball_name).read_bytes()).hexdigest())
         self.assertEqual(digests[0], digests[1])
         manifest = json.loads((self.out / "latest.json").read_text(encoding="utf-8"))
-        self.assertEqual(manifest["version"], "1.0.0")
+        self.assertEqual(manifest["version"], version)
         self.assertEqual(manifest["sha256"], digests[0])
         self.assertEqual((self.out / "SHA256SUMS").read_text(encoding="utf-8"),
-                         f"{digests[0]}  pawside-dsh-1.0.0.tgz\n")
+                         f"{digests[0]}  {tarball_name}\n")
         check = self.package("--check", self.out)
         self.assertEqual(check.returncode, 0, check.stderr)
-        with tarfile.open(self.out / "pawside-dsh-1.0.0.tgz", "r:gz") as archive:
+        with tarfile.open(self.out / tarball_name, "r:gz") as archive:
             self.assertEqual([m.name for m in archive.getmembers()],
                              [f"pawside-dsh/{name}" for name in
                               ("package.json", "cordis.patch.yml", "index.js", "README.md")])

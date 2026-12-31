@@ -1,0 +1,93 @@
+{
+  "schema": 3,
+  "id": "studio.codex",
+  "name": "Codex",
+  "version": "1.1.0",
+  "summary": "跟进 Codex 本机与桌面任务进度、子代理协作与提问确认，支持直接回复和补充指令。",
+  "rules": [
+    {
+      "event": "sessionStart",
+      "trigger": "codex",
+      "action": "working",
+      "label": "会话开始"
+    },
+    {
+      "event": "userPromptSubmit",
+      "trigger": "codex",
+      "action": "working",
+      "label": "收到任务"
+    },
+    {
+      "event": "preToolUse",
+      "trigger": "codex",
+      "action": "working",
+      "label": "正在使用工具"
+    },
+    {
+      "event": "postToolUse",
+      "trigger": "codex",
+      "action": "working",
+      "label": "工具执行完毕"
+    },
+    {
+      "event": "preModelRequest",
+      "trigger": "codex",
+      "action": "thinking",
+      "label": "正在思考"
+    },
+    {
+      "event": "postModelRequest",
+      "trigger": "codex",
+      "action": "working",
+      "label": "已收到模型回复"
+    },
+    {
+      "event": "preCompact",
+      "trigger": "codex",
+      "action": "working",
+      "label": "正在整理上下文"
+    },
+    {
+      "event": "postCompact",
+      "trigger": "codex",
+      "action": "working",
+      "label": "上下文整理完毕"
+    },
+    {
+      "event": "subagentStart",
+      "trigger": "codex",
+      "action": "working",
+      "label": "子任务开始"
+    },
+    {
+      "event": "subagentStop",
+      "trigger": "codex",
+      "action": "working",
+      "label": "子任务结束"
+    },
+    {
+      "event": "permissionRequest",
+      "trigger": "codex",
+      "action": "waiting",
+      "label": "等待你在 Codex 确认"
+    },
+    {
+      "event": "stop",
+      "trigger": "codex",
+      "action": "success",
+      "label": "本轮完成"
+    },
+    {
+      "event": "interrupt",
+      "trigger": "codex",
+      "action": "clear",
+      "label": "任务中断"
+    },
+    {
+      "event": "sessionEnd",
+      "trigger": "codex",
+      "action": "clear",
+      "label": "会话结束"
+    }
+  ]
+}

@@ -3,21 +3,21 @@
   "plugins": [
     {
       "id": "studio.codex",
-      "name": "Codex 搭子",
-      "version": "1.0.0",
-      "summary": "让桌宠跟进 Codex 任务，提醒你做决定。你也可以直接回复或补充指令。",
+      "name": "Codex",
+      "version": "1.1.0",
+      "summary": "跟进 Codex 本机与桌面任务进度、子代理协作与提问确认，支持直接回复和补充指令。",
       "author": "Pawside Lab",
       "category": "开发",
-      "sha256": "21430032ead3d821283f9363af3d24f94443c92cbf097c82b31a72277ed2e903"
+      "sha256": "edcc899fd3a204e7097d610a5f3c22643cc6076747c6df24fc246496d5cca556"
     },
     {
       "id": "studio.input",
       "name": "输入法搭子",
-      "version": "1.0.0",
-      "summary": "切到中文时挥爪，切到英文时歪头。可以为不同语言挑动作，选择显示标识或输入法名称。",
+      "version": "1.1.0",
+      "summary": "切到中文挥爪、英文歪头、日文跳一下、韩文舔爪。支持自定义每种语言的动作与输入法名称显示。",
       "author": "Pawside Lab",
       "category": "输入法",
-      "sha256": "be458a59c07a464842f9a07118321cefaa264d71079078a265e889244f7e5684"
+      "sha256": "34cdfa0f9491b06d77f1946e42d2e71369fefee8eb193261693df1e5a5bb99fe"
     }
   ]
 }

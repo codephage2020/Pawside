@@ -1,11 +1,18 @@
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const name = 'pawside-dsh'
 export const inject = ['systemPrompt', 'commands']
 
+const THIN_CLIENT_PAW = join(
+  process.env.PAW_BRIDGE_DIR || join(homedir(), 'Library', 'Application Support', 'Pawside'),
+  'bin',
+  'paw',
+)
 const DEFAULT_PAW = '/Applications/爪爪.app/Contents/MacOS/paw'
 const WORKSPACE_PAW = fileURLToPath(new URL('../../../爪爪.app/Contents/MacOS/paw', import.meta.url))
 const APP_PAW = fileURLToPath(new URL('../../../../MacOS/paw', import.meta.url))
@@ -27,15 +34,18 @@ function clampNumber(value, fallback, min, max) {
 }
 
 function resolvePaw(config) {
-  const candidates = [config.pawBin, process.env.PAW_BIN, APP_PAW, WORKSPACE_PAW, DEFAULT_PAW]
+  const candidates = [config.pawBin, process.env.PAW_BIN, THIN_CLIENT_PAW, APP_PAW, WORKSPACE_PAW, DEFAULT_PAW]
   return candidates.find(candidate => typeof candidate === 'string'
     && candidate.length > 0
     && existsSync(candidate))
 }
 
-function hookEnvironment() {
+function hookEnvironment(config) {
   const environment = { ...process.env }
   delete environment.CODEX_INTERNAL_ORIGINATOR_OVERRIDE
+  if (typeof config?.instanceCredentialFile === 'string' && config.instanceCredentialFile.length > 0) {
+    environment.PAW_INSTANCE_CREDENTIAL_FILE = config.instanceCredentialFile
+  }
   return environment
 }
 

@@ -94,9 +94,16 @@ struct PawPlugin: Codable, Equatable, Identifiable, Sendable {
     static let codexName = "Codex"
     // Exact wire name in the immutable 1.0.0 manifest, index and old profiles.
     static let codexReleaseName = "Codex 搭子"
-    static let codexOrigin = PawPluginOrigin(
+    static let codexLegacyOrigin = PawPluginOrigin(
         source: "codephage2020/pawside/plugin", author: "Pawside Lab", version: "1.0.0",
         sha256: "21430032ead3d821283f9363af3d24f94443c92cbf097c82b31a72277ed2e903")
+    static let codexOrigin = PawPluginOrigin(
+        source: "codephage2020/pawside/plugin", author: "Pawside Lab", version: "1.1.0",
+        sha256: "edcc899fd3a204e7097d610a5f3c22643cc6076747c6df24fc246496d5cca556")
+    static func isApprovedCodexOrigin(_ origin: PawPluginOrigin?) -> Bool {
+        guard let origin else { return false }
+        return origin == codexOrigin || origin == codexLegacyOrigin
+    }
     static let codexRestricted = Invalid("「\(codexName)」插件由爪爪提供。请从官方插件市场或随附插件中安装。")
 
     static func isReservedCodexName(_ name: String) -> Bool {
@@ -195,8 +202,8 @@ struct PawPlugin: Codable, Equatable, Identifiable, Sendable {
               }) else {
             throw Invalid("插件包含未支持的字段。请对照示例检查。")
         }
-        if manifest.isCodex || origin == codexOrigin {
-            guard manifest.isCodex, origin == codexOrigin, digest(data) == codexOrigin.sha256 else {
+        if manifest.isCodex || isApprovedCodexOrigin(origin) {
+            guard manifest.isCodex, let origin, isApprovedCodexOrigin(origin), digest(data) == origin.sha256 else {
                 throw codexRestricted
             }
         }
@@ -227,12 +234,19 @@ struct PawPlugin: Codable, Equatable, Identifiable, Sendable {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
             guard schema == 3, isCodex, name == Self.codexName || name == Self.codexReleaseName,
-                  version == Self.codexOrigin.version, bundleID == nil, rules.count == 14,
+                  (version == Self.codexOrigin.version || version == Self.codexLegacyOrigin.version),
+                  bundleID == nil, rules.count == 14,
                   rules.allSatisfy({ $0.trigger == .codex }) else { throw Self.codexRestricted }
             var release = self
-            release.name = Self.codexReleaseName
-            guard try Self.digest(encoder.encode(release)) == "ed4374edaae71455b34af87e1155e71b43786ab4eba22ea3c1f2f4741102beae"
-            else { throw Self.codexRestricted }
+            if version == Self.codexLegacyOrigin.version {
+                release.name = Self.codexReleaseName
+                guard try Self.digest(encoder.encode(release)) == "ed4374edaae71455b34af87e1155e71b43786ab4eba22ea3c1f2f4741102beae"
+                else { throw Self.codexRestricted }
+            } else {
+                release.name = Self.codexName
+                guard try Self.digest(encoder.encode(release)) == "7c9ab79ce280756b9d5d7c9845e962270d570e287f835b325d868aa4008fae27"
+                else { throw Self.codexRestricted }
+            }
             return
         }
         guard schema == 1 || schema == 2 else { throw Invalid("请使用版本 1 或 2 的插件格式。") }
@@ -387,7 +401,7 @@ final class PawPlugins: ObservableObject {
     var onCodexPointerChanged: ((PawCodexPointerStyle?) -> Void)?
 
     var codexPointer: PawCodexPointerStyle? {
-        guard codexEnabled, let item = entry(PawPlugin.codexID), item.origin == PawPlugin.codexOrigin else { return nil }
+        guard codexEnabled, let item = entry(PawPlugin.codexID), PawPlugin.isApprovedCodexOrigin(item.origin) else { return nil }
         return item.options.codexPointer
     }
 
@@ -501,7 +515,7 @@ final class PawPlugins: ObservableObject {
         for index in next.installed.indices {
             let entry = next.installed[index]
             try entry.plugin.validate()
-            guard entry.plugin.isCodex == (entry.origin == PawPlugin.codexOrigin) else {
+            guard entry.plugin.isCodex == PawPlugin.isApprovedCodexOrigin(entry.origin) else {
                 throw PawPlugin.codexRestricted
             }
             if let origin = entry.origin {
@@ -586,7 +600,7 @@ final class PawPlugins: ObservableObject {
                  origin: PawPluginOrigin? = nil) throws {
         var next = saved
         if plugin.isCodex {
-            guard origin == PawPlugin.codexOrigin, !personal, linkedTypingOnly == nil else {
+            guard PawPlugin.isApprovedCodexOrigin(origin), !personal, linkedTypingOnly == nil else {
                 throw PawPlugin.codexRestricted
             }
             next.codexMigrationDone = true
@@ -939,8 +953,8 @@ struct PawPluginOrigin: Codable, Equatable, Sendable {
 
     // Only the two original official releases changed publisher spelling.
     func currentPublisher(for id: String) -> Self {
-        guard author == "PawTrio Lab", source == PawPlugin.codexOrigin.source, version == "1.0.0",
-              (id == PawPlugin.codexID && sha256 == PawPlugin.codexOrigin.sha256) ||
+        guard author == "PawTrio Lab", source == PawPlugin.codexLegacyOrigin.source, version == "1.0.0",
+              (id == PawPlugin.codexID && sha256 == PawPlugin.codexLegacyOrigin.sha256) ||
               (id == "studio.input" && sha256 == "be458a59c07a464842f9a07118321cefaa264d71079078a265e889244f7e5684")
         else { return self }
         return Self(source: source, author: PawPlugin.codexOrigin.author, version: version, sha256: sha256)

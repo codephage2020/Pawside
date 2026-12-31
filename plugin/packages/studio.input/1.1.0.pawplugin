@@ -1,0 +1,39 @@
+{
+  "schema": 2,
+  "id": "studio.input",
+  "name": "输入法搭子",
+  "version": "1.1.0",
+  "summary": "切到中文挥爪、英文歪头、日文跳一下、韩文舔爪。支持自定义每种语言的动作与输入法名称显示。",
+  "rules": [
+    {
+      "event": "chinese",
+      "trigger": "inputSource",
+      "language": "zh",
+      "action": "greet"
+    },
+    {
+      "event": "english",
+      "trigger": "inputSource",
+      "language": "en",
+      "action": "think"
+    },
+    {
+      "event": "japanese",
+      "trigger": "inputSource",
+      "language": "ja",
+      "action": "jump"
+    },
+    {
+      "event": "korean",
+      "trigger": "inputSource",
+      "language": "ko",
+      "action": "lick"
+    },
+    {
+      "event": "other",
+      "trigger": "inputSource",
+      "language": "*",
+      "action": "stretch"
+    }
+  ]
+}

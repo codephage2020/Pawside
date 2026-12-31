@@ -352,6 +352,34 @@ final class PawClient {
         }
     }
 
+    private static func instanceHeaders() -> (id: String, token: String)? {
+        let env = ProcessInfo.processInfo.environment
+        func clean(_ v: String?) -> String? {
+            guard let v, !v.isEmpty, v.utf8.count <= 256,
+                  v.utf8.allSatisfy({ (33...126).contains($0) }) else { return nil }
+            return v
+        }
+        if let id = clean(env["PAW_INSTANCE_ID"]), let token = clean(env["PAW_INSTANCE_TOKEN"]) {
+            return (id, token)
+        }
+        if let credPath = env["PAW_INSTANCE_CREDENTIAL_FILE"], !credPath.isEmpty {
+            let fd = open(credPath, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+            guard fd >= 0 else { return nil }
+            defer { close(fd) }
+            var st = stat()
+            guard fstat(fd, &st) == 0, st.st_uid == geteuid(),
+                  (st.st_mode & S_IFMT) == S_IFREG, (st.st_mode & 0o077) == 0,
+                  (1...65_536).contains(st.st_size) else { return nil }
+            var bytes = [UInt8](repeating: 0, count: Int(st.st_size))
+            guard Darwin.read(fd, &bytes, bytes.count) == bytes.count,
+                  let obj = try? JSONSerialization.jsonObject(with: Data(bytes)) as? [String: Any],
+                  let id = clean(obj["instanceId"] as? String),
+                  let token = clean(obj["token"] as? String) else { return nil }
+            return (id, token)
+        }
+        return nil
+    }
+
     private func write(_ fd: Int32, transport: Transport, method: String, path: String,
                        body: Data?, sse: Bool = false, before deadline: TimeInterval) throws {
         var host = "localhost"
@@ -363,6 +391,9 @@ final class PawClient {
         let accept = sse ? "text/event-stream" : "application/json"
         let connection = sse ? "keep-alive" : "close"
         var head = "\(method) \(path) HTTP/1.1\r\nHost: \(host)\r\n\(auth)User-Agent: paw-cli/\(kPawVersion)\r\n"
+        if let inst = Self.instanceHeaders() {
+            head += "X-Paw-Instance: \(inst.id)\r\nX-Paw-Instance-Token: \(inst.token)\r\n"
+        }
         head += "Accept: \(accept)\r\nConnection: \(connection)\r\n"
         if let body { head += "Content-Type: application/json; charset=utf-8\r\nContent-Length: \(body.count)\r\n" }
         head += "\r\n"

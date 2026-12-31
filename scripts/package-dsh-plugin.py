@@ -132,10 +132,89 @@ def self_contained(patch):
     return isinstance(value, str) and value.startswith("/") and "Contents/MacOS/paw" in value
 
 
+def build_pawpkg(folder, key_path=None):
+    """Also build a companion .pawpkg for the unified host plugin system."""
+    sys.path.insert(0, str(ROOT / "plugin"))
+    import pawkit
+
+    source = Path(os.environ.get("PAW_DSH_PLUGIN_SRC", PLUGIN))
+    pkg = json.loads((source / "package.json").read_text(encoding="utf-8"))
+    version = pkg["version"]
+    with tempfile.TemporaryDirectory() as staging:
+        stage = Path(staging) / "pawside.dsh"
+        payload = stage / "payload"
+        payload.mkdir(parents=True)
+        for filename in FILES:
+            (payload / filename).write_bytes((source / filename).read_bytes())
+        digest = pawkit.host_payload_scan(payload)
+        key_id = pawkit.ed25519_public_from_private(key_path)[0] if key_path else ("0" * 32)
+        manifest = {
+            "schema": 1,
+            "kind": "host",
+            "id": "pawside.dsh",
+            "version": version,
+            "host": "dsh",
+            "publisher": {"id": "pawside.lab", "name": "Pawside Lab", "keyId": key_id},
+            "name": "DeepSeek Harness 联动",
+            "summary": "为 dsh 提供与 Codex 桌面端一致的桌宠进度、提问和补充指令联动。",
+            "category": "开发",
+            "platforms": ["macos-arm64", "macos-x64"],
+            "minAdapterVersion": 1,
+            "bridgeCapabilities": [
+                "paw.bridge.events.v1",
+                "paw.bridge.ask.v1",
+                "paw.bridge.session.v1",
+                "paw.bridge.mcp.v1",
+            ],
+            "bridgePermissions": {
+                "events": [
+                    "session.start", "prompt.submit", "tool.pre", "tool.post",
+                    "model.pre", "model.post", "compact.pre", "compact.post",
+                    "subagent.start", "subagent.stop", "permission.request",
+                    "turn.stop", "turn.interrupt", "session.end",
+                ],
+                "ask": True,
+                "session": True,
+                "mcp": True,
+                "rateLimitPerMinute": 240,
+            },
+            "hostEntry": {
+                "packageName": "pawside-dsh",
+                "supportsRestartless": False,
+                "persistentDataPaths": [],
+            },
+            "events": [
+                {"event": "model.pre", "label": "模型思考提醒", "defaultAction": "thinking", "mutable": True},
+                {"event": "compact.pre", "label": "整理上下文提醒", "defaultAction": "working", "mutable": True},
+                {"event": "subagent.start", "label": "子任务提醒", "defaultAction": "working", "mutable": True},
+                {"event": "turn.stop", "label": "本轮完成提醒", "defaultAction": "success", "mutable": True},
+            ],
+            "payloadDigest": digest,
+        }
+        (stage / "manifest.json").write_bytes(pawkit.encode(manifest))
+        dest, pkg_sha, _ = pawkit.host_pack(stage, Path(folder), key_path=key_path)
+        return dest, pkg_sha
+
+
 def main():
-    require(len(sys.argv) in (2, 3), "Usage: package-dsh-plugin.py <output-dir> [--check]")
-    check = len(sys.argv) == 3 and sys.argv[1] == "--check"
-    folder = Path(sys.argv[2] if check else sys.argv[1])
+    args = sys.argv[1:]
+    emit_pawpkg = False
+    key_path = None
+    filtered = []
+    i = 0
+    while i < len(args):
+        if args[i] == "--pawpkg":
+            emit_pawpkg = True
+        elif args[i] == "--key" and i + 1 < len(args):
+            key_path = Path(args[i + 1])
+            i += 1
+        else:
+            filtered.append(args[i])
+        i += 1
+
+    require(len(filtered) in (1, 2), "Usage: package-dsh-plugin.py <output-dir> [--check] [--pawpkg] [--key <pem>]")
+    check = len(filtered) == 2 and filtered[0] == "--check"
+    folder = Path(filtered[1] if check else filtered[0])
     if check:
         latest = json.loads((folder / "latest.json").read_text(encoding="utf-8"))
         sums = (folder / "SHA256SUMS").read_text(encoding="utf-8").strip()
@@ -151,6 +230,8 @@ def main():
         return
     name, digest, latest = build(folder)
     verify(folder / name, digest, latest["version"])
+    if emit_pawpkg:
+        build_pawpkg(folder, key_path=key_path)
     print(f"{name} · {digest}")
 
 

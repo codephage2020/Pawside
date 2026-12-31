@@ -144,6 +144,7 @@ fileprivate final class PawBridgeTransport: @unchecked Sendable {
 
     private weak var owner: PawBridgeServer?
     let info: PawRuntimeInfo
+    private let instanceStore = PawInstanceCredentialStore(supportDir: PawBridgePaths.supportDir)
     private let queue = DispatchQueue(label: "local.pawside.bridge.io", qos: .userInitiated)
     private var directory: PawBridgeDirectory?
     private var listeners: [DispatchSourceRead] = []
@@ -207,6 +208,7 @@ fileprivate final class PawBridgeTransport: @unchecked Sendable {
             token: token, cliPath: PawBridgePaths.bundledCLIPath, startedAt: Date(),
             capabilities: ["say", "status", "ask", "ask-ticket", "listen", "act", "create-action", "connect-pet", "ime",
                            "events", "mcp", "url", "distributed-notification", "plugins"]
+                + PawBridgeCapabilities.supported
         )
         self.info = runtime
         guard directory.publish(runtime) else {
@@ -214,6 +216,8 @@ fileprivate final class PawBridgeTransport: @unchecked Sendable {
             if let tcp { close(tcp.0) }
             return nil
         }
+        _ = try? PawBridgeThinClient.ensureInstalled(cliPath: PawBridgePaths.bundledCLIPath,
+                                                     supportDir: PawBridgePaths.supportDir)
         queue.sync {
             if let unix { self.listen(fd: unix, isUnix: true) }
             if let tcp { self.listen(fd: tcp.0, isUnix: false) }
@@ -474,6 +478,8 @@ fileprivate final class PawBridgeTransport: @unchecked Sendable {
         let query: [String: String]
         let contentLength: Int
         let since: String?
+        let instanceId: String?
+        let instanceToken: String?
     }
 
     private func readClient(_ client: Client) {
@@ -567,7 +573,8 @@ fileprivate final class PawBridgeTransport: @unchecked Sendable {
                   headers["origin"] == nil, headers["sec-fetch-site"] == nil else {
                 return reject("local_clients_only", 403)
             }
-            let isPublic = (method == "GET" && path == "/v1/health") || method == "OPTIONS"
+            let isPublic = (method == "GET" && (path == "/v1/health" || path == "/v1/bridge/capabilities"))
+                || method == "OPTIONS"
             guard isPublic || isAuthorized(headers) else { return reject("unauthorized", 401) }
         }
         let text = headers["content-length"] ?? "0"
@@ -576,7 +583,18 @@ fileprivate final class PawBridgeTransport: @unchecked Sendable {
         }
         guard length <= Self.maxBodyBytes else { return reject("payload_too_large", 413) }
         return Header(method: method, path: path, query: query, contentLength: length,
-                      since: query["since"] ?? headers["last-event-id"])
+                      since: query["since"] ?? headers["last-event-id"],
+                      instanceId: headers["x-paw-instance"],
+                      instanceToken: headers["x-paw-instance-token"])
+    }
+
+    private func authorizeInstanceIfPresent(_ req: Header, requiredCapability: String, event: String? = nil) throws -> PawInstanceCredential? {
+        guard let instanceId = req.instanceId else { return nil }
+        guard let token = req.instanceToken, !token.isEmpty else {
+            throw PawInstanceAuthError.invalidToken
+        }
+        return try instanceStore.authorize(instanceId: instanceId, token: token,
+                                           requiredCapability: requiredCapability, event: event)
     }
 
     private func isAuthorized(_ headers: [String: String]) -> Bool {
@@ -606,10 +624,69 @@ fileprivate final class PawBridgeTransport: @unchecked Sendable {
                     let protocolVersion: Int
                     let pid: Int32
                     let uptimeSec: Double
+                    let bridgeCapabilities: [String]
+                    let thinClientPath: String
                 }
                 let elapsed = max(0, Date().timeIntervalSince(info.startedAt))
                 reply(client, Health(version: info.version, protocolVersion: info.protocolVersion,
-                                     pid: info.pid, uptimeSec: (elapsed * 100).rounded() / 100))
+                                     pid: info.pid, uptimeSec: (elapsed * 100).rounded() / 100,
+                                     bridgeCapabilities: PawBridgeCapabilities.supported,
+                                     thinClientPath: PawBridgePaths.thinClientURL.path))
+            case ("GET", "/v1/bridge/capabilities"):
+                struct CapabilitiesResponse: Encodable {
+                    let protocolVersion: Int
+                    let capabilities: [String]
+                    let thinClientPath: String
+                }
+                reply(client, CapabilitiesResponse(protocolVersion: info.protocolVersion,
+                                                   capabilities: PawBridgeCapabilities.supported,
+                                                   thinClientPath: PawBridgePaths.thinClientURL.path))
+            case ("POST", "/v1/bridge/event"):
+                guard let instanceId = req.instanceId, let token = req.instanceToken else {
+                    return error(client, 401, "missing_instance_credential")
+                }
+                struct BridgeEventPayload: Decodable {
+                    let event: String
+                    let text: String?
+                    let progress: Double?
+                    let session: String?
+                    let state: String?
+                }
+                let payload = try decoder.decode(BridgeEventPayload.self, from: body)
+                let cred: PawInstanceCredential
+                do {
+                    cred = try instanceStore.authorize(instanceId: instanceId, token: token,
+                                                       requiredCapability: PawBridgeCapabilities.eventsV1,
+                                                       event: payload.event)
+                } catch let authErr as PawInstanceAuthError {
+                    return error(client, authErr.httpStatus, authErr.code)
+                }
+                let runState = payload.state.flatMap(PawAgentRunState.init(rawValue:)) ?? .working
+                let label = payload.text ?? payload.event
+                guard PawBridgeJSON.validContent(label, limit: 120) else {
+                    return error(client, 400, "invalid_event_text")
+                }
+                struct BridgeEventReply: Encodable {
+                    let ok = true
+                    let instanceId: String
+                    let event: String
+                }
+                onMain(client) { hub in
+                    if runState == .idle {
+                        hub.clearStatus(id: payload.session ?? cred.instanceId, source: cred.pluginId)
+                    } else {
+                        hub.setStatus(source: cred.pluginId,
+                                      sessionId: payload.session ?? cred.instanceId,
+                                      state: runState,
+                                      label: label,
+                                      detail: nil,
+                                      progress: payload.progress,
+                                      pet: nil,
+                                      ttl: nil,
+                                      pluginID: cred.pluginId)
+                    }
+                    self.reply(client, BridgeEventReply(instanceId: cred.instanceId, event: payload.event))
+                }
             case ("GET", "/v1/state"):
                 onMain(client) { hub in self.reply(client, hub.snapshot()) }
             case ("GET", "/v1/events"):
@@ -624,6 +701,12 @@ fileprivate final class PawBridgeTransport: @unchecked Sendable {
                     return error(client, 400, "invalid_plugin_event")
                 }
                 let event = try decoder.decode(PawPluginEvent.self, from: body)
+                do {
+                    _ = try authorizeInstanceIfPresent(req, requiredCapability: PawBridgeCapabilities.eventsV1,
+                                                       event: event.event)
+                } catch let authErr as PawInstanceAuthError {
+                    return error(client, authErr.httpStatus, authErr.code)
+                }
                 onMain(client) { hub in
                     do {
                         let result = try hub.plugins.emit(event)
@@ -648,6 +731,11 @@ fileprivate final class PawBridgeTransport: @unchecked Sendable {
                     self.reply(client, ["ok": true])
                 }
             case ("POST", "/v1/status"):
+                do {
+                    _ = try authorizeInstanceIfPresent(req, requiredCapability: PawBridgeCapabilities.sessionV1)
+                } catch let authErr as PawInstanceAuthError {
+                    return error(client, authErr.httpStatus, authErr.code)
+                }
                 status(client, try decoder.decode(StatusPayload.self, from: body))
             case ("DELETE", "/v1/status"):
                 let id = req.query["id"], source = req.query["source"]
@@ -657,6 +745,11 @@ fileprivate final class PawBridgeTransport: @unchecked Sendable {
                     self.reply(client, ["ok": true])
                 }
             case ("POST", "/v1/ask"):
+                do {
+                    _ = try authorizeInstanceIfPresent(req, requiredCapability: PawBridgeCapabilities.askV1)
+                } catch let authErr as PawInstanceAuthError {
+                    return error(client, authErr.httpStatus, authErr.code)
+                }
                 ask(client, try decoder.decode(AskPayload.self, from: body))
             case ("POST", "/v1/listen"):
                 listenForCommand(client, try decoder.decode(ListenPayload.self, from: body))

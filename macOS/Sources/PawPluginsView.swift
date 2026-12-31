@@ -31,13 +31,14 @@ private struct PluginNotice: Identifiable {
 }
 
 private enum PluginPage: String, CaseIterable, Identifiable {
-    case builtIn = "内置", discover = "发现", installed = "已安装"
+    case builtIn = "内置", discover = "发现", installed = "已安装", hosts = "宿主插件"
     var id: Self { self }
     var title: String {
         switch self {
         case .builtIn: return PawL10n.tr("内置", "Built-in")
         case .discover: return PawL10n.tr("发现", "Discover")
         case .installed: return PawL10n.tr("已安装", "Installed")
+        case .hosts: return PawL10n.tr("宿主插件", "Host Plugins")
         }
     }
 }
@@ -91,7 +92,6 @@ struct PawPluginsView: View {
     @PawViewState private var search = ""
     @PawViewState private var category = PluginCategory.all
     @PawViewState private var alphabetical = false
-    @PawViewState private var discoveries = [PawPlugin]()
     @PawViewState private var bundledCodex: PawPlugin?
     @PawViewState private var sheet: PluginSheet?
     @PawViewState private var settingsAfterInstall: String?
@@ -100,10 +100,10 @@ struct PawPluginsView: View {
     @PawViewState private var trial = ""
     @PawViewState private var beat = 0
     @PawViewState private var targeted = false
+    @PawViewState private var hostPackageImportURL: URL?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var leadName: String { state.assignedSlots.first?.displayName ?? "毛孩子" }
-    private var examples: URL? { Bundle.main.resourceURL?.appendingPathComponent("Integrations/plugins") }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -124,14 +124,13 @@ struct PawPluginsView: View {
             case .builtIn: typingCard; builtins
             case .discover: discover
             case .installed: installed
+            case .hosts: PawHostPluginsView(state: state, hub: hub, pendingImportURL: $hostPackageImportURL)
             }
             HStack(spacing: 8) {
                 Image(systemName: "lock.shield")
-                Text(PawL10n.tr("可拖入 .pawplugin 文件，查看规则后再安装。", "Drop a .pawplugin file to inspect its rules before installing."))
+                Text(PawL10n.tr("可拖入 .pawplugin 或 .pawpkg 文件，查看规则与权限后再安装。",
+                                "Drop a .pawplugin or .pawpkg file to inspect rules and permissions before installing."))
                 Spacer()
-                Button(PawL10n.tr("本地示例", "Examples"), systemImage: "folder") {
-                    if let examples { NSWorkspace.shared.open(examples) }
-                }.buttonStyle(.plain).foregroundStyle(PawTheme.accent)
                 if let community = URL(string: "https://github.com/codephage2020/Pawside/blob/main/plugin/CONTRIBUTING.md") {
                     Link(destination: community) { Label(PawL10n.tr("参与共建", "Contribute"), systemImage: "person.2") }
                         .foregroundStyle(PawTheme.accent).padding(.leading, 8)
@@ -149,17 +148,16 @@ struct PawPluginsView: View {
         }
         .dropDestination(for: URL.self) { urls, _ in
             guard urls.count == 1, let url = urls.first, url.isFileURL else { return false }
-            review(url)
+            if url.pathExtension.lowercased() == "pawpkg" {
+                hostPackageImportURL = url
+                navigate(.hosts)
+            } else {
+                review(url)
+            }
             return true
         } isTargeted: { targeted = $0 }
         .onAppear {
             if bundledCodex == nil { bundledCodex = try? PawPlugin.bundledCodex() }
-            guard let examples, discoveries.isEmpty else { return }
-            let urls = (try? FileManager.default.contentsOfDirectory(at: examples, includingPropertiesForKeys: nil)) ?? []
-            discoveries = urls.filter { $0.pathExtension == "pawplugin" }
-                .sorted { $0.lastPathComponent < $1.lastPathComponent }
-                .compactMap { try? PawPlugin.read($0) }
-                .sorted { $0.rules.count > $1.rules.count }
         }
         .onChange(of: state.pluginImportURL, initial: true) { _, _ in receiveFile() }
         .onChange(of: state.pluginMarketID, initial: true) { _, _ in receiveMarketLink() }
@@ -209,9 +207,9 @@ struct PawPluginsView: View {
         HStack(spacing: 10) {
             NeuSegmentedPicker(items: PluginPage.allCases, selection: Binding(get: { page }, set: { navigate($0) }),
                                title: { $0 == .installed ? "\($0.title) · \(plugins.installed.count)" : $0.title },
-                               compact: true).frame(width: 272)
+                               compact: true).frame(width: 348)
             Spacer(minLength: 0)
-            if page != .builtIn {
+            if page != .builtIn && page != .hosts {
                 HStack(spacing: 6) {
                     Button { searching = true } label: {
                         Image(systemName: "magnifyingglass").foregroundStyle(PawTheme.muted)
@@ -469,78 +467,10 @@ struct PawPluginsView: View {
     }
 
     private var discover: some View {
-        let matches = discoveries.filter { $0.matches(search) }
-        let visible = matches.filter(category.includes)
-        return VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 14) {
             online
             offlineCodex
-            if search.isEmpty || !matches.isEmpty {
-                bundledHeader(matches)
-                if visible.isEmpty { empty }
-                else {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 246), spacing: 14)], spacing: 14) {
-                        ForEach(visible) { plugin in discoveryCard(plugin) }
-                    }
-                }
-            }
         }
-    }
-
-    private func bundledHeader(_ matches: [PawPlugin]) -> some View {
-        HStack(spacing: 6) {
-            Label("随附插件", systemImage: "shippingbox")
-                .font(.system(size: 13.5, weight: .semibold)).padding(.trailing, 8)
-            ForEach(PluginCategory.allCases) { tab in
-                Button {
-                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) { category = tab }
-                } label: {
-                    Text("\(tab.rawValue)  \(matches.filter(tab.includes).count)")
-                }
-                .buttonStyle(PawSoftButtonStyle(active: category == tab, compact: true))
-                .accessibilityAddTraits(category == tab ? .isSelected : [])
-            }
-            Spacer()
-            Label("离线可用", systemImage: "checkmark.shield")
-                .font(.system(size: 12)).foregroundStyle(PawTheme.muted)
-        }
-    }
-
-    private func discoveryCard(_ plugin: PawPlugin) -> some View {
-        let installed = plugins.entry(plugin.id)
-        let isSame = installed?.plugin == plugin
-        return Button {
-            request = nil
-            if let installed, isSame || installed.origin != nil { showDetails(installed) }
-            else { sheet = PluginSheet(kind: .review, plugin: plugin) }
-        } label: {
-            PawCard(padding: 15, radius: 19) {
-                VStack(alignment: .leading, spacing: 11) {
-                    HStack(spacing: 9) {
-                        PluginIcon(bundle: plugin.bundleID, symbol: "puzzlepiece.extension")
-                        labels(plugin.name, plugin.appName ?? plugin.id)
-                        Spacer(minLength: 0)
-                        Image(systemName: isSame ? "checkmark.circle.fill" : "arrow.down.circle")
-                            .font(.system(size: 19, weight: .medium))
-                            .foregroundStyle(isSame ? PawTheme.mint : PawTheme.accent)
-                    }
-                    Text(verbatim: plugin.summary ?? "")
-                        .font(.system(size: 12.5)).foregroundStyle(PawTheme.muted)
-                        .lineSpacing(2).lineLimit(2, reservesSpace: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    HStack(spacing: 10) {
-                        if plugin.automatic(.typing) != nil { Image(systemName: "keyboard") }
-                        if plugin.automatic(.activate) != nil { Image(systemName: "macwindow") }
-                        if !plugin.external.isEmpty { Image(systemName: "link") }
-                        Text("v" + plugin.version)
-                        Spacer()
-                        Text(isSame ? (installed?.enabled == true ? "已启用" : "已停用") :
-                                installed == nil ? "查看详情" : "核对版本")
-                            .foregroundStyle(isSame ? PawTheme.muted : PawTheme.accent)
-                    }.font(.system(size: 11.5, weight: .medium)).foregroundStyle(PawTheme.muted)
-                }.contentShape(Rectangle())
-            }
-        }.buttonStyle(.plain)
-            .help(isSame ? "配置插件" : "查看动作和安装范围")
     }
 
     private var installed: some View {
