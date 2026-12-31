@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>爪爪 Pawside · 把你的毛孩子带回桌面</title>
-  <meta name="description" content="选 1–4 张自家猫咪或狗狗的照片，用 Pawside 的 Mac 预览版 3 制作会挥爪、打字、打盹的桌宠。网页和桌面预览版提供内置示例。">
+  <meta name="description" content="选 1–4 张自家猫咪或狗狗的照片，用 Pawside 的 Mac 预览版 3 制作会挥爪、打字、换装、专注、连 AI 的桌宠。网页内一步步体验全部核心玩法。">
   <meta name="theme-color" content="#142921" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#faf7ed">
   <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -12,7 +12,7 @@
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://codephage2020.github.io/Pawside/">
   <meta property="og:title" content="爪爪 Pawside · 把你的毛孩子带回桌面">
-  <meta property="og:description" content="从相册里选几张自家猫狗的照片，在 Mac 预览版 3 里做一只会陪你打字、打盹的桌宠。">
+  <meta property="og:description" content="从相册里选几张自家猫狗的照片，在 Mac 预览版 3 里做一只会陪你打字、换装、专注、传话的桌宠。">
   <meta property="og:image" content="https://codephage2020.github.io/Pawside/assets/pawside.jpg?v=fantuan">
   <meta property="og:image:alt" content="照片里的饭团从纸箱探出头，桌面上的饭团抬爪打招呼。">
   <meta property="og:image:width" content="1200">
@@ -20,53 +20,48 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://codephage2020.github.io/Pawside/">
   <link rel="icon" type="image/webp" href="./assets/pawside.webp">
-  <link rel="stylesheet" href="./home.css?guide">
-  <script>
-    // Bookmarks from the original feature tour.
-    function openTour() {
-      if (/^#(meadow|wardrobe|stickers|focus|desktop|cursors|ai|download)$/.test(location.hash)) {
-        location.replace('./try.html' + location.hash);
-      }
-    }
-    openTour();
-    addEventListener('hashchange', openTour);
-  </script>
+  <link rel="stylesheet" href="./home.css?guide2">
   <script src="./gif.js" defer></script>
-  <script src="./engine.js?guide" defer></script>
-  <script src="./home.js?guide" defer></script>
+  <script src="./engine.js?guide2" defer></script>
+  <script src="./home-scenes.js?guide2" defer></script>
+  <script src="./home.js?guide2" defer></script>
 </head>
 <body>
   <header class="wrap">
-    <a class="brand" href="./index.html" aria-label="爪爪 Pawside 首页">
+    <a class="brand" href="#home" aria-label="爪爪 Pawside 首页">
       <img width="43" height="43" src="./assets/pawside.webp" alt="">Pawside <span>爪爪</span>
     </a>
     <nav aria-label="主导航">
+      <a href="#say">功能导览</a>
       <a href="#make">制作指南</a>
-      <a href="./try.html?fantuan=plain#meadow" data-play>更多玩法</a>
+      <a href="./try.html?fantuan=plain#meadow" data-play>自由游乐场</a>
       <a href="https://github.com/codephage2020/Pawside">GitHub ↗</a>
-      <a class="outline" href="./try.html#download">下载预览版</a>
+      <a class="outline" href="#finish">下载预览版</a>
     </nav>
   </header>
   <main>
-    <section class="hero wrap" aria-label="和饭团做一张表情包">
+    <section class="hero wrap" aria-label="爪爪全功能引导体验">
       <div class="intro" data-scene="home">
         <h1 id="headline">把你的<span>毛孩子</span><br>带回桌面<svg viewBox="0 0 62 56" aria-hidden="true"><path d="M29 49C25 42 2 25 7 12C12 1 26 9 29 19C33 3 52 1 55 13C59 27 38 41 29 49Z"/></svg></h1>
-        <p>用自家猫狗的照片，做一只陪你工作的桌宠。<br>先跟饭团打个招呼，一起做张会动的表情包。</p>
+        <p>用自家猫狗的照片，做一只陪你工作的桌宠。<br>先跟饭团打个招呼，一步步把全部玩法都试一遍。</p>
         <div class="actions">
-          <a class="primary" href="./try.html#meadow" id="start">和饭团打招呼 <span aria-hidden="true">→</span></a>
+          <a class="primary" href="#say" id="start">和饭团打招呼 <span aria-hidden="true">→</span></a>
           <a class="link" href="#make">制作我的桌宠 <span aria-hidden="true">↓</span></a>
         </div>
-        <small>网页用饭团做示范 · Mac 预览版 3 支持用自家照片制作</small>
+        <small>网页用饭团做示范 · 10 步互动导览 · Mac 预览版 3 支持用自家照片制作</small>
       </div>
+
       <div class="journey" hidden>
         <div class="progress">
           <a id="back" href="#home" aria-label="上一步">←</a>
-          <span id="count"></span>
-          <progress max="3" value="1" aria-label="体验进度"></progress>
+          <span id="count">1 / 10</span>
+          <div class="step-track" id="step-track" role="navigation" aria-label="体验步骤"></div>
         </div>
+
+        <!-- 1. 打字陪伴 -->
         <form data-scene="say" hidden>
           <h2 tabindex="-1">你打字，<br>饭团也跟着敲</h2>
-          <p><label for="message">写句口头禅，给表情包配个字。</label></p>
+          <p><label for="message">写句口头禅，给待会儿的表情包配个字。</label></p>
           <input id="message" maxlength="12" autocomplete="off" placeholder="你好呀！" enterkeyhint="next">
           <div class="phrases" role="group" aria-label="试试这些配文">
             <button type="button">在敲了！</button>
@@ -75,41 +70,159 @@
           </div>
           <button class="primary">给饭团换装 <span aria-hidden="true">→</span></button>
         </form>
+
+        <!-- 2. 衣橱换装 -->
         <div data-scene="dress" hidden>
           <h2 tabindex="-1">今天穿哪一身？</h2>
-          <p>点一下试穿，选好就能拍表情包了。</p>
+          <p>点一下试穿，接下来的每一步它都会穿着这身陪你。</p>
           <div class="looks" role="group" aria-label="选择穿搭">
-            <button data-look="plain" aria-pressed="true"><canvas width="144" height="144"></canvas>原样</button>
-            <button data-look="scholar" aria-pressed="false"><canvas width="144" height="144"></canvas>小学霸</button>
-            <button data-look="sailor" aria-pressed="false"><canvas width="144" height="144"></canvas>航海家</button>
-            <button data-look="royal" aria-pressed="false"><canvas width="144" height="144"></canvas>小殿下</button>
+            <button type="button" data-look="plain" aria-pressed="true"><canvas width="144" height="144"></canvas>原样</button>
+            <button type="button" data-look="scholar" aria-pressed="false"><canvas width="144" height="144"></canvas>小学霸</button>
+            <button type="button" data-look="sailor" aria-pressed="false"><canvas width="144" height="144"></canvas>航海家</button>
+            <button type="button" data-look="royal" aria-pressed="false"><canvas width="144" height="144"></canvas>小殿下</button>
           </div>
           <a class="primary" href="#sticker">做成表情包 <span aria-hidden="true">→</span></a>
         </div>
+
+        <!-- 3. 动态表情包 -->
         <div data-scene="sticker" hidden>
           <h2 tabindex="-1">让饭团替你说</h2>
-          <p>存下动图，下次聊天就能用上。<br>换成你家毛孩子，会是什么样子？</p>
+          <p>存下动图，下次聊天就能用上。<br>接着带它到桌面上活动一下。</p>
           <div class="actions">
-            <button class="primary" id="save" disabled>保存动图 GIF <span aria-hidden="true">↓</span></button>
-            <a class="link" href="#make">制作我的桌宠 ↓</a>
+            <a class="primary" href="#play">和它玩一会儿 <span aria-hidden="true">→</span></a>
+            <button type="button" class="outline" id="save" disabled>保存动图 GIF ↓</button>
           </div>
-          <a class="more" href="./try.html?fantuan=plain#meadow" data-play>带饭团去草地追萤火虫 →</a>
         </div>
+
+        <!-- 4. 草地与桌面玩耍盘 -->
+        <div data-scene="play" hidden>
+          <h2 tabindex="-1">工作累了，<br>摸摸头抛个球</h2>
+          <p>直接点桌面放萤火虫或摸摸头；桌面端按 <kbd>Option+P</kbd> 随时唤出玩耍盘。</p>
+          <div class="chips" role="group" aria-label="桌面互动玩具">
+            <button type="button" data-toy="firefly">放萤火虫</button>
+            <button type="button" data-toy="ball">抛网球</button>
+            <button type="button" data-toy="bubbles">吹泡泡</button>
+            <button type="button" data-toy="snack">喂零食</button>
+            <button type="button" data-toy="pat">摸摸头</button>
+          </div>
+          <a class="primary" href="#focus">一起专注一会儿 <span aria-hidden="true">→</span></a>
+        </div>
+
+        <!-- 5. 专注陪伴 -->
+        <div data-scene="focus" hidden>
+          <h2 tabindex="-1">戴上眼镜，<br>安静陪你专注</h2>
+          <p>开始计时后，饭团会自动戴上金丝圆框镜陪伴，结束时送你一颗爱心。</p>
+          <div class="seg" role="group" aria-label="专注时长">
+            <button type="button" data-focus-min="15" aria-pressed="false">15 分钟</button>
+            <button type="button" data-focus-min="25" aria-pressed="true">25 分钟</button>
+            <button type="button" data-focus-min="45" aria-pressed="false">45 分钟</button>
+          </div>
+          <div class="sub-actions">
+            <button type="button" class="outline" id="focus-toggle">开始专注</button>
+            <button type="button" class="text-btn" id="focus-celebrate">先看完成庆祝</button>
+          </div>
+          <a class="primary" href="#squad">喊小伙伴一起值班 <span aria-hidden="true">→</span></a>
+        </div>
+
+        <!-- 6. 三宠同屏与轮流换班 -->
+        <div data-scene="squad" hidden>
+          <h2 tabindex="-1">三位伙伴，<br>还能轮流换班</h2>
+          <p>小白、66 和饭团都能留在桌面。犯困时，下一位会跑来拍爪接班。</p>
+          <div class="looks squad-looks" role="group" aria-label="选择值班伙伴">
+            <button type="button" data-roster="7" aria-pressed="true"><canvas width="144" height="144" data-squad-avatar="all"></canvas>全队</button>
+            <button type="button" data-roster="1" aria-pressed="false"><canvas width="144" height="144" data-squad-avatar="0"></canvas>小白</button>
+            <button type="button" data-roster="2" aria-pressed="false"><canvas width="144" height="144" data-squad-avatar="1"></canvas>66</button>
+            <button type="button" data-roster="4" aria-pressed="false"><canvas width="144" height="144" data-squad-avatar="2"></canvas>饭团</button>
+          </div>
+          <div class="actions">
+            <a class="primary" href="#cursor">把指针换成小爪子 <span aria-hidden="true">→</span></a>
+            <button type="button" class="outline" id="trigger-shift">看一次换班</button>
+          </div>
+        </div>
+
+        <!-- 7. 全套爪爪光标 -->
+        <div data-scene="cursor" hidden>
+          <h2 tabindex="-1">连鼠标指针，<br>都是小爪子</h2>
+          <p>把鼠标移进桌面试试点按钮、选文字或等待加载，小爪子会跟着变样。</p>
+          <div class="seg" role="group" aria-label="选择光标伙伴">
+            <button type="button" data-cpet="fan" aria-pressed="true">饭团爪</button>
+            <button type="button" data-cpet="bai" aria-pressed="false">小白爪</button>
+            <button type="button" data-cpet="liu" aria-pressed="false">66 爪</button>
+          </div>
+          <div class="chips" role="group" aria-label="体验光标状态">
+            <button type="button" data-crole="arrow" aria-pressed="true">指向</button>
+            <button type="button" data-crole="pointingHand" aria-pressed="false">点链接</button>
+            <button type="button" data-crole="iBeam" aria-pressed="false">输文字</button>
+            <button type="button" data-crole="busy" aria-pressed="false">加载中</button>
+            <button type="button" data-crole="notAllowed" aria-pressed="false">禁用</button>
+            <button type="button" data-crole="help" aria-pressed="false">帮助</button>
+          </div>
+          <a class="primary" href="#ai">连上 AI 助手 <span aria-hidden="true">→</span></a>
+        </div>
+
+        <!-- 8. AI 互联 · Agent 穿搭 · 输入法搭子 -->
+        <div data-scene="ai" hidden>
+          <h2 tabindex="-1">连上 AI 助手，<br>桌宠替你传话</h2>
+          <p>Codex 或 Claude Code 干活时，它在耳边报进度、直接拍板；切助手还能自动换穿搭。</p>
+          <div class="seg" role="group" aria-label="选择联动场景">
+            <button type="button" data-ai-mode="bubble" aria-pressed="true">气泡拍板</button>
+            <button type="button" data-ai-mode="agent" aria-pressed="false">Agent 穿搭</button>
+            <button type="button" data-ai-mode="ime" aria-pressed="false">输入法搭子</button>
+          </div>
+          <div class="chips" id="ai-sub-controls" role="group" aria-label="场景操作"></div>
+          <a class="primary" href="#embed">画新动作与嵌入网页 <span aria-hidden="true">→</span></a>
+        </div>
+
+        <!-- 9. AI 画动作与嵌入网站 -->
+        <div data-scene="embed" hidden>
+          <h2 tabindex="-1">编段新动作，<br>还能放进你的网站</h2>
+          <p>用一句话让 AI 画新动作或编排节拍，贴一行代码就能让它出现在你的主页里。</p>
+          <div class="chips" role="group" aria-label="试播网页动作">
+            <button type="button" data-embed-act="highfive" aria-pressed="true">击掌</button>
+            <button type="button" data-embed-act="cheer" aria-pressed="false">跳扑欢呼</button>
+            <button type="button" data-embed-act="stretch" aria-pressed="false">伸懒腰</button>
+            <button type="button" data-embed-act="greet" aria-pressed="false">挥爪问好</button>
+          </div>
+          <div class="snippet">
+            <code id="embed-code">&lt;script defer src="./paw.js"&gt;&lt;/script&gt;</code>
+            <button type="button" id="copy-embed">复制</button>
+          </div>
+          <a class="primary" href="#finish">换上你家毛孩子 <span aria-hidden="true">→</span></a>
+        </div>
+
+        <!-- 10. 接回家 & 下载 -->
+        <div data-scene="finish" hidden>
+          <h2 tabindex="-1">现在，换上你家<br>毛孩子</h2>
+          <p>全部玩法都试过啦。用 1–4 张自家猫狗的照片，在桌面端做出同款桌宠。</p>
+          <div class="actions">
+            <a class="primary" id="dl-primary" href="https://github.com/codephage2020/Pawside/releases/download/v1.0.0-preview.3/Pawside-macOS-arm64.dmg">下载 Mac 预览版 3 <span aria-hidden="true">↓</span></a>
+            <a class="link" href="#make">制宠指南 ↓</a>
+          </div>
+          <div class="finish-links">
+            <a id="dl-alt" href="https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.4/Pawside-Windows-x64-Setup.exe">Windows 预览版 4 ↓</a>
+            <a class="more" href="./try.html?fantuan=plain#meadow" data-play>进自由游乐场慢慢逛 →</a>
+          </div>
+        </div>
+
         <div id="notice" role="status"></div>
       </div>
+
       <figure>
         <div class="scene">
           <div class="desktop">
             <div class="bar" aria-hidden="true">
               <img src="./assets/pawside.webp" width="19" height="19" alt="">Pawside
+              <span class="bar-badge" id="bar-badge" hidden></span>
               <svg viewBox="0 0 59 18"><path d="M2 6Q10 -1 18 6M5 9Q10 4 15 9M8 12Q10 10 12 12M10 15h.2M55 7v4"/><rect x="30" y="4" width="21" height="10" rx="2"/><rect x="33" y="7" width="12" height="4" fill="currentColor" stroke="none"/></svg>
-              10:24
+              <span id="bar-clock">10:24</span>
             </div>
             <span class="bubble" hidden></span>
             <button class="pet" type="button" aria-label="和饭团打招呼" title="和饭团打招呼">
               <canvas width="480" height="480"></canvas>
             </button>
             <canvas id="sticker-preview" width="360" height="360" role="img" hidden></canvas>
+            <canvas id="stage-canvas" aria-label="爪爪桌面互动舞台" hidden></canvas>
+            <div class="stage-tip" id="stage-tip" hidden></div>
             <svg class="pointer" viewBox="0 0 32 37" aria-hidden="true"><path d="M3 3L29 19L17 22L10 34Z" fill="#233e33" stroke="#fffdf7" stroke-width="3" stroke-linejoin="round"/></svg>
           </div>
           <div class="print">
@@ -134,6 +247,7 @@
           <p>适用于 Apple 芯片、macOS 14 或更高版本。制作需要自备生图 API 或能画图的助手，服务商可能收费。</p>
           <a class="primary" href="https://github.com/codephage2020/Pawside/releases/download/v1.0.0-preview.3/Pawside-macOS-arm64.dmg">下载 Mac 预览版 3 <span aria-hidden="true">↓</span></a>
           <small>26.5 MB · <a href="https://github.com/codephage2020/Pawside/releases/download/v1.0.0-preview.3/SHA256SUMS">SHA256SUMS</a> · <a href="https://github.com/codephage2020/Pawside/blob/main/macOS/README.md#安装与使用">安装与校验 ↗</a></small>
+          <small>Windows 10/11 也可下载 <a href="https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.4/Pawside-Windows-x64-Setup.exe">Windows 预览版 4</a> 体验内置伙伴。</small>
         </div>
         <ol>
           <li><h3>挑一张最像它的照片</h3>
@@ -147,6 +261,6 @@
       </div>
     </section>
   </main>
-  <footer class="wrap"><a href="#home">↑ 回到开头</a><a href="./try.html?fantuan=plain#meadow" data-play>去草地玩 →</a><a href="https://github.com/codephage2020/Pawside/issues/new/choose">反馈建议 ↗</a></footer>
+  <footer class="wrap"><a href="#home">↑ 回到开头</a><a href="#say">从第 1 步开始导览</a><a href="./try.html?fantuan=plain#meadow" data-play>自由游乐场 →</a><a href="https://github.com/codephage2020/Pawside/issues/new/choose">反馈建议 ↗</a></footer>
 </body>
 </html>
