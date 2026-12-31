@@ -15,26 +15,22 @@
 
 ## Make a pet from photos on Mac
 
-[Download Mac Preview 3](https://github.com/codephage2020/Pawside/releases/tag/v1.0.0-preview.3) and open the Pawside window.
+[Build from source](#build-from-source) on Apple Silicon (macOS 14+) or grab the upcoming unified preview from [Releases](https://github.com/codephage2020/Pawside/releases), then open the Pawside window.
 
-1. Press **⌘N** or drag one to four photos of the same cat or dog into **My pets**.
-2. Enter a name, check the species and confirm you have permission to use the photos. Use your image API or an agent with image generation tools to draw four groups of 12 poses.
-3. Select a finished group to preview the animation. Once all 48 poses are ready, click **接回家** to bring your pet home.
+1. Press **⌘N** or drag 1–4 photos of the same cat or dog into **My Pets**.
+2. Enter a name, confirm species and photo rights, and generate 48 poses using your own image API (APIMart / OpenAI compatible) or a local **Codex / Claude Code** agent. You can preview the first 12 poses before generating the rest.
+3. Compare animations against your original photos, redraw any single group if needed, and click **Bring Home** once all 48 poses pass validation.
 
-[Build from source](#build-from-source) for the English creation screen, optional key storage and the option to preview the first 12 poses before generating the rest.
-
-AI projects store copies of up to four photos in Documents, which may sync through iCloud. Your provider may process the photos in the cloud and charge for previews and final artwork. Preview 3 saves API keys locally. In a source build, keys stay in memory unless you choose to save them in a private, plain-text file. Reopening a project checks existing artwork before you resume. [Photo settings and privacy](macOS/README.md#照片桌宠源码版)
+API keys stay **in memory by default** unless you explicitly save them to a private `0600` file. Your chosen provider may process photos in the cloud and bill for previews and final artwork. [Photo settings & privacy](macOS/README_EN.md#photo-to-pet-48-frames)
 
 ## Try the Built-in Companions
 
-[Play with Bai, 66 and Fantuan in your browser](https://codephage2020.github.io/Pawside/#meadow) or install a preview to meet them on your desktop.
+[Play with Bai, 66 and Fantuan in your browser](https://codephage2020.github.io/Pawside/#meadow) with zero installation. Fresh unified desktop previews are being prepared after this optimization pass; build locally anytime:
 
-| Preview | Requirements | Download |
+| Platform | Requirements | Guides |
 | --- | --- | --- |
-| macOS Preview 3 | Apple Silicon, macOS 14+ | [DMG](https://github.com/codephage2020/Pawside/releases/download/v1.0.0-preview.3/Pawside-macOS-arm64.dmg) · [Install & Verify](macOS/README.md#安装与使用) |
-| Windows Preview 4 | Windows 10/11 x64, WebView2 | [Installer](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.4/Pawside-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.4/Pawside-Windows-x64-Portable.zip) · [Install & Verify](windows/README.md#安装与校验) |
-
-The Mac preview uses an ad hoc signature and has yet to be notarized by Apple. The Windows preview is unsigned. Check the downloads against the matching release’s `SHA256SUMS` before opening them.
+| macOS | Apple Silicon, macOS 14+ | [macOS Guide & Build](macOS/README_EN.md) · [Releases](https://github.com/codephage2020/Pawside/releases) |
+| Windows | Windows 10/11 x64, WebView2 | [Windows Guide & Build](windows/README_EN.md) · [Releases](https://github.com/codephage2020/Pawside/releases) |
 
 <details>
 <summary>Preview the Windows console meadow (Day / Night)</summary>
@@ -50,15 +46,15 @@ The Mac preview uses an ad hoc signature and has yet to be notarized by Apple. T
 | Pet Cursor for Codex Computer Use | Per-Agent Outfits | Paint New Actions with One Prompt |
 | :---: | :---: | :---: |
 | <img src=".github/images/demo-codex-pointer.gif" alt="Pet following Codex Computer Use cursor on macOS" width="280"> | <img src=".github/images/demo-agent-looks.gif" alt="Pet automatically switching outfits per AI agent" width="280"> | <img src=".github/images/demo-ai-action.gif" alt="Custom AI-generated pet action playback" width="280"> |
-| [Codex Pet Cursor](integrations/README.md#让宠物跟随-codex-指针) | [Agent Outfits](integrations/README.md#给同一只宠物设置不同的-agent-穿搭) | [AI Actions & Web Embed](integrations/portable/README.md) |
+| [Codex Pet Cursor](integrations/README_EN.md#2-codex-pet-cursor) | [Agent Outfits](integrations/README_EN.md#1-per-agent-outfits) | [AI Actions & Web Embed](integrations/portable/README_EN.md) |
 
 ## Spend a day together
 
-- **At work** — [Connect an agent](integrations/README.md) to see progress, answer questions and add instructions. The local bridge is off by default. You can pick a different outfit for each agent.
+- **At work** — [Connect an agent](integrations/README_EN.md) to see progress, answer questions and add instructions. The local bridge is off by default. You can pick a different outfit for each agent.
 - **On a break** — Press **Option + P** on Mac or **Alt + P** on Windows to play with bubbles, a feather or a tennis ball. Press **Esc** to put the toys away.
-- **When sharing** — Make stickers, draw an action or [export a pet for the web](integrations/portable/README.md).
+- **When sharing** — Make stickers, draw an action or [export a pet for the web](integrations/portable/README_EN.md).
 
-When built from source on Mac, Pawside follows the system language by default. It uses Chinese on Chinese-language systems and English otherwise. To keep using a specific language, choose Chinese or English in **Settings → Desktop**. The photo editor, meadow, pet profiles, wardrobe, sticker and action editors, and focus timer are available in English. Some advanced controls are still in Chinese.
+On macOS, Pawside follows the system language automatically (Chinese on Chinese systems, English everywhere else), and you can override it anytime in **Settings → Desktop**.
 
 ## Build from Source
 
@@ -73,7 +69,7 @@ bash macOS/package.sh
 open .desktop-build/macOS/Pawside-macOS-arm64.dmg
 ```
 
-Quit any running copy of Pawside before installing the new one. The local build uses an ad hoc signature. See the [distribution guide](macOS/README.md#开发者签名与公证) for Developer ID signing and notarization. Run `bash scripts/ci-macos.sh --release` on an Apple silicon Mac to test the mounted image.
+Quit any running copy of Pawside before installing the new one. The local build uses an ad hoc signature. See the [distribution guide](macOS/README_EN.md#developer-id-signing--apple-notarization) for Developer ID signing and notarization. Run `bash scripts/ci-macos.sh --release` on an Apple silicon Mac to test the mounted image.
 
 To build the standalone `paw` CLI and MCP server with SwiftPM, run the following command.
 
@@ -83,16 +79,16 @@ swift build --product paw
 
 ### Windows (x64)
 
-See the [Windows Build Guide](windows/README.md) (`bash scripts/ci-windows.sh` on Windows x64, or `bash windows/build/package-glass.sh` for cross-compilation on macOS with Zig, NSIS, and Go).
+See the [Windows Build Guide](windows/README_EN.md#build-from-source) (`bash scripts/ci-windows.sh` on Windows x64, or `bash windows/build/package-glass.sh` for cross-compilation on macOS with Zig, NSIS, and Go).
 
 ## Repository Map
 
 | Area | Entry Points |
 | --- | --- |
-| macOS App (SwiftUI + AppKit) | [macOS/README.md](macOS/README.md) · [macOS/Sources/](macOS/Sources/) · [macOS/package.sh](macOS/package.sh) |
-| Windows App (Win32 + WebView2 + Go) | [windows/README.md](windows/README.md) · [windows/src/](windows/src/) · [windows/bridge/](windows/bridge/) |
-| Local AI Bridge, CLI & MCP | [tools/paw-cli/main.swift](tools/paw-cli/main.swift) · [integrations/PROTOCOL.md](integrations/PROTOCOL.md) · [integrations/README.md](integrations/README.md) |
-| Web / WebView Portable Embed | [integrations/portable/README.md](integrations/portable/README.md) · [integrations/portable/paw.js](integrations/portable/paw.js) |
+| macOS App (SwiftUI + AppKit) | [macOS/README_EN.md](macOS/README_EN.md) · [macOS/Sources/](macOS/Sources/) · [macOS/package.sh](macOS/package.sh) |
+| Windows App (Win32 + WebView2 + Go) | [windows/README_EN.md](windows/README_EN.md) · [windows/src/](windows/src/) · [windows/bridge/](windows/bridge/) |
+| Local AI Bridge, CLI & MCP | [tools/paw-cli/](tools/paw-cli/) · [integrations/PROTOCOL.md](integrations/PROTOCOL.md) · [integrations/README_EN.md](integrations/README_EN.md) |
+| Web / WebView Portable Embed | [integrations/portable/README_EN.md](integrations/portable/README_EN.md) · [integrations/portable/paw.js](integrations/portable/paw.js) |
 | Shared C++ Physics & Voice DSP | [work/Fetch.cpp](work/Fetch.cpp) · [voice/Voice.cpp](voice/Voice.cpp) |
 | Declarative Plugins | [plugin/README.md](plugin/README.md) · [plugin/pawkit.py](plugin/pawkit.py) · [plugin/schema.json](plugin/schema.json) |
 | Tests & CI | [tests/](tests/) · [scripts/](scripts/) · [macOS CI](.github/workflows/mac-mini.yml) · [Windows CI](.github/workflows/windows.yml) |

@@ -33,11 +33,26 @@ private struct PluginNotice: Identifiable {
 private enum PluginPage: String, CaseIterable, Identifiable {
     case builtIn = "内置", discover = "发现", installed = "已安装"
     var id: Self { self }
+    var title: String {
+        switch self {
+        case .builtIn: return PawL10n.tr("内置", "Built-in")
+        case .discover: return PawL10n.tr("发现", "Discover")
+        case .installed: return PawL10n.tr("已安装", "Installed")
+        }
+    }
 }
 
 private enum PluginCategory: String, CaseIterable, Identifiable {
     case all = "全部", typing = "打字", activate = "切换应用", events = "应用事件"
     var id: Self { self }
+    var title: String {
+        switch self {
+        case .all: return PawL10n.tr("全部", "All")
+        case .typing: return PawL10n.tr("打字", "Typing")
+        case .activate: return PawL10n.tr("切换应用", "App Switch")
+        case .events: return PawL10n.tr("应用事件", "App Events")
+        }
+    }
     func includes(_ item: PawPlugin) -> Bool {
         switch self {
         case .all: return true
@@ -96,7 +111,7 @@ struct PawPluginsView: View {
                 HStack {
                     Text(warning).font(.callout).foregroundStyle(PawTheme.danger).fixedSize(horizontal: false, vertical: true)
                     Spacer()
-                    Button("备份并重置…") { recoverSettings() }
+                    Button(PawL10n.tr("备份并重置…", "Backup & Reset…")) { recoverSettings() }
                 }.padding(.horizontal, 12)
             }
             if let issue = hub.codexMigrationIssue {
@@ -112,13 +127,13 @@ struct PawPluginsView: View {
             }
             HStack(spacing: 8) {
                 Image(systemName: "lock.shield")
-                Text("可拖入 .pawplugin 文件，查看规则后再安装。")
+                Text(PawL10n.tr("可拖入 .pawplugin 文件，查看规则后再安装。", "Drop a .pawplugin file to inspect its rules before installing."))
                 Spacer()
-                Button("本地示例", systemImage: "folder") {
+                Button(PawL10n.tr("本地示例", "Examples"), systemImage: "folder") {
                     if let examples { NSWorkspace.shared.open(examples) }
                 }.buttonStyle(.plain).foregroundStyle(PawTheme.accent)
                 if let community = URL(string: "https://github.com/codephage2020/Pawside/blob/main/plugin/CONTRIBUTING.md") {
-                    Link(destination: community) { Label("参与共建", systemImage: "person.2") }
+                    Link(destination: community) { Label(PawL10n.tr("参与共建", "Contribute"), systemImage: "person.2") }
                         .foregroundStyle(PawTheme.accent).padding(.leading, 8)
                 }
                 if page != .discover { PluginDeveloperMenu(documentation: market.documentationURL) }
@@ -184,36 +199,36 @@ struct PawPluginsView: View {
                 return Alert(title: Text(item.title), message: Text(item.message),
                              primaryButton: item.destructive ? .destructive(Text(action), action: confirm)
                                 : .default(Text(action), action: confirm),
-                             secondaryButton: .cancel(Text("取消")))
+                             secondaryButton: .cancel(Text(PawL10n.tr("取消", "Cancel"))))
             }
-            return Alert(title: Text(item.title), message: Text(item.message), dismissButton: .default(Text("好")))
+            return Alert(title: Text(item.title), message: Text(item.message), dismissButton: .default(Text(PawL10n.tr("好", "OK"))))
         }
     }
 
     private var toolbar: some View {
         HStack(spacing: 10) {
             NeuSegmentedPicker(items: PluginPage.allCases, selection: Binding(get: { page }, set: { navigate($0) }),
-                               title: { $0 == .installed ? "已安装 · \(plugins.installed.count)" : $0.rawValue },
+                               title: { $0 == .installed ? "\($0.title) · \(plugins.installed.count)" : $0.title },
                                compact: true).frame(width: 272)
             Spacer(minLength: 0)
             if page != .builtIn {
                 HStack(spacing: 6) {
                     Button { searching = true } label: {
                         Image(systemName: "magnifyingglass").foregroundStyle(PawTheme.muted)
-                    }.buttonStyle(.plain).accessibilityLabel("搜索插件").keyboardShortcut("f")
-                    TextField("搜索插件、作者或应用", text: $search)
+                    }.buttonStyle(.plain).accessibilityLabel(PawL10n.tr("搜索插件", "Search plugins")).keyboardShortcut("f")
+                    TextField(PawL10n.tr("搜索插件、作者或应用", "Search plugins, authors or apps"), text: $search)
                         .focused($searching)
                         .textFieldStyle(.plain).font(.system(size: 12.5))
                     if !search.isEmpty {
                         Button { search = "" } label: { Image(systemName: "xmark.circle.fill") }
-                            .buttonStyle(.plain).accessibilityLabel("清除搜索")
+                            .buttonStyle(.plain).accessibilityLabel(PawL10n.tr("清除搜索", "Clear search"))
                     }
                 }.padding(.horizontal, 10).frame(minWidth: 132, maxWidth: 235, minHeight: 32)
                     .background(NeuInsetSurface(radius: 11, depth: 2))
             }
-            Button("导入插件", systemImage: "square.and.arrow.down", action: importFile)
+            Button(PawL10n.tr("导入插件", "Import"), systemImage: "square.and.arrow.down", action: importFile)
                 .buttonStyle(PawSoftButtonStyle(compact: true)).fixedSize()
-            Button("关联应用", systemImage: "plus", action: chooseApp)
+            Button(PawL10n.tr("关联应用", "Link App"), systemImage: "plus", action: chooseApp)
                 .buttonStyle(PawPrimaryButtonStyle()).fixedSize()
         }
     }
@@ -225,17 +240,17 @@ struct PawPluginsView: View {
                     .frame(width: 234, height: 150)
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 10) {
-                        Text("打字陪伴").font(.system(size: 17, weight: .bold))
+                        Text(PawL10n.tr("打字陪伴", "Typing Companion")).font(.system(size: 17, weight: .bold))
                         Spacer()
-                        Picker("跟打范围", selection: Binding(get: { plugins.linkedTypingOnly }, set: { value in
+                        Picker(PawL10n.tr("跟打范围", "Typing Scope"), selection: Binding(get: { plugins.linkedTypingOnly }, set: { value in
                             attempt { try plugins.setLinkedTypingOnly(value) }
                         })) {
-                            Text("所有应用").tag(false)
-                            Text("仅关联应用").tag(true)
+                            Text(PawL10n.tr("所有应用", "All Apps")).tag(false)
+                            Text(PawL10n.tr("仅关联应用", "Linked Apps")).tag(true)
                         }
                         .labelsHidden().pickerStyle(.segmented).frame(width: 190)
-                        .accessibilityLabel("跟打范围")
-                        Toggle("打字陪伴", isOn: Binding(get: { state.keyboardEnabled }, set: { _ in state.onToggleKeyboard?() }))
+                        .accessibilityLabel(PawL10n.tr("跟打范围", "Typing Scope"))
+                        Toggle(PawL10n.tr("打字陪伴", "Typing Companion"), isOn: Binding(get: { state.keyboardEnabled }, set: { _ in state.onToggleKeyboard?() }))
                             .toggleStyle(PawSwitchStyle())
                     }
                     Text(typingExplanation)

@@ -657,9 +657,9 @@ struct PawTaskCard: View {
     private var updates: [PawAgentStatus] { model.appUpdates }
     private var count: Int { receivers.count + updates.count }
     private var heading: String {
-        if receivers.isEmpty { return "应用动态" }
-        if !updates.isEmpty { return "任务与应用动态" }
-        return receivers.count == 1 ? "Codex" : "Codex · \(receivers.count) 个任务"
+        if receivers.isEmpty { return PawL10n.tr("应用动态", "App Activity") }
+        if !updates.isEmpty { return PawL10n.tr("任务与应用动态", "Tasks & Activity") }
+        return receivers.count == 1 ? "Codex" : PawL10n.tr("Codex · \(receivers.count) 个任务", "Codex · \(receivers.count) tasks")
     }
 
     // Give a newly pending decision the next slot immediately. Ordinary
@@ -972,12 +972,12 @@ struct PawTaskCard: View {
                             .foregroundStyle(PawTheme.ink)
                     }
                     if waiting && !linked && !stage.localizedCaseInsensitiveContains("Codex") {
-                        Text("请到 Codex 确认")
+                        Text(PawL10n.tr("请到 Codex 确认", "Confirm in Codex"))
                             .font(.system(size: 11.5, weight: .medium))
                             .foregroundStyle(PawTheme.muted)
                     }
                     if model.failedTaskLink == receiver.id {
-                        Text("打开失败，请手动进入 Codex")
+                        Text(PawL10n.tr("打开失败，请手动进入 Codex", "Could not open; switch to Codex manually"))
                             .font(.system(size: 11.5, weight: .medium))
                             .foregroundStyle(PawTheme.danger)
                             .fixedSize(horizontal: false, vertical: true)
@@ -1053,7 +1053,7 @@ private struct PawQuickCommandView: View {
     }
 
     var body: some View {
-        let recipient = model.commandRecipient ?? "本机接收端"
+        let recipient = model.commandRecipient ?? PawL10n.tr("本机接收端", "Local Receiver")
         let desktop = model.commandTaskID != nil
         let task = model.commandTask
         let name = task.map { model.taskTitle($0) } ?? recipient
@@ -1065,14 +1065,14 @@ private struct PawQuickCommandView: View {
                     Image(systemName: "pawprint.fill")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(PawTheme.accent)
-                    PawCardSource(name: "发给 \(name)", progress: model.commandUnavailable ? nil : model.progress(for: recipient), wrap: !desktop)
+                    PawCardSource(name: PawL10n.tr("发给 \(name)", "To \(name)"), progress: model.commandUnavailable ? nil : model.progress(for: recipient), wrap: !desktop)
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(PawTheme.ink)
                     Spacer(minLength: 4)
                     if let deadline = model.commandDeadline, !desktop, !model.commandUnavailable {
                         PawRemainingTime(until: deadline)
                     }
-                    PawDismissButton(label: desktop && !model.commandUnavailable ? "收起，保留草稿（Esc）" : "关闭（Esc）") {
+                    PawDismissButton(label: desktop && !model.commandUnavailable ? PawL10n.tr("收起，保留草稿（Esc）", "Close & keep draft (Esc)") : PawL10n.tr("关闭（Esc）", "Close (Esc)")) {
                         if isCurrent { model.onCloseQuickCommand?() }
                     }
                 }
@@ -1086,13 +1086,13 @@ private struct PawQuickCommandView: View {
                 }
 
                 PawReplyField(
-                    placeholder: desktop ? "输入新指令，按回车发送…" : "说点什么，按回车发送…",
+                    placeholder: desktop ? PawL10n.tr("输入新指令，按回车发送…", "Type a follow-up, press Return…") : PawL10n.tr("说点什么，按回车发送…", "Say something, press Return…"),
                     text: Binding(
                         get: { isCurrent ? model.quickCommandText : "" },
                         set: { if isCurrent { model.quickCommandText = $0 } }
                     ),
                     limit: 240,
-                    sendTitle: model.commandUnavailable ? "未发送的传话草稿" : "发送给 \(name)",
+                    sendTitle: model.commandUnavailable ? PawL10n.tr("未发送的传话草稿", "Unsent draft") : PawL10n.tr("发送给 \(name)", "Send to \(name)"),
                     enabled: !model.commandUnavailable,
                     onSend: submit,
                     onEscape: { if isCurrent { model.onCloseQuickCommand?() } }
@@ -1101,7 +1101,7 @@ private struct PawQuickCommandView: View {
                 if model.commandUnavailable {
                     PawUnsentNote(nextQuestion: model.displayedAsk != nil, taskEnded: desktop)
                 } else if model.queueFailed {
-                    Text("暂时无法发送，草稿已保留，请稍后重试。")
+                    Text(PawL10n.tr("暂时无法发送，草稿已保留，请稍后重试。", "Unable to send right now. Draft saved; try again shortly."))
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(PawTheme.danger)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1109,11 +1109,11 @@ private struct PawQuickCommandView: View {
                     // Keep the field and its candidate window stationary while
                     // the bridge negotiates a faster delivery path.
                     let note = switch task.deliveryMode {
-                    case .queue: "只发给本轮，等 Codex 下次检查时取走。"
-                    case .direct: "直接发给本轮，送达后显示回执。"
-                    case .push: "后台发给本轮，Codex 执行中也能收到。"
+                    case .queue: PawL10n.tr("只发给本轮，等 Codex 下次检查时取走。", "Queued for this turn; Codex will collect it at the next check.")
+                    case .direct: PawL10n.tr("直接发给本轮，送达后显示回执。", "Sent directly to this turn with delivery confirmation.")
+                    case .push: PawL10n.tr("后台发给本轮，Codex 执行中也能收到。", "Delivered in the background while Codex is running.")
                     }
-                    Text(verbatim: current?.state == .waiting ? "在这里发指令，在 Codex 确认选择。" : note)
+                    Text(verbatim: current?.state == .waiting ? PawL10n.tr("在这里发指令，在 Codex 确认选择。", "Send follow-ups here; confirm choices in Codex.") : note)
                         .font(.system(size: 11.5))
                         .foregroundStyle(PawTheme.muted)
                         .lineLimit(model.cardWidth < 260 ? 2 : 1, reservesSpace: true)
@@ -1147,13 +1147,13 @@ private struct PawUnsentNote: View {
     var desktopReply = false
 
     private var detail: String {
-        if taskEnded || desktopReply { return "关闭后，草稿会在 AI 互联保留 5 分钟。" }
-        return nextQuestion ? "按 ⌘A、⌘C 复制，关闭后查看下一题。" : "按 ⌘A、⌘C 复制，关闭后清除草稿。"
+        if taskEnded || desktopReply { return PawL10n.tr("关闭后，草稿会在 AI 互联保留 5 分钟。", "After closing, the draft stays in AI Hub for 5 minutes.") }
+        return nextQuestion ? PawL10n.tr("按 ⌘A、⌘C 复制，关闭后查看下一题。", "Press ⌘A, ⌘C to copy, then close for the next question.") : PawL10n.tr("按 ⌘A、⌘C 复制，关闭后清除草稿。", "Press ⌘A, ⌘C to copy; closing clears the draft.")
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(taskEnded ? "任务已结束，草稿未发送。" : "等待已结束，草稿未发送。")
+            Text(taskEnded ? PawL10n.tr("任务已结束，草稿未发送。", "Task ended; draft not sent.") : PawL10n.tr("等待已结束，草稿未发送。", "Wait timed out; draft not sent."))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(PawTheme.danger)
             Text(detail)
@@ -1256,7 +1256,7 @@ private struct PawAskCardView: View {
     }
 
     @ViewBuilder private var reply: some View {
-        let prompt = ask.inputPlaceholder ?? (ask.actions.isEmpty ? "输入回复…" : "也可以直接回复…")
+        let prompt = ask.inputPlaceholder ?? (ask.actions.isEmpty ? PawL10n.tr("输入回复…", "Type a reply…") : PawL10n.tr("也可以直接回复…", "Or type a reply…"))
         if model.editingAsk {
             PawReplyField(
                 placeholder: prompt,
@@ -1265,7 +1265,7 @@ private struct PawAskCardView: View {
                     set: { if model.editingAsk && model.displayedAsk == ask { model.askReplyText = $0 } }
                 ),
                 limit: 500,
-                sendTitle: held ? "未发送的回复草稿" : "只发送文字回复",
+                sendTitle: held ? PawL10n.tr("未发送的回复草稿", "Unsent reply draft") : PawL10n.tr("只发送文字回复", "Send text reply"),
                 enabled: !held,
                 onSend: { model.answer(ask) },
                 onEscape: dismiss
@@ -1291,7 +1291,7 @@ private struct PawAskCardView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("输入文字回复")
+            .accessibilityLabel(PawL10n.tr("输入文字回复", "Type text reply"))
         }
     }
 
@@ -1470,7 +1470,7 @@ private struct PawIMEHintView: View {
 
                     Spacer(minLength: 4)
 
-                    Label(hint.copyOnPick ? "点选复制" : "点选回复", systemImage: hint.copyOnPick ? "doc.on.doc" : "arrowshape.turn.up.left")
+                    Label(hint.copyOnPick ? PawL10n.tr("点选复制", "Click to copy") : PawL10n.tr("点选回复", "Click to reply"), systemImage: hint.copyOnPick ? "doc.on.doc" : "arrowshape.turn.up.left")
                         .font(.system(size: 10.5, weight: .medium))
                         .foregroundStyle(PawTheme.muted)
                         .fixedSize()

@@ -112,7 +112,7 @@ paw_preview_compile() {
     for file in "${bridge_files[@]}"; do
         cp -X "$file" "$base/Resources/$(bridge_resource "$file")"
     done
-    swiftc -target "$target" -O -file-prefix-map "$paw_root=." tools/paw-cli/main.swift -o "$base/MacOS/paw"
+    swiftc -target "$target" -O -file-prefix-map "$paw_root=." tools/paw-cli/*.swift -o "$base/MacOS/paw"
     paw_sign_code "$base/MacOS/paw"
 
     mkdir "$icons"

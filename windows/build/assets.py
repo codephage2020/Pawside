@@ -15,6 +15,7 @@ SUMS = ASSETS / "SHA256SUMS"
 INPUTS = [
     ROOT / "work/icon.png",
     ROOT / "macOS/Sources/PawWardrobe.swift",
+    ROOT / "macOS/Sources/PawWardrobeAnatomy.swift",
     ROOT / "windows/build/wardrobe.swift",
     *(ROOT / f"work/Portraits/{pet}{suffix}.png" for pet in cursors.PETS
       for suffix in ("", "-motion", "-hunt", "-flow", "-between")),

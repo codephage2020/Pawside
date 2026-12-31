@@ -14,8 +14,7 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "paw",
-            path: "tools/paw-cli",
-            sources: ["main.swift"]
+            path: "tools/paw-cli"
         )
     ]
 )

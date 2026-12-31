@@ -1,16 +1,16 @@
-[爪爪首页](../README.md) · [Mac 版](../macOS/README.md) · [反馈问题](https://github.com/codephage2020/Pawside/issues/new?template=01-bug.yml)
+[爪爪首页](../README.md) · [English](README_EN.md) · [Mac 版](../macOS/README.md) · [反馈问题](https://github.com/codephage2020/Pawside/issues/new/choose)
 
 # 爪爪 Windows 版
 
-**[下载安装版 · 42.2 MB](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.4/Pawside-Windows-x64-Setup.exe)**　·　[下载便携版 · 42.8 MB](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.4/Pawside-Windows-x64-Portable.zip)　·　[预览版 4 发布说明](https://github.com/codephage2020/Pawside/releases/tag/windows-v1.0.0-preview.4)
+全新统一预览版即将发布在 [Releases](https://github.com/codephage2020/Pawside/releases)，目前可按下方指南[从源码构建](#在-windows-上构建)。
 
 适用于 Windows 10 / 11 x64。桌面伙伴由 Win32 绘制，控制台需要 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。
 
-预览版 4 提供内置桌宠，可体验跟随、换装和专注。用自家猫狗的照片制作桌宠，可下载 [Mac 预览版 3](https://github.com/codephage2020/Pawside/releases/tag/v1.0.0-preview.3)。打开「设置」可查看预览序号和安装类型。
+Windows 版提供内置桌宠，可体验跟随、换装、表情包、专注与本机 AI 互联。用自家猫狗的照片制作桌宠，目前请使用 [Mac 版](../macOS/README.md#照片桌宠源码版)。打开「设置」可查看预览序号和安装类型。
 
 ## 安装与校验
 
-预览版尚未签名，Windows 可能提示发布者未知。在下载目录打开 PowerShell，运行对应文件的命令，将结果与 [SHA256SUMS](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.4/SHA256SUMS) 中同名文件的值核对。仅在校验值一致时运行。
+预览版尚未签名，Windows 可能提示发布者未知。在下载目录打开 PowerShell，运行对应文件的命令，将结果与同版本发布页的 `SHA256SUMS` 中同名文件的值核对。仅在校验值一致时运行。
 
 ```powershell
 Get-FileHash .\Pawside-Windows-x64-Setup.exe -Algorithm SHA256

@@ -12,7 +12,7 @@ on:
       preview:
         description: 本版本的预览序号（已发布的序号会被保留）
         type: string
-        default: '3'
+        default: '1'
 
 permissions: {}
 concurrency:

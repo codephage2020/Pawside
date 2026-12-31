@@ -1,4 +1,4 @@
-[爪爪首页](../README.md) · [下载预览版 3](https://github.com/codephage2020/Pawside/releases/tag/v1.0.0-preview.3) · [Windows 版](../windows/README.md)
+[爪爪首页](../README.md) · [English](README_EN.md) · [版本记录](https://github.com/codephage2020/Pawside/releases) · [Windows 版](../windows/README.md)
 
 # 爪爪 Mac 版
 
@@ -8,9 +8,7 @@
 
 ## 照片桌宠（源码版）
 
-[Mac 预览版 3](https://github.com/codephage2020/Pawside/releases/tag/v1.0.0-preview.3) 默认使用中文，可在设置里切换语言。按 **⌘N**，选照片、填名字、核对种类和使用权，选择「保存并生成四组动作」或本机助手，最后点「接回家」。预览版 3 的 API 流程会在本机保存密钥并直接请求四组动作，费用由服务商决定。
-
-以下步骤对应**最新源码版**，支持分组预览和临时密钥。
+以下步骤对应当前主分支代码，支持分组预览、原照对照、单组重画与临时内存密钥。全新统一预览版即将发布于 [Releases](https://github.com/codephage2020/Pawside/releases)。
 
 源码版默认跟随系统语言。可以在「设置 → 桌面偏好」固定使用中文或 English。首次制作时，也可以在「毛孩子」右上角切换语言。
 
@@ -55,7 +53,7 @@
 
 ## 安装与使用
 
-Mac 预览版 3 已内置 AI 照片制宠、AI 画动作、Agent 穿搭、Codex 宠物鼠标、网页嵌入导出与中英双语切换。
+全新统一预览版即将发布在 [Releases](https://github.com/codephage2020/Pawside/releases)，已内置 AI 照片制宠、AI 画动作、Agent 穿搭、Codex 宠物鼠标、固定嵌入链接与默认跟随系统的中英双语切换。当前可直接按下方[从源码构建](#从源码构建)体验最新功能。
 
 1. 在 [Releases](https://github.com/codephage2020/Pawside/releases) 选择一个版本，下载 `Pawside-macOS-arm64.dmg` 和同版本的 `SHA256SUMS`。
 2. 打开 DMG，把「爪爪」拖到「应用程序」。更新时，先右键点菜单栏爪印，选择「退出爪爪」。

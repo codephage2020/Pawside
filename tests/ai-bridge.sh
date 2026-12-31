@@ -65,9 +65,9 @@ PAW_CLI=""
 
 if [[ "${PAW_SKIP_APP_BUILD:-0}" == "1" ]]; then
     printf '==> Part A: Skipped (PAW_SKIP_APP_BUILD=1); compiling standalone paw CLI\n'
-    swiftc -target "$target" -Onone "$root/tools/paw-cli/main.swift" -o "$tmp/paw"
+    swiftc -target "$target" -Onone "$root"/tools/paw-cli/*.swift -o "$tmp/paw"
     PAW_CLI="$tmp/paw"
-    pass "Compiled tools/paw-cli/main.swift"
+    pass "Compiled tools/paw-cli"
 else
     printf '==> Part A: App bundle, URL scheme, signature & --check smoke\n'
     if [[ -n "${PAW_TEST_APP:-}" ]]; then

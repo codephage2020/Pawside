@@ -18,6 +18,7 @@
 # Public application sources and build entry points.
 /macOS/*
 !/macOS/README.md
+!/macOS/README_EN.md
 !/macOS/Info.plist
 !/macOS/package.sh
 !/macOS/Sources/
@@ -25,6 +26,7 @@
 !/macOS/Sources/*.swift
 /windows/*
 !/windows/README.md
+!/windows/README_EN.md
 !/windows/assets/
 /windows/assets/*
 !/windows/assets/SHA256SUMS
@@ -80,7 +82,7 @@
 /tools/*
 !/tools/paw-cli/
 /tools/paw-cli/*
-!/tools/paw-cli/main.swift
+!/tools/paw-cli/*.swift
 !/integrations/
 /integrations/*
 !/integrations/portable/
@@ -90,7 +92,9 @@
 !/integrations/portable/index.html
 !/integrations/portable/pet.html
 !/integrations/portable/README.md
+!/integrations/portable/README_EN.md
 !/integrations/README.md
+!/integrations/README_EN.md
 !/integrations/PROTOCOL.md
 !/integrations/SKILL.md
 !/integrations/claude-code-hooks.json

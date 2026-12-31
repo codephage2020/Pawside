@@ -1,5 +1,5 @@
 ; 爪爪 Windows 安装程序脚本 (NSIS 3 Unicode)
-; Windows 预览版 5 · 内置桌宠体验
+; Windows 预览版 1 · 内置桌宠体验
 
 Unicode True
 SetCompressor /SOLID lzma
@@ -33,7 +33,7 @@ Caption "${APP_NAME} ${APP_VERSION} 安装程序"
 OutFile "${OUTPUT_FILE}"
 InstallDir "$LOCALAPPDATA\Programs\${APP_EN_NAME}"
 InstallDirRegKey HKCU "${UNINSTALL_KEY}" "InstallLocation"
-BrandingText "${APP_NAME} · Windows 预览版 5"
+BrandingText "${APP_NAME} · Windows 预览版 1"
 ShowInstDetails show
 ShowUninstDetails show
 
@@ -53,7 +53,7 @@ VIAddVersionKey /LANG=2052 "LegalCopyright" "${APP_PUBLISHER}"
 !define MUI_ABORTWARNING
 !define MUI_UNABORTWARNING
 
-!define MUI_WELCOMEPAGE_TITLE "欢迎安装${APP_NAME} · Windows 预览版 5"
+!define MUI_WELCOMEPAGE_TITLE "欢迎安装${APP_NAME} · Windows 预览版 1"
 !define MUI_WELCOMEPAGE_TEXT "用内置桌宠体验桌面陪伴。工作时一起专注，休息时抛个球、换身衣服或做张贴纸。日常互动可离线使用。$\r$\n$\r$\n适用于 64 位 Windows 10 或 11。控制台需要 Microsoft Edge WebView2 运行时。$\r$\n$\r$\n将为当前用户安装。已有安装版会更新并沿用原有设置。"
 
 !define MUI_COMPONENTSPAGE_NODESC

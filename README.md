@@ -15,24 +15,22 @@
 
 ## 用照片制作桌宠（Mac）
 
-[下载 Mac 预览版 3](https://github.com/codephage2020/Pawside/releases/tag/v1.0.0-preview.3)，打开爪爪小屋。
+在搭载 Apple 芯片、运行 macOS 14 或以上版本的 Mac 上[从源码构建](macOS/README.md#从源码构建)（全新统一预览版即将发布于 [Releases](https://github.com/codephage2020/Pawside/releases)），打开爪爪小屋。
 
 1. 按 **⌘N**，选择同一只猫狗的 1–4 张照片，或把照片拖到「毛孩子」。
-2. 填写名字，核对种类和照片使用权。用自己的生图 API 或能画图的助手绘制四组动作，共 48 个姿态。
-3. 点已完成的组预览动作。四组通过检查后，点 **接回家**。
+2. 填写名字，核对种类和照片使用权。用自己的生图 API 或能画图的助手绘制四组动作，共 48 个姿态；也可先预览第一组 12 个姿态再决定是否继续。
+3. 支持原照对照和单组重画验收。四组通过检查后，点 **接回家**。
 
-[Mac 源码版](macOS/README.md#照片桌宠源码版)还可以先预览第一组的 12 个姿态，再决定是否继续。所选服务可能把照片上传云端，预览和生成都可能计费。
+API 密钥默认仅保留在内存中，也可按需保存在受保护的本机私密文件。所选服务可能把照片上传云端，预览和生成都可能计费。[照片制作与隐私说明](macOS/README.md#照片桌宠源码版)
 
 ## 体验内置桌宠
 
-[网页互动](https://codephage2020.github.io/Pawside/#meadow)和下列预览版使用小白、66 和饭团作为示例，日常互动可在本机完成。
+[网页互动](https://codephage2020.github.io/Pawside/#meadow)使用小白、66 和饭团作为示例，无需安装即可试玩。全新双端统一预览版准备中，当前可直接从源码构建：
 
-| 预览版 | 系统要求 | 下载与安装 |
+| 平台 | 系统要求 | 获取方式 |
 | --- | --- | --- |
-| Mac 预览版 3 | Apple 芯片，macOS 14+ | [DMG](https://github.com/codephage2020/Pawside/releases/download/v1.0.0-preview.3/Pawside-macOS-arm64.dmg) · [安装与校验](macOS/README.md#安装与使用) |
-| Windows 预览版 4 | Windows 10 / 11 x64，WebView2 | [安装版](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.4/Pawside-Windows-x64-Setup.exe) · [便携版](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.4/Pawside-Windows-x64-Portable.zip) · [安装与校验](windows/README.md#安装与校验) |
-
-Mac 预览版使用临时签名，尚未经过 Apple 公证。Windows 预览版尚未签名。请按对应平台的说明校验安装包。
+| macOS | Apple 芯片，macOS 14+ | [构建与签名指南](macOS/README.md#从源码构建) · [Releases](https://github.com/codephage2020/Pawside/releases) |
+| Windows | Windows 10 / 11 x64，WebView2 | [构建与校验指南](windows/README.md#在-windows-上构建) · [Releases](https://github.com/codephage2020/Pawside/releases) |
 
 <details>
 <summary>查看 Windows 控制台中的内置示例</summary>
@@ -56,7 +54,7 @@ Mac 预览版使用临时签名，尚未经过 Apple 公证。Windows 预览版�
 - **休息时**　按 **Option + P**（Mac）或 **Alt + P**（Windows）打开玩耍盘，选泡泡、羽毛或网球。按 **Esc** 收起玩具。
 - **分享时**　在 Mac 的宠物档案里做表情包、[画新动作](macOS/README.md#给它添个动作)，或[把它放进网站或应用](integrations/portable/README.md)。
 
-Mac 源码版默认跟随系统语言，中文系统显示中文，其他系统显示英文。可在「设置 → 桌面偏好」手动选择中文或 English，爪爪会记住你的选择。照片制作、草坪、宠物档案、穿搭、表情包、动作编辑和专注计时都支持英文。部分高级设置仍使用中文。
+Mac 默认跟随系统语言（中文系统显示中文，其他系统显示英文），也可在「设置 → 桌面偏好」手动切换中文或 English。
 
 ## 开发导航
 

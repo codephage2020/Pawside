@@ -28,6 +28,13 @@ class DownloadTest(unittest.TestCase):
         prefix = f"https://github.com/{common.REPO}/releases/"
         readme = (common.ROOT / "README.md").read_text(encoding="utf-8")
         tags = re.findall(re.escape(prefix + "download/") + r"(v[\d.]+-preview\.\d+)/" + re.escape(mac.DMG), readme)
+        if not tags:
+            # No published preview links configured yet; ensure no stale preview download URLs remain.
+            pattern = re.compile(re.escape(prefix) + r"(?:download|tag)/(?:windows-)?v[\d.]+-preview\.\d+")
+            for rel in ("README.md", "README_EN.md", "macOS/README.md", "macOS/README_EN.md",
+                        "windows/README.md", "windows/README_EN.md"):
+                self.assertIsNone(pattern.search((common.ROOT / rel).read_text(encoding="utf-8")), rel)
+            return
         self.assertEqual(len(set(tags)), 1, "Expected one Mac preview in README.md")
         tag = tags[0]
         download = prefix + "download/" + tag + "/"

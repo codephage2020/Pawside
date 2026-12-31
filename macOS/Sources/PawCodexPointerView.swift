@@ -903,18 +903,19 @@ struct PawCodexPointerSettings: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("电脑操作时的指针").font(.system(size: 14, weight: .semibold))
-                    .help("宠物在原桌面盖住 Codex 的箭头。已授权「辅助功能」时跟随更快。快速移动或切换窗口时，箭头仍可能短暂出现。")
+                Text(PawL10n.tr("电脑操作时的指针", "Computer Use pointer")).font(.system(size: 14, weight: .semibold))
+                    .help(PawL10n.tr("宠物在原桌面盖住 Codex 的箭头。已授权「辅助功能」时跟随更快。快速移动或切换窗口时，箭头仍可能短暂出现。",
+                                     "Covers Codex's pointer on your desktop. Granting Accessibility lowers latency. The arrow may appear briefly during fast jumps or window switches."))
                 Spacer()
                 if style == .pet, let lead {
-                    Button("Agent 穿搭…") { agentPet = lead.member }
+                    Button(PawL10n.tr("Agent 穿搭…", "Agent Outfits…")) { agentPet = lead.member }
                         .controlSize(.small)
                         .accessibilityIdentifier("codex.pointer.looks")
                 }
-                Picker("电脑操作时的指针", selection: $style) {
-                    Text("关闭").tag(PawCodexPointerStyle?.none)
-                    Text("宠物").tag(PawCodexPointerStyle?.some(.pet))
-                    Text("爪爪指针").tag(PawCodexPointerStyle?.some(.paw))
+                Picker(PawL10n.tr("电脑操作时的指针", "Computer Use pointer"), selection: $style) {
+                    Text(PawL10n.tr("关闭", "Off")).tag(PawCodexPointerStyle?.none)
+                    Text(PawL10n.tr("宠物", "Pet")).tag(PawCodexPointerStyle?.some(.pet))
+                    Text(PawL10n.tr("爪爪指针", "Paw")).tag(PawCodexPointerStyle?.some(.paw))
                 }
                 .labelsHidden().pickerStyle(.segmented).frame(width: 273)
                 .accessibilityIdentifier("codex.pointer.style")
@@ -930,7 +931,7 @@ struct PawCodexPointerSettings: View {
                             .allowsHitTesting(false)
                     }
                     if style != nil {
-                        Label("移动、轻点，或拖动小球", systemImage: "hand.draw")
+                        Label(PawL10n.tr("移动、轻点，或拖动小球", "Move, click, or drag the ball"), systemImage: "hand.draw")
                             .font(.system(size: 12, weight: .medium))
                             .padding(.horizontal, 11).padding(.vertical, 6)
                             .background(.regularMaterial, in: Capsule()).padding(12)
@@ -942,15 +943,17 @@ struct PawCodexPointerSettings: View {
                 .frame(width: size.width, height: size.height)
                 .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("宠物鼠标预览")
+                .accessibilityLabel(PawL10n.tr("宠物鼠标预览", "Pet cursor preview"))
             }
             HStack(spacing: 6) {
                 if style == nil {
-                    Text("保留 Codex 原来的指针。选择「宠物」或「爪爪指针」试试。")
+                    Text(PawL10n.tr("保留 Codex 原来的指针。选择「宠物」或「爪爪指针」试试。",
+                                    "Keeps Codex's original pointer. Choose Pet or Paw to try it out."))
                 } else if !precise {
-                    Text("当前可跟随移动。识别实际点击和拖拽需要允许爪爪使用「输入监控」。")
+                    Text(PawL10n.tr("当前可跟随移动。识别实际点击和拖拽需要允许爪爪使用「输入监控」。",
+                                    "Following pointer motion. Allow Input Monitoring for precise click and drag reactions."))
                     Spacer(minLength: 0)
-                    Button("开启精确动作…") {
+                    Button(PawL10n.tr("开启精确动作…", "Enable precise actions…")) {
                         if CGRequestListenEventAccess() { precise = true }
                         else if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent") {
                             NSWorkspace.shared.open(url)
@@ -958,9 +961,12 @@ struct PawCodexPointerSettings: View {
                     }
                     .buttonStyle(.link)
                 } else if style == .pet {
-                    Text("Codex 操作时，\(lead?.displayName ?? "小白")会跑到目标旁，伸爪轻拍，拖动时按住，放下后收爪。")
+                    let name = lead?.displayName ?? PawL10n.tr("小白", "Bai")
+                    Text(PawL10n.tr("Codex 操作时，\(name)会跑到目标旁，伸爪轻拍，拖动时按住，放下后收爪。",
+                                    "While Codex operates, \(name) runs beside the target, taps on click, holds while dragging, and releases on drop."))
                 } else {
-                    Text("小爪子跟随 Codex 移动，按下时轻轻收紧，拖动时倾斜，松开再弹起。")
+                    Text(PawL10n.tr("小爪子跟随 Codex 移动，按下时轻轻收紧，拖动时倾斜，松开再弹起。",
+                                    "A paw follows Codex, tightens on press, tilts while dragging, and springs back on release."))
                 }
             }
             .font(.system(size: 12.5)).foregroundStyle(PawTheme.muted).lineLimit(2)
