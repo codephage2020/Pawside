@@ -19,13 +19,13 @@ macOS 版爪爪内置了 `pawside-dsh`，并把它作为离线种子放进由爪
 5. **修复** 用于补齐缺失的依赖或 bundle 登记、修复失效链接。缺少依赖时直接补回依赖；需要重装时先移除再安装。每次操作都会重新读取 profile 核对最终状态。
 6. **移除** 会删除这个 profile 中的 `pawside-dsh` 依赖和 bundle 登记，其他插件与设置会保留。
 
-`desktop` profile 由 DSH Desktop 管理。点该行的 **复制插件目录**，会复制稳定管理目录；再到 DSH Desktop 的插件页选择本地插件目录并粘贴这个路径。之后在爪爪里安装插件更新，这个目录也会原地更新。
+`desktop` profile 由 DSH Desktop 管理。点该行的 **复制插件目录**，会复制稳定管理目录；再到 DSH Desktop 的插件页选择本地插件目录并粘贴这个路径。爪爪会在原地更新这个目录；DSH Desktop 中重新载入或重新选择该目录即可使用新版。
 
 安装、更新或移除后，新开一轮 dsh 会话或重启宿主后生效。首次使用时，爪爪把 App 内置版本复制到管理目录；已经存在的有效管理目录会保留，离线也能使用。
 
 ## 独立发布
 
-插件版本以 `integrations/dsh/pawside-dsh/package.json` 的 `version` 为准。修改插件后，先增加版本号，再把改动推送到 `main`。`.github/workflows/mac-mini.yml` 的 verify 任务会检测插件目录变更，运行插件测试、打包并发布：
+插件版本以 `integrations/dsh/pawside-dsh/package.json` 的 `version` 为准。修改插件后，先增加版本号，再把改动推送到 `main`。`.github/workflows/mac-mini.yml` 的 verify 任务会检测插件目录变更并运行插件测试和打包。需要发布时，维护者在 [Mac mini 工作流](https://github.com/codephage2020/Pawside/actions/workflows/mac-mini.yml) 选择 **Run workflow**，勾选 **Publish the current pawside-dsh plugin version**。发布任务会创建：
 
 - 不可变版本 release：`pawside-dsh-v<version>`，包含 `pawside-dsh-<version>.tgz` 与 `SHA256SUMS`。
 - 固定滚动入口：`pawside-dsh-latest/latest.json`，包含版本、下载地址、大小、SHA-256 与兼容标记。

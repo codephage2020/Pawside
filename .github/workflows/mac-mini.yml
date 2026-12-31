@@ -140,9 +140,9 @@ jobs:
     name: Publish Mac preview
     needs: verify
     if: >-
+      github.event_name == 'workflow_dispatch' && (inputs.release || inputs.publish_plugin) &&
       github.triggering_actor == 'codephage2020' && github.actor_id == '39155160' &&
-      github.repository_id == '1514975554' && github.ref == 'refs/heads/main' &&
-      (needs.verify.outputs.plugin_changed == 'true' || github.event_name == 'workflow_dispatch' && inputs.release)
+      github.repository_id == '1514975554' && github.ref == 'refs/heads/main'
     runs-on: pawside-mac-mini
     timeout-minutes: 12
     permissions:
