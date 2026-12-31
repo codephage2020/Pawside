@@ -6,11 +6,11 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: 发布 Windows 预览版（默认仅演练）
+        description: Publish the verified Windows preview release (dry run by default)
         type: boolean
         default: false
       preview:
-        description: 当前版本尚未使用的预览序号
+        description: Unused preview number for this version
         type: string
         required: true
         default: '1'

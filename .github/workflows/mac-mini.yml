@@ -6,11 +6,11 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: 发布通过验证的 macOS 预览版
+        description: Publish the verified macOS preview release
         type: boolean
         default: false
       preview:
-        description: 本版本的预览序号（已发布的序号会被保留）
+        description: Unused preview number for this version
         type: string
         default: '1'
 
