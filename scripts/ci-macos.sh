@@ -26,8 +26,12 @@ python3 -B -m unittest discover -s plugin/tests
 python3 -B plugin/pawkit.py verify --registry plugin
 python3 -IB -m unittest discover -s tests -p 'test_release.py'
 python3 -IB -m unittest discover -s tests -p 'test_package_dsh_plugin.py'
-node --check integrations/dsh/pawside-dsh/index.js
-node integrations/dsh/pawside-dsh/test.mjs
+if command -v node >/dev/null 2>&1; then
+    node --check integrations/dsh/pawside-dsh/index.js
+    node integrations/dsh/pawside-dsh/test.mjs
+else
+    echo 'node unavailable; plugin JS tests run in the plugin release job.'
+fi
 bash tests/paw-dsh-store.sh
 bash tests/paw-dsh-setup.sh
 clang++ -O2 -std=c++17 -Wall -Wextra -Werror tests/VoiceDSP.cpp voice/Voice.cpp -o "$temp/dsp"

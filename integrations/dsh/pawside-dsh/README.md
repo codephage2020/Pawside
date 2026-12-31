@@ -25,7 +25,7 @@ macOS 版爪爪内置了 `pawside-dsh`，并把它作为离线种子放进由爪
 
 ## 独立发布
 
-插件版本以 `integrations/dsh/pawside-dsh/package.json` 的 `version` 为准。修改插件后，先增加版本号，再把改动推送到 `main`。`.github/workflows/mac-mini.yml` 的插件任务会检测插件目录变更，运行插件测试、打包并发布：
+插件版本以 `integrations/dsh/pawside-dsh/package.json` 的 `version` 为准。修改插件后，先增加版本号，再把改动推送到 `main`。`.github/workflows/mac-mini.yml` 的 verify 任务会检测插件目录变更，运行插件测试、打包并发布：
 
 - 不可变版本 release：`pawside-dsh-v<version>`，包含 `pawside-dsh-<version>.tgz` 与 `SHA256SUMS`。
 - 固定滚动入口：`pawside-dsh-latest/latest.json`，包含版本、下载地址、大小、SHA-256 与兼容标记。
