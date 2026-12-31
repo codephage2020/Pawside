@@ -31,16 +31,17 @@ class DownloadTest(unittest.TestCase):
         if not tags:
             # No published preview links configured yet; ensure no stale preview download URLs remain.
             pattern = re.compile(re.escape(prefix) + r"(?:download|tag)/(?:windows-)?v[\d.]+-preview\.\d+")
-            for rel in ("README.md", "README_EN.md", "macOS/README.md", "macOS/README_EN.md",
-                        "windows/README.md", "windows/README_EN.md"):
+            for rel in ("README.md", "README_ZH.md", "macOS/README.md", "macOS/README_ZH.md",
+                        "windows/README.md", "windows/README_ZH.md"):
                 self.assertIsNone(pattern.search((common.ROOT / rel).read_text(encoding="utf-8")), rel)
             return
         self.assertEqual(len(set(tags)), 1, "Expected one Mac preview in README.md")
         tag = tags[0]
         download = prefix + "download/" + tag + "/"
-        self.assertIn(download + mac.DMG, (common.ROOT / "README_EN.md").read_text(encoding="utf-8"))
+        self.assertIn(download + mac.DMG, (common.ROOT / "README_ZH.md").read_text(encoding="utf-8"))
         for platform in ("macOS", "windows"):
-            self.assertIn(prefix + "tag/" + tag, (common.ROOT / platform / "README.md").read_text(encoding="utf-8"))
+            for filename in ("README.md", "README_ZH.md"):
+                self.assertIn(prefix + "tag/" + tag, (common.ROOT / platform / filename).read_text(encoding="utf-8"))
 
         # A separate gh-pages checkout and the matching public release can be
         # supplied for a full offline check, without fetching assets during CI.

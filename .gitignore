@@ -5,7 +5,7 @@
 !/LICENSE
 !/Package.swift
 !/README.md
-!/README_EN.md
+!/README_ZH.md
 !/plugin/
 !/macOS/
 !/windows/
@@ -18,7 +18,7 @@
 # Public application sources and build entry points.
 /macOS/*
 !/macOS/README.md
-!/macOS/README_EN.md
+!/macOS/README_ZH.md
 !/macOS/Info.plist
 !/macOS/package.sh
 !/macOS/Sources/
@@ -26,7 +26,7 @@
 !/macOS/Sources/*.swift
 /windows/*
 !/windows/README.md
-!/windows/README_EN.md
+!/windows/README_ZH.md
 !/windows/assets/
 /windows/assets/*
 !/windows/assets/SHA256SUMS
@@ -92,9 +92,9 @@
 !/integrations/portable/index.html
 !/integrations/portable/pet.html
 !/integrations/portable/README.md
-!/integrations/portable/README_EN.md
+!/integrations/portable/README_ZH.md
 !/integrations/README.md
-!/integrations/README_EN.md
+!/integrations/README_ZH.md
 !/integrations/PROTOCOL.md
 !/integrations/SKILL.md
 !/integrations/claude-code-hooks.json

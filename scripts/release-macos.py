@@ -29,18 +29,18 @@ def publish(folder):
     expected = env["DMG_SHA256"]
     files = release_files(folder, {DMG: expected})
     notes = (
-        "**把你的毛孩子带回桌面**　在小屋按 **⌘N** 选 1–4 张自家猫狗的照片，填写名字，用自己的生图 API 或本机 Codex / Claude Code 生成 48 帧动作后点「接回家」。\n\n"
-        f"制作需要你自己的生图 API 或具备生图能力的 Agent。照片可能交由云端处理并产生费用。[制作与隐私说明](https://github.com/{REPO}/blob/{sha}/macOS/README.md#照片桌宠源码版)\n\n"
-        "**桌面毛孩子 × AI Agent 搭子**　支持一句话让 AI 画新动作、自定义动作编排与导出网站/WebView 嵌入包（含 WebMCP）、按不同 Agent 自动切换专属穿搭，以及 Codex 电脑操作「宠物鼠标」。在「设置 → 桌面偏好」还支持切换 **中文 / English / 跟随系统**。\n\n"
-        f"本机连接默认关闭。启用后，同一 Mac 账户下的应用可以查看进度与气泡。回复可能交由外部助手在云端处理。[接入与隐私说明](https://github.com/{REPO}/blob/{sha}/integrations/README.md)\n\n"
-        "**适用系统**　Apple 芯片的 Mac，macOS 14 或更新版本。\n\n"
-        f"**安装**　下载 `{DMG}`，打开后将「爪爪」拖进「应用程序」。启动后点菜单栏的爪印。\n\n"
-        "**签名**　此预览版采用本地临时签名，尚未经过 Apple 公证，系统可能会阻止启动。\n\n"
-        f"**文件校验**　下载同一版本的 `{SUMS}`，在两个文件所在的目录执行 `shasum -a 256 -c {SUMS}`。\n\n"
-        f"SHA-256 `{expected}`\n\n[源码](https://github.com/{REPO}/commit/{sha}) · "
-        f"[Mac mini 构建记录](https://github.com/{REPO}/actions/runs/{env['GITHUB_RUN_ID']})"
+        "**Bring your pet to your desktop** — Press **⌘N** in the Pawside window, drop 1–4 photos of your cat or dog, and generate 48 native poses using your own image API (with optional 12-pose preview, photo comparison, single-group redraw, and memory-only keys by default) or a local **Codex / Claude Code** agent.\n\n"
+        f"Your chosen provider or agent may process photos in the cloud and bill for previews and final renders. [Photo-to-pet & privacy guide](https://github.com/{REPO}/blob/{sha}/macOS/README.md#photo-to-pet-48-frames)\n\n"
+        "**Desktop pet × AI Agent companion** — Connect **Codex**, **Claude Code**, or any stdio **MCP** agent for multi-task thought bubbles, inline choices, follow-up steering, per-agent outfits, Codex Computer Use pet cursor, AI-painted actions, and standalone Web/WebView/WebMCP embedding. Follows your system language automatically (English & Chinese).\n\n"
+        f"Local connection is off by default. When enabled, apps under this Mac account can read public status and bubbles; replies are sent to the chosen agent and may be processed in the cloud. [AI integrations & privacy](https://github.com/{REPO}/blob/{sha}/integrations/README.md)\n\n"
+        "**Requirements** — Apple Silicon Mac, macOS 14 or later.\n\n"
+        f"**Install** — Download `{DMG}`, open it, and drag **爪爪 (Pawside)** into **Applications**. Click the menu bar paw icon to start.\n\n"
+        "**Signature** — This preview uses an ad-hoc signature and has not yet been notarized by Apple, so macOS Gatekeeper may block first launch.\n\n"
+        f"**Verify** — Download `{SUMS}` from the same release and run `shasum -a 256 -c {SUMS}` in the download folder.\n\n"
+        f"SHA-256 `{expected}`\n\n[Source commit](https://github.com/{REPO}/commit/{sha}) · "
+        f"[Mac mini build log](https://github.com/{REPO}/actions/runs/{env['GITHUB_RUN_ID']})"
     )
-    publish_preview(sha, tag, f"爪爪 {version} · Mac 预览版 {env['PREVIEW']}", notes, files)
+    publish_preview(sha, tag, f"Pawside {version} · macOS Preview {env['PREVIEW']}", notes, files)
 
 
 if __name__ == "__main__":

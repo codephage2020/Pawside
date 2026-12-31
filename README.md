@@ -1,75 +1,99 @@
-<a href="https://codephage2020.github.io/Pawside/"><img src=".github/images/pawside.jpg" width="100%" alt="爪爪 Pawside · 把你的毛孩子带回桌面。照片里的饭团从纸箱探出头，桌面上的饭团抬爪打招呼。"></a>
+<a href="https://codephage2020.github.io/Pawside/"><img src=".github/images/pawside.jpg" width="100%" alt="Pawside — Bring your pet to your desktop and pair them with your AI agents."></a>
 
-# 爪爪 · Pawside
+# Pawside (爪爪)
 
-**把你的毛孩子带回桌面。** 一张照片，就能让它跟着鼠标跑、陪你打字、打个盹。连上 Codex 或 Claude Code，它还会带着任务进度来找你。
+**Bring your pet to your desktop.** Turn one photo into a companion that follows your pointer, types along with you and dozes off by your keyboard. Connect Codex or Claude Code to get progress updates from the same pet.
 
 <p align="center">
-  <strong>简体中文</strong>
-  · <a href="README_EN.md">English</a>
-  · <a href="https://codephage2020.github.io/Pawside/">在线体验</a>
-  · <a href="#体验内置桌宠">下载预览版</a>
-  · <a href="https://github.com/codephage2020/Pawside/releases">版本记录</a>
-  · <a href="LICENSE">开源协议</a>
+  <strong>English</strong>
+  · <a href="README_ZH.md">简体中文</a>
+  · <a href="https://codephage2020.github.io/Pawside/">Live Demo</a>
+  · <a href="#try-the-built-in-companions">Download Previews</a>
+  · <a href="https://github.com/codephage2020/Pawside/releases">Releases</a>
+  · <a href="LICENSE">License</a>
 </p>
 
-## 用照片制作桌宠（Mac）
+## Make a pet from photos on Mac
 
-在搭载 Apple 芯片、运行 macOS 14 或以上版本的 Mac 上[从源码构建](macOS/README.md#从源码构建)（全新统一预览版即将发布于 [Releases](https://github.com/codephage2020/Pawside/releases)），打开爪爪小屋。
+[Build from source](#build-from-source) on Apple Silicon (macOS 14+) or grab the upcoming unified preview from [Releases](https://github.com/codephage2020/Pawside/releases), then open the Pawside window.
 
-1. 按 **⌘N**，选择同一只猫狗的 1–4 张照片，或把照片拖到「毛孩子」。
-2. 填写名字，核对种类和照片使用权。用自己的生图 API 或能画图的助手绘制四组动作，共 48 个姿态；也可先预览第一组 12 个姿态再决定是否继续。
-3. 支持原照对照和单组重画验收。四组通过检查后，点 **接回家**。
+1. Press **⌘N** or drag 1–4 photos of the same cat or dog into **My Pets**.
+2. Enter a name, confirm species and photo rights, and generate 48 poses using your own image API (APIMart / OpenAI compatible) or a local **Codex / Claude Code** agent. You can preview the first 12 poses before generating the rest.
+3. Compare animations against your original photos, redraw any single group if needed, and click **Bring Home** once all 48 poses pass validation.
 
-API 密钥默认仅保留在内存中，也可按需保存在受保护的本机私密文件。所选服务可能把照片上传云端，预览和生成都可能计费。[照片制作与隐私说明](macOS/README.md#照片桌宠源码版)
+API keys stay **in memory by default** unless you explicitly save them to a private `0600` file. Your chosen provider may process photos in the cloud and bill for previews and final artwork. [Photo settings & privacy](macOS/README.md#photo-to-pet-48-frames)
 
-## 体验内置桌宠
+## Try the Built-in Companions
 
-[网页互动](https://codephage2020.github.io/Pawside/#meadow)使用小白、66 和饭团作为示例，无需安装即可试玩。全新双端统一预览版准备中，当前可直接从源码构建：
+[Play with Bai, 66 and Fantuan in your browser](https://codephage2020.github.io/Pawside/#meadow) with zero installation. Fresh unified desktop previews are being prepared after this optimization pass; build locally anytime:
 
-| 平台 | 系统要求 | 获取方式 |
+| Platform | Requirements | Guides |
 | --- | --- | --- |
-| macOS | Apple 芯片，macOS 14+ | [构建与签名指南](macOS/README.md#从源码构建) · [Releases](https://github.com/codephage2020/Pawside/releases) |
-| Windows | Windows 10 / 11 x64，WebView2 | [构建与校验指南](windows/README.md#在-windows-上构建) · [Releases](https://github.com/codephage2020/Pawside/releases) |
+| macOS | Apple Silicon, macOS 14+ | [macOS Guide & Build](macOS/README.md) · [Releases](https://github.com/codephage2020/Pawside/releases) |
+| Windows | Windows 10/11 x64, WebView2 | [Windows Guide & Build](windows/README.md) · [Releases](https://github.com/codephage2020/Pawside/releases) |
 
 <details>
-<summary>查看 Windows 控制台中的内置示例</summary>
+<summary>Preview the Windows console meadow (Day / Night)</summary>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/images/meadow-night.jpg">
-  <img src=".github/images/meadow-day.jpg" alt="Windows 控制台中的三只内置桌宠在草地上休息" width="100%">
+  <img src=".github/images/meadow-day.jpg" alt="Built-in companions Bai, 66, and Fantuan resting on the meadow" width="100%">
 </picture>
 </details>
 
-## 实机效果
+## See It in Action
 
-| 宠物跟随 Codex 电脑操作指针 | 不同 Agent 自动切换专属穿搭 | 一句话让 AI 画一段新动作 |
+| Pet Cursor for Codex Computer Use | Per-Agent Outfits | Paint New Actions with One Prompt |
 | :---: | :---: | :---: |
-| <img src=".github/images/demo-codex-pointer.gif" alt="宠物在桌面跟随 Codex Computer Use 指针" width="280"> | <img src=".github/images/demo-agent-looks.gif" alt="66 根据不同 Agent 切换不同穿搭" width="280"> | <img src=".github/images/demo-ai-action.gif" alt="用一句话为小白画新动作" width="280"> |
-| [Codex 宠物鼠标](integrations/README.md#让宠物跟随-codex-指针) | [Agent 穿搭](integrations/README.md#给同一只宠物设置不同的-agent-穿搭) | [AI 画动作与网页嵌入](integrations/portable/README.md) |
+| <img src=".github/images/demo-codex-pointer.gif" alt="Pet following Codex Computer Use cursor on macOS" width="280"> | <img src=".github/images/demo-agent-looks.gif" alt="Pet automatically switching outfits per AI agent" width="280"> | <img src=".github/images/demo-ai-action.gif" alt="Custom AI-generated pet action playback" width="280"> |
+| [Codex Pet Cursor](integrations/README.md#2-codex-pet-cursor) | [Agent Outfits](integrations/README.md#1-per-agent-outfits) | [AI Actions & Web Embed](integrations/portable/README.md) |
 
-## 一起过一天
+## Spend a day together
 
-- **工作时**　按[互联指南](integrations/README.md)接入 Codex、Claude Code 或其他 MCP 助手。点宠物耳边的气泡看任务进度、回答问题、追加要求。可给每个助手配一套专属穿搭。
-- **休息时**　按 **Option + P**（Mac）或 **Alt + P**（Windows）打开玩耍盘，选泡泡、羽毛或网球。按 **Esc** 收起玩具。
-- **分享时**　在 Mac 的宠物档案里做表情包、[画新动作](macOS/README.md#给它添个动作)，或[把它放进网站或应用](integrations/portable/README.md)。
+- **At work** — [Connect an agent](integrations/README.md) to see progress, answer questions and add instructions. The local bridge is off by default. You can pick a different outfit for each agent.
+- **On a break** — Press **Option + P** on Mac or **Alt + P** on Windows to play with bubbles, a feather or a tennis ball. Press **Esc** to put the toys away.
+- **When sharing** — Make stickers, draw an action or [export a pet for the web](integrations/portable/README.md).
 
-Mac 默认跟随系统语言（中文系统显示中文，其他系统显示英文），也可在「设置 → 桌面偏好」手动切换中文或 English。
+On macOS, Pawside follows the system language automatically (Chinese on Chinese systems, English everywhere else), and you can override it anytime in **Settings → Desktop**.
 
-## 开发导航
+## Build from Source
 
-| 想做什么 | 从这里开始 |
+### macOS (Apple Silicon, macOS 14+)
+
+Install the Xcode Command Line Tools and Python 3.9 or later. Run the following commands in Terminal.
+
+```bash
+git clone https://github.com/codephage2020/Pawside.git
+cd Pawside
+bash macOS/package.sh
+open .desktop-build/macOS/Pawside-macOS-arm64.dmg
+```
+
+Quit any running copy of Pawside before installing the new one. The local build uses an ad hoc signature. See the [distribution guide](macOS/README.md#developer-id-signing--apple-notarization) for Developer ID signing and notarization. Run `bash scripts/ci-macos.sh --release` on an Apple silicon Mac to test the mounted image.
+
+To build the standalone `paw` CLI and MCP server with SwiftPM, run the following command.
+
+```bash
+swift build --product paw
+```
+
+### Windows (x64)
+
+See the [Windows Build Guide](windows/README.md#build-from-source) (`bash scripts/ci-windows.sh` on Windows x64, or `bash windows/build/package-glass.sh` for cross-compilation on macOS with Zig, NSIS, and Go).
+
+## Repository Map
+
+| Area | Entry Points |
 | --- | --- |
-| 构建 Mac 版 | [构建与发布](macOS/README.md) · [SwiftUI 与 AppKit 源码](macOS/Sources/) |
-| 构建 Windows 版 | [构建指南](windows/README.md) · [Win32 与 WebView2 源码](windows/src/) |
-| 查看两端共用的代码和素材 | [接球模拟](work/Fetch.cpp) · [动作图](work/Portraits/) · [草地](work/Meadow/) · [声音](voice/) |
-| 开发插件 | [插件市场](plugin/README.md) · [开发指南](plugin/CONTRIBUTING.md) · [PawKit](plugin/pawkit.py) |
-| 查看测试与发布流程 | [测试](tests/) · [构建脚本](scripts/) · [Mac mini CI](https://github.com/codephage2020/Pawside/actions/workflows/mac-mini.yml) · [Windows x64 CI](https://github.com/codephage2020/Pawside/actions/workflows/windows.yml) |
+| macOS App (SwiftUI + AppKit) | [macOS/README.md](macOS/README.md) · [macOS/Sources/](macOS/Sources/) · [macOS/package.sh](macOS/package.sh) |
+| Windows App (Win32 + WebView2 + Go) | [windows/README.md](windows/README.md) · [windows/src/](windows/src/) · [windows/bridge/](windows/bridge/) |
+| Local AI Bridge, CLI & MCP | [tools/paw-cli/](tools/paw-cli/) · [integrations/PROTOCOL.md](integrations/PROTOCOL.md) · [integrations/README.md](integrations/README.md) |
+| Web / WebView Portable Embed | [integrations/portable/README.md](integrations/portable/README.md) · [integrations/portable/paw.js](integrations/portable/paw.js) |
+| Shared C++ Physics & Voice DSP | [work/Fetch.cpp](work/Fetch.cpp) · [voice/Voice.cpp](voice/Voice.cpp) |
+| Declarative Plugins | [plugin/README.md](plugin/README.md) · [plugin/pawkit.py](plugin/pawkit.py) · [plugin/schema.json](plugin/schema.json) |
+| Tests & CI | [tests/](tests/) · [scripts/](scripts/) · [macOS CI](.github/workflows/mac-mini.yml) · [Windows CI](.github/workflows/windows.yml) |
 
-Mac 在「设置 → 插件」中管理插件，Windows 按 **Ctrl + 7** 进入「AI 互联 → 插件市场」。本机连接默认关闭，开启前请阅读[隐私说明](integrations/README.md#隐私和断开)。
+## Feedback & License
 
-欢迎在 [Issues](https://github.com/codephage2020/Pawside/issues) 反馈问题或提出建议。创建 Pull Request 的权限仅向仓库协作者开放。
-
-## 许可协议
-
-本仓库采用**代码与素材分离许可**：源码、构建脚本、测试与文档遵循 **MIT License**；原创角色原画、草坪背景、预渲染换装素材、声音录制与品牌标识保留所有权利（仅允许随本软件个人非商业使用）。详见 [LICENSE](LICENSE)。
+- Bug reports and ideas are welcome in [Issues](https://github.com/codephage2020/Pawside/issues) (PRs are currently limited to repository collaborators).
+- **Dual License**: Source code, scripts, tests, and documentation are licensed under the **MIT License**. Original character artwork, backgrounds, pre-rendered outfits, voice recordings, and brand assets are **All Rights Reserved** (permitted for personal, non-commercial use with this software). See [LICENSE](LICENSE) for details.

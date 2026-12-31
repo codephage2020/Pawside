@@ -1,31 +1,31 @@
-name: 报告问题
-description: 安装失败、桌宠行为异常或其他使用问题
+name: Bug Report
+description: Report an installation failure, unexpected pet behavior, or another issue
 labels: ["bug"]
 body:
   - type: dropdown
     id: environment
     attributes:
-      label: 在哪里遇到问题？
+      label: Where did this happen?
       options:
-        - Mac 预览版
-        - Mac 源码构建
-        - Windows 安装版
-        - Windows 便携版
-        - 构建或打包工具
-        - 插件市场或 PawKit
-        - 其他
+        - macOS Preview
+        - macOS Source Build
+        - Windows Installer
+        - Windows Portable
+        - Build or Packaging Scripts
+        - Plugin Market or PawKit
+        - Other
     validations:
       required: true
   - type: textarea
     id: details
     attributes:
-      label: 你做了什么，接着发生了什么？
-      description: 这里的内容会公开。贴图或日志前，请遮住账号、私人路径和密钥。
-      placeholder: 例如，按 Option + P 选择网球，甩动鼠标后，球停在了屏幕边缘。
+      label: What happened? (English or 中文 welcome)
+      description: Issues are public. Please redact personal paths, account names, and API keys before posting logs or screenshots.
+      placeholder: Example — Pressed Option + P to throw the tennis ball, and it got stuck at the screen edge.
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: 系统和爪爪版本（选填）
-      placeholder: 例如，macOS 15.5，Mac 预览版 1
+      label: OS and Pawside version (optional)
+      placeholder: Example — macOS 15.5, macOS Preview 1
