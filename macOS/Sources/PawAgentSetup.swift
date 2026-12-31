@@ -4,17 +4,20 @@ import Darwin
 /// External tools run only for an explicit check or confirmed registration, without a shell.
 struct PawAgentSetup: Sendable {
     enum Host: String, Identifiable, CaseIterable, Sendable {
-        case codex = "Codex", claude = "Claude Code", other = "其他 MCP", ime = "输入法与快捷指令"
+        case codex = "Codex", claude = "Claude Code", dsh = "dsh", other = "其他 MCP", ime = "输入法与快捷指令"
         var id: Self { self }
         var executable: String? {
             switch self {
             case .codex: return "codex"
             case .claude: return "claude"
+            case .dsh: return "dsh"
             case .other, .ime: return nil
             }
         }
         func removal(using registration: Result?) -> String? {
-            guard let registration, let url = registration.registeredTool, url.lastPathComponent == executable else { return nil }
+            guard self != .dsh,
+                  let registration, let url = registration.registeredTool,
+                  url.lastPathComponent == executable else { return nil }
             let flags = self == .claude ? "--scope user " : ""
             let prefix = PawAgentSetup.launcherBin(url).map {
                 "PATH=" + PawAgentSetup.quote("/usr/bin:/bin:/usr/sbin:/sbin:" + $0) + ":\"$PATH\" "
@@ -155,6 +158,7 @@ struct PawAgentSetup: Sendable {
 
     // All subprocess methods are called from a detached utility task.
     func register(_ host: Host, executable: URL) -> Result {
+        guard host != .dsh else { return .failed }
         guard let tool = host.executable, executable.lastPathComponent == tool,
               FileManager.default.isExecutableFile(atPath: executable.path),
               (try? executable.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == false,
@@ -172,7 +176,7 @@ struct PawAgentSetup: Sendable {
     }
 
     func configuration(_ host: Host, hooks: Bool = false) -> String? {
-        guard host != .ime, !hooks || host.executable != nil else { return nil }
+        guard host != .ime, host != .dsh, !hooks || host.executable != nil else { return nil }
         let format = hooks ? (host == .codex ? "codex-hooks" : "claude-hooks") : (host == .codex ? "codex" : "mcp")
         guard let reply = run(URL(fileURLWithPath: cliPath), ["config", format]),
               reply.code == 0, !reply.out.isEmpty else { return nil }

@@ -188,6 +188,9 @@ final class AppState: ObservableObject {
     let inboxDrafts = PawInboxDrafts()
     @Published var setupHost: PawAgentSetup.Host = .codex
     @Published var setupResults: [PawAgentSetup.Host: PawAgentSetup.Result] = [:]
+    @Published var dshTool: URL? = AppState.loadDshTool() {
+        didSet { AppState.saveDshTool(dshTool) }
+    }
     @Published var codexDesktop: PawCodexSetup.Result?
     @Published var codexGuidance: PawCodexSetup.Guidance?
     @Published var registrationPending = false
@@ -198,6 +201,30 @@ final class AppState: ObservableObject {
     @Published var pluginImportURL: URL?
     @Published var pluginMarketID: String?
     @Published var pluginSettingsID: String?
+
+    private static let dshToolKey = "paw.dsh.toolPath"
+
+    private static func loadDshTool() -> URL? {
+        guard let path = UserDefaults.standard.string(forKey: dshToolKey) else { return nil }
+        let url = URL(fileURLWithPath: path)
+        guard validDshTool(url) else { return nil }
+        return url
+    }
+
+    private static func saveDshTool(_ url: URL?) {
+        let defaults = UserDefaults.standard
+        guard let url, validDshTool(url) else {
+            defaults.removeObject(forKey: dshToolKey)
+            return
+        }
+        defaults.set(url.path, forKey: dshToolKey)
+    }
+
+    private static func validDshTool(_ url: URL) -> Bool {
+        url.lastPathComponent == "dsh"
+            && FileManager.default.isExecutableFile(atPath: url.path)
+            && (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == false
+    }
 
     var bridgeNotice: String {
         if pendingAskCount > 0 { return PawL10n.tr("\(pendingAskCount) 个问题等你回复", "Questions waiting for you (\(pendingAskCount))") }

@@ -1,0 +1,13 @@
+- insert:
+    - id: pawside-dsh
+      name: './index.js'
+
+    - id: pawside-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: pawside
+        transport: stdio
+        command: /Applications/爪爪.app/Contents/MacOS/paw
+        args: [mcp, --source, dsh]
+        failOnStartupError: false
+        toolCallTimeoutMs: 620000

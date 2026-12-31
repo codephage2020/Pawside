@@ -78,6 +78,7 @@ paw_preview_prepare() {
 bridge_files=(
     integrations/portable/{paw.js,live.js,index.html,pet.html,README.md}
     integrations/{README.md,PROTOCOL.md,SKILL.md,claude-code-hooks.json,codex-hooks.json,codex-desktop.json,mcp-config.json,hammerspoon-paw.lua}
+    integrations/dsh/pawside-dsh/{package.json,cordis.patch.yml,index.js,README.md}
     integrations/plugins/{README.md,writer.pawplugin,notes.pawplugin,terminal.pawplugin,preview.pawplugin,finder.pawplugin,reminders.pawplugin}
     plugin/{pawkit.py,schema.json,README.md,CONTRIBUTING.md}
     plugin/packages/studio.codex/1.0.0.pawplugin
@@ -108,10 +109,29 @@ paw_preview_compile() {
         voice/VoicePanel.swift voice/Voices.swift "$stage/Voice.o" "$stage/Fetch.o" -lc++ -o "$base/MacOS/Pawside"
 
     local file
-    mkdir -p "$base/Resources/Integrations/"{plugins,developer,portable}
+    mkdir -p "$base/Resources/Integrations/"{plugins,developer,portable,dsh/pawside-dsh}
     for file in "${bridge_files[@]}"; do
         cp -X "$file" "$base/Resources/$(bridge_resource "$file")"
     done
+    local plugin_paw="$base/MacOS/paw"
+    if [[ "${PAW_LITE_STAGE_ONLY:-0}" == 0 ]]; then
+        plugin_paw="/Applications/爪爪.app/Contents/MacOS/paw"
+    fi
+    python3 - "$base/Resources/Integrations/dsh/pawside-dsh/cordis.patch.yml" "$plugin_paw" <<'PYTHON'
+import json
+import re
+import sys
+from pathlib import Path
+
+patch = Path(sys.argv[1])
+text = patch.read_text(encoding="utf-8")
+pattern = re.compile(r"(?m)^(\s*command:\s*).+$")
+matches = pattern.findall(text)
+if len(matches) != 1 or "serverName: pawside" not in text:
+    raise SystemExit("dsh bundle patch must contain one pawside MCP command")
+replacement = matches[0] + json.dumps(sys.argv[2], ensure_ascii=False)
+patch.write_text(pattern.sub(lambda _: replacement, text, count=1), encoding="utf-8")
+PYTHON
     swiftc -target "$target" -O -file-prefix-map "$paw_root=." tools/paw-cli/*.swift -o "$base/MacOS/paw"
     paw_sign_code "$base/MacOS/paw"
 
@@ -134,6 +154,22 @@ paw_preview_verify() {
     codesign --verify --strict "$base/MacOS/paw"
     [[ $(lipo -archs "$base/MacOS/paw") == arm64 ]] || paw_fail "互联工具架构错误"
     "$base/MacOS/paw" --version | grep -q '^paw ' || paw_fail "互联工具自检失败"
+    local plugin_paw="$base/MacOS/paw"
+    if [[ "${PAW_LITE_STAGE_ONLY:-0}" == 0 ]]; then
+        plugin_paw="/Applications/爪爪.app/Contents/MacOS/paw"
+    fi
+    python3 - "$base/Resources/Integrations/dsh/pawside-dsh/cordis.patch.yml" "$plugin_paw" <<'PYTHON'
+import json
+import re
+import sys
+from pathlib import Path
+
+text = Path(sys.argv[1]).read_text(encoding="utf-8")
+commands = re.findall(r"(?m)^\s*command:\s*(.+)$", text)
+expected = json.dumps(sys.argv[2], ensure_ascii=False)
+if commands != [expected] or "serverName: pawside" not in text:
+    raise SystemExit("dsh bundle MCP command does not match the Pawside app")
+PYTHON
     # 仅随附三只伙伴、草坪、图标和上述互联文件。
     local actual expected
     actual=$(cd "$base/Resources" && find . -type f | LC_ALL=C sort)
@@ -181,11 +217,14 @@ from pathlib import Path
 # Check the final signed bundle, including the native executable and artwork.
 contents = Path(sys.argv[1]).parents[1]
 local_paths = (os.fsencode(Path.home()) + b"/", os.fsencode(Path.cwd()) + b"/")
+bundled_dsh_patch = contents / "Resources/Integrations/dsh/pawside-dsh/cordis.patch.yml"
 for path in contents.rglob("*"):
     if path.is_symlink():
         sys.exit("Unexpected link in app bundle: " + str(path.relative_to(contents)))
     if path.is_file():
         data = path.read_bytes()
+        if os.environ.get("PAW_LITE_STAGE_ONLY") == "1" and path == bundled_dsh_patch:
+            data = data.replace(str(contents / "MacOS/paw").encode(), b"")
         if any(prefix in data for prefix in local_paths):
             sys.exit("Local build path in " + str(path.relative_to(contents)))
 print("App bundle contains no local build paths or symlinks", flush=True)

@@ -633,6 +633,8 @@ extension Family {
             precondition(actions.items.contains { $0.title.contains(PawL10n.tr("AI 互联", "AI Hub")) })
             precondition(self.appState.bridgeHub === self.bridgeHub && !self.bridgeHub.settings.enabled)
             precondition(SettingsTab.allCases == [.desktop, .ai, .plugins, .maker])
+            precondition(PawAgentSetup.Host.allCases.contains(.dsh))
+            precondition(PawBridgePaths.bundledDshPluginURL != nil)
         }
         print("Free AI hub, plugins and opt-in connection OK")
         print("144 portrait frames + 36 extra poses for all three, trio selection and clean menu OK")

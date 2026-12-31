@@ -848,6 +848,8 @@ private struct PawConnectionGuide: View {
                 if host == .ime { inputGuide }
                 else if host == .codex {
                     PawCodexDesktopGuide(state: state, hub: hub, setup: setup, activity: activity)
+                } else if host == .dsh {
+                    PawDshGuide(state: state, hub: hub, setup: setup)
                 } else { agentGuide(activity: activity) }
                 DisclosureGroup(isExpanded: $details) {
                     VStack(alignment: .leading, spacing: 10) {
@@ -859,7 +861,7 @@ private struct PawConnectionGuide: View {
                             .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                         PawFlowLayout(spacing: 10, lineSpacing: 10) {
                             copyButton("复制工具路径", setup.cliPath)
-                            if host != .ime {
+                            if host != .ime && host != .dsh {
                                 if host != .other {
                                     if results[host]?.succeeded ?? (activity != nil) {
                                         Button("核对并添加…") {
@@ -897,7 +899,11 @@ private struct PawConnectionGuide: View {
                         if host == .claude {
                             note("自动进度可按需合并到 ~/.claude/settings.json。助手会把事件交给本机工具，桌宠只显示简短状态。保留已有配置，按助手提示确认信任。")
                         }
-                        note("移动爪爪后，请同步更新工具路径。关闭连接会保留配置。移除时，请在助手里核对并删除自己添加的爪爪配置。")
+                        if host == .dsh {
+                            note("插件由上方管理。移动爪爪后，请在对应 profile 更新插件链接；MCP 的命令路径可在该 profile 的 patch 中核对。关闭连接会保留 profile 中的插件。")
+                        } else {
+                            note("移动爪爪后，请同步更新工具路径。关闭连接会保留配置。移除时，请在助手里核对并删除自己添加的爪爪配置。")
+                        }
                     }.padding(.top, 10)
                 } label: {
                     Text("工具路径与手动配置").font(.system(size: 12.5, weight: .medium))

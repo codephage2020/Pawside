@@ -102,6 +102,9 @@
 !/integrations/codex-desktop.json
 !/integrations/mcp-config.json
 !/integrations/hammerspoon-paw.lua
+!/integrations/dsh/
+/integrations/dsh/*
+!/integrations/dsh/pawside-dsh/
 !/integrations/plugins/
 /integrations/plugins/*
 !/integrations/plugins/README.md
@@ -168,6 +171,8 @@
 !/tests/PetMaker.swift
 !/tests/pet-maker.sh
 !/tests/mac-signing.sh
+!/tests/PawDshSetupCheck.swift
+!/tests/paw-dsh-setup.sh
 
 # Never stage local environments, recordings, signing keys or build output.
 .DS_Store

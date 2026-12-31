@@ -480,6 +480,19 @@ enum PawBridgePaths {
         }
         return "/Applications/爪爪.app/Contents/MacOS/paw"
     }
+
+    static var bundledDshPluginURL: URL? {
+        guard let resources = Bundle.main.resourceURL else { return nil }
+        let directory = resources.appendingPathComponent("Integrations/dsh/pawside-dsh", isDirectory: true)
+        let files = ["package.json", "cordis.patch.yml", "index.js"]
+        let fm = FileManager.default
+        guard files.allSatisfy({ name in
+            var isDirectory: ObjCBool = false
+            let path = directory.appendingPathComponent(name).path
+            return fm.fileExists(atPath: path, isDirectory: &isDirectory) && !isDirectory.boolValue
+        }) else { return nil }
+        return directory
+    }
 }
 
 enum PawBridgeJSON {
