@@ -264,6 +264,7 @@ SWIFT
 
 swiftc -target "$target" -parse-as-library -Onone \
     "$root/macOS/Sources/PawBridgeModels.swift" \
+    "$root/macOS/Sources/PawBridgeThinClient.swift" \
     "$root/macOS/Sources/PawCodexTasks.swift" "$root/macOS/Sources/PawCodexSteering.swift" "$root/macOS/Sources/PawBridgeRuntime.swift" "$root/macOS/Sources/PawBridgePlugins.swift" \
     "$root/macOS/Sources/PawBridgeServer.swift" \
     "$tmp/BridgeHost.swift" \

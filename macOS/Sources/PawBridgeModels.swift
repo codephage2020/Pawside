@@ -478,7 +478,7 @@ enum PawBridgePaths {
     }
 
     static var thinClientURL: URL {
-        PawBridgeThinClient.entryURL(in: supportDir)
+        supportDir.appendingPathComponent("bin/paw")
     }
 
     static var credentialsDir: URL {
