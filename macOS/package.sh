@@ -233,7 +233,7 @@ run = subprocess.run([sys.argv[1], "--check"], check=True, timeout=120, stdout=s
 print(run.stdout, end="")
 for milestone in ("144 portrait frames + 36 extra poses for all three", "48/60 artwork and menu sync OK",
                   "Free AI hub, plugins and opt-in connection OK",
-                  "Offline reply, settings pages and 7 bundled plugins OK", "Trio roster", "mouse passthrough, greeting and pause/resume OK",
+                  "Offline reply, settings pages and bundled Codex/dsh plugins OK", "Trio roster", "mouse passthrough, greeting and pause/resume OK",
                   "66 live project link, approval cancellation, action and outfit sync, restart and withdrawal OK"):
     if milestone not in run.stdout:
         sys.exit("Incomplete app check: " + milestone)

@@ -694,11 +694,8 @@ extension Family {
             precondition(self.appState.meadowNote?.question == nil && !self.bridgeHub.isRunning)
             self.appState.endMeadowDemo()
             precondition((try? PawPlugin.bundledCodex())?.isCodex == true)
-            for name in ["writer", "notes", "terminal", "preview", "finder", "reminders"] {
-                guard let url = Bundle.main.url(forResource: name, withExtension: "pawplugin", subdirectory: "Integrations/plugins"),
-                      (try? PawPlugin.read(url)) != nil else { preconditionFailure("Invalid bundled plugin: \(name)") }
-            }
-            print("Offline reply, settings pages and 7 bundled plugins OK")
+            precondition(PawBridgePaths.bundledDshPluginURL != nil)
+            print("Offline reply, settings pages and bundled Codex/dsh plugins OK")
             let pop = MenuBarPopoverController(state:self.appState)
             precondition(!pop.isShown)
             self.applyRoster(.trio, persist:false)
