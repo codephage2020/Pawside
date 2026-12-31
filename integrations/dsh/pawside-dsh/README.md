@@ -4,24 +4,42 @@
 
 ## 推荐安装：爪爪 App
 
-macOS 版爪爪内置了 `pawside-dsh`。打开 **设置 → AI 互联 → 连接其他应用 → dsh**：
+macOS 版爪爪内置了 `pawside-dsh`，并把它作为离线种子放进由爪爪管理的稳定目录：
+
+```text
+~/Library/Application Support/Pawside/dsh/pawside-dsh
+```
+
+打开 **设置 → AI 互联 → 连接其他应用 → dsh**：
 
 1. 需要时点 **更改…** 选择 `dsh` 命令行工具，爪爪会记住这个位置。
-2. 在 `web`、`acp` 或其他自建 profile 旁点 **安装**。爪爪会执行 `dsh plugin --profile <profile> add link:<内置插件目录>`，再读取 `package.json` 核对依赖和 bundle 登记都已生效。
-3. 已启用但指向旧仓库或旧 App 的 profile 会显示 **更新链接**。它会先移除再从当前爪爪重新安装，并把链接指向当前 App 内置的插件。
-4. **修复** 用于补齐缺失的依赖或 bundle 登记、修复失效链接。缺少依赖时直接补回依赖；需要重装时先移除再安装。每次操作都会重新读取 profile 核对最终状态。
-5. **移除** 会删除这个 profile 中的 `pawside-dsh` 依赖和 bundle 登记，其他插件与设置会保留。
+2. 在 `web`、`acp` 或其他自建 profile 旁点 **安装**。爪爪会执行 `dsh plugin --profile <profile> add link:<管理目录>`，再读取 `package.json` 核对依赖和 bundle 登记都已生效。
+3. 页面显示当前插件版本。点 **检查更新** 从官方发布入口读取 `latest.json`；有新版时点 **安装 vX**。爪爪会下载对应 tarball，核对大小与 SHA-256，安全解开后检查包名、版本和文件清单，再原子替换管理目录。校验或写入失败时旧版本保持不变。
+4. 已启用但指向旧仓库或旧 App 内置目录的 profile 会显示 **更新链接**。点一次即可迁到稳定目录，后续插件升级无需再次安装。
+5. **修复** 用于补齐缺失的依赖或 bundle 登记、修复失效链接。缺少依赖时直接补回依赖；需要重装时先移除再安装。每次操作都会重新读取 profile 核对最终状态。
+6. **移除** 会删除这个 profile 中的 `pawside-dsh` 依赖和 bundle 登记，其他插件与设置会保留。
 
-`desktop` profile 由 DSH Desktop 管理。点该行的 **复制插件目录**，再到 DSH Desktop 的插件页选择本地插件目录并粘贴这个路径。爪爪会直接读取并显示 DSH Desktop 写入的安装状态。
+`desktop` profile 由 DSH Desktop 管理。点该行的 **复制插件目录**，会复制稳定管理目录；再到 DSH Desktop 的插件页选择本地插件目录并粘贴这个路径。之后在爪爪里安装插件更新，这个目录也会原地更新。
 
-安装、更新或移除后，新开一轮 dsh 会话或重启宿主后生效。升级爪爪后，指向 App 内置目录的 profile 会直接使用新版本资源；从旧仓库链接迁移时使用 **更新链接**。
+安装、更新或移除后，新开一轮 dsh 会话或重启宿主后生效。首次使用时，爪爪把 App 内置版本复制到管理目录；已经存在的有效管理目录会保留，离线也能使用。
+
+## 独立发布
+
+插件版本以 `integrations/dsh/pawside-dsh/package.json` 的 `version` 为准。修改插件后，先增加版本号，再把改动推送到 `main`。`.github/workflows/dsh-plugin.yml` 会运行插件测试、打包并发布：
+
+- 不可变版本 release：`pawside-dsh-v<version>`，包含 `pawside-dsh-<version>.tgz` 与 `SHA256SUMS`。
+- 固定滚动入口：`pawside-dsh-latest/latest.json`，包含版本、下载地址、大小、SHA-256 与兼容标记。
+
+同一版本号的内容发生变化时，打包脚本会失败并要求增加版本号，保证已发布制品不可变。插件升级沿用现有 App 管理界面和更新器，发布插件无需重新构建主程序。
+
+`latest.json` 的 `apiVersion` 描述清单格式，`compat` 描述插件与 Pawside 事件/MCP 协议的兼容代际。当前两者都是 `1`。App 只接受自己支持的兼容代际；底层协议契约改变时，需要同时发布支持新代际的主程序。
 
 ## 命令行安装
 
-也可以把 App 内置或当前仓库中的插件直接链接进目标 profile：
+普通用户可把爪爪管理的稳定目录链接进目标 profile：
 
 ```bash
-DSH_PLUGIN="/Applications/爪爪.app/Contents/Resources/Integrations/dsh/pawside-dsh"
+DSH_PLUGIN="$HOME/Library/Application Support/Pawside/dsh/pawside-dsh"
 dsh plugin --profile web add "link:$DSH_PLUGIN"
 dsh plugin --profile acp add "link:$DSH_PLUGIN"
 dsh --profile web --dump-config | grep -E 'pawside-dsh|pawside-mcp'
@@ -29,7 +47,7 @@ dsh --profile web --dump-config | grep -E 'pawside-dsh|pawside-mcp'
 
 源码开发时把 `DSH_PLUGIN` 指向当前仓库的 `integrations/dsh/pawside-dsh` 即可。`dsh plugin` 会识别包内的 `dsh.bundle` 并自动启用 bundle。已有会话需新开一轮或重启宿主后加载插件。
 
-正式安装包默认放在 `/Applications/爪爪.app`，bundle 的 MCP command 使用 `/Applications/爪爪.app/Contents/MacOS/paw`。App 内的 hooks、`/paw` 命令和提问会优先使用同包 `Contents/MacOS/paw`；从源码链接时优先使用仓库工作区的 App。其他安装位置可在 profile 的 patch 中覆盖插件配置和 MCP command。dsh 的 patch 会整体替换条目的 `config`，覆盖 `pawside-mcp` 时需要保留全部字段：
+正式安装包默认放在 `/Applications/爪爪.app`，发布 tarball 的 MCP command 使用 `/Applications/爪爪.app/Contents/MacOS/paw`。爪爪把插件写入管理目录时会把 command 重写为当前 `paw` 的绝对路径，因此移动 App 或从其他位置运行爪爪后，重新检查更新或更新链接即可刷新路径。App 内的 hooks、`/paw` 命令和提问会优先使用当前 `paw`。dsh 的 patch 会整体替换条目的 `config`，覆盖 `pawside-mcp` 时需要保留全部字段：
 
 ```yaml
 - id: pawside-dsh
@@ -74,6 +92,11 @@ dsh --profile web --dump-config | grep -E 'pawside-dsh|pawside-mcp'
 cd integrations/dsh/pawside-dsh
 node --check index.js
 node test.mjs
+
+cd ../../..
+python3 -IB -m unittest discover -s tests -p 'test_package_dsh_plugin.py'
+bash tests/paw-dsh-store.sh
+bash tests/paw-dsh-setup.sh
 ```
 
 测试覆盖事件字段、重复步骤去重、上下文注入、Stop 续接、中断、模型与压缩状态、错误状态、子代理归属、单次 SessionEnd、原生审批委派、Paw 提问回退以及 `/paw` 命令。真实 Paw 验证可执行：

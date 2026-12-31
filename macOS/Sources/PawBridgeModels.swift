@@ -473,6 +473,10 @@ enum PawBridgePaths {
         supportDir.appendingPathComponent("runtime.json")
     }
 
+    static var dshPluginInstallURL: URL {
+        supportDir.appendingPathComponent("dsh/pawside-dsh", isDirectory: true)
+    }
+
     static var bundledCLIPath: String {
         let exec = Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("paw").path
         if let exec, FileManager.default.isExecutableFile(atPath: exec) {

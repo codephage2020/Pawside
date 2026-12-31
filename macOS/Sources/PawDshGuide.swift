@@ -12,6 +12,12 @@ struct PawDshGuide: View {
     @PawViewState private var feedback: String?
     @PawViewState private var failed = false
     @PawViewState private var pending: Action?
+    @PawViewState private var pluginDir: URL?
+    @PawViewState private var pluginVersion: String?
+    @PawViewState private var availableUpdate: PawDshPluginStore.Update?
+    @PawViewState private var checkingUpdate = false
+    @PawViewState private var installingUpdate = false
+    @PawViewState private var loaded = false
 
     private struct Action: Identifiable {
         enum Kind: String, Sendable {
@@ -24,7 +30,6 @@ struct PawDshGuide: View {
         var id: String { profile.name + ":" + kind.rawValue }
     }
 
-    private var pluginDir: URL? { PawBridgePaths.bundledDshPluginURL }
     private var tool: URL? {
         [state.dshTool, setup.executableURL(.dsh)].compactMap { $0 }.first { url in
             url.lastPathComponent == "dsh"
@@ -33,13 +38,19 @@ struct PawDshGuide: View {
         }
     }
     private var worker: PawDshSetup { PawDshSetup(pluginDir: pluginDir) }
+    private var store: PawDshPluginStore {
+        PawDshPluginStore(installDir: PawBridgePaths.dshPluginInstallURL,
+                          bundledDir: PawBridgePaths.bundledDshPluginURL,
+                          pawBin: PawBridgePaths.bundledCLIPath)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
             note(PawL10n.tr("把 pawside-dsh 插件安装到 dsh profile，获得与 Codex 桌面端一致的进度、提问和补充指令联动。",
                             "Install pawside-dsh into a dsh profile for the same progress, questions and instructions as the Codex desktop integration."))
-            if pluginDir == nil {
+            pluginRow
+            if loaded && pluginDir == nil {
                 note(PawL10n.tr("当前爪爪缺少内置的 pawside-dsh 插件，请更新爪爪后重试。",
                                 "This copy of Pawside is missing the bundled pawside-dsh plugin. Update Pawside and try again."), issue: true)
             }
@@ -61,6 +72,97 @@ struct PawDshGuide: View {
         .alert(item: $pending) { action in alert(for: action) }
     }
 
+    private var pluginRow: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("pawside-dsh")
+                    .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                Text(pluginSummary)
+                    .font(.system(size: 12))
+                    .foregroundStyle(availableUpdate == nil ? PawTheme.muted : PawTheme.mint)
+            }
+            Spacer(minLength: 6)
+            if checkingUpdate || installingUpdate {
+                ProgressView().controlSize(.small)
+            } else {
+                Button(PawL10n.tr("检查更新", "Check for Updates")) { checkForUpdate() }
+                    .buttonStyle(PawSoftButtonStyle(compact: true)).fixedSize()
+                    .disabled(pluginDir == nil || refreshing || busy != nil)
+                if let availableUpdate {
+                    Button(PawL10n.tr("安装 v\(availableUpdate.version)", "Install v\(availableUpdate.version)")) {
+                        installUpdate(availableUpdate)
+                    }
+                    .buttonStyle(PawSoftButtonStyle(compact: true)).fixedSize()
+                    .disabled(refreshing || busy != nil)
+                }
+            }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .background(PawTheme.well, in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private var pluginSummary: String {
+        if let update = availableUpdate {
+            return PawL10n.tr("当前 v\(pluginVersion ?? "?") · 可更新到 v\(update.version)",
+                              "Installed v\(pluginVersion ?? "?") · v\(update.version) available")
+        }
+        if let pluginVersion { return PawL10n.tr("已安装 v\(pluginVersion)", "Installed v\(pluginVersion)") }
+        if loaded && pluginDir == nil { return PawL10n.tr("插件目录不可用", "Plugin directory unavailable") }
+        return PawL10n.tr("正在准备插件目录…", "Preparing the plugin directory…")
+    }
+
+    private func checkForUpdate() {
+        guard !checkingUpdate else { return }
+        let store = self.store
+        checkingUpdate = true
+        availableUpdate = nil
+        feedback = nil
+        failed = false
+        Task {
+            do {
+                let update = try await store.checkForUpdate()
+                availableUpdate = update
+                failed = false
+                feedback = update.map {
+                    PawL10n.tr("发现新版本 v\($0.version)。", "Version \($0.version) is available.")
+                } ?? PawL10n.tr("已是最新版本。", "You’re up to date.")
+            } catch let failure as PawDshPluginStore.Failure {
+                failed = true
+                feedback = updateFailure(failure)
+            } catch {
+                failed = true
+                feedback = PawL10n.tr("检查更新失败。", "Could not check for updates.")
+            }
+            checkingUpdate = false
+        }
+    }
+
+    private func installUpdate(_ update: PawDshPluginStore.Update) {
+        guard !installingUpdate else { return }
+        let store = self.store
+        installingUpdate = true
+        feedback = nil
+        failed = false
+        Task {
+            do {
+                try await store.install(update)
+                availableUpdate = nil
+                failed = false
+                feedback = PawL10n.tr("pawside-dsh 已更新到 v\(update.version)。新开一轮 dsh 会话或重启宿主后生效。",
+                                      "pawside-dsh is now v\(update.version). Start a new dsh session or restart the host.")
+            } catch let failure as PawDshPluginStore.Failure {
+                failed = true
+                feedback = updateFailure(failure)
+            } catch {
+                failed = true
+                feedback = PawL10n.tr("安装更新失败，现有版本已保留。", "The update failed; the installed version was kept.")
+            }
+            installingUpdate = false
+            state.showToast(feedback ?? "", error: failed)
+            await reload(keepFeedback: true)
+        }
+    }
+
     private var header: some View {
         HStack(spacing: 10) {
             Label(PawL10n.tr("DeepSeek Harness", "DeepSeek Harness"), systemImage: "terminal")
@@ -75,7 +177,7 @@ struct PawDshGuide: View {
                 Task { await reload() }
             }
             .buttonStyle(PawSoftButtonStyle(compact: true)).fixedSize()
-            .disabled(refreshing || busy != nil)
+            .disabled(refreshing || busy != nil || checkingUpdate || installingUpdate)
         }
     }
 
@@ -169,7 +271,7 @@ struct PawDshGuide: View {
     private func actionButton(_ title: String, profile: PawDshSetup.Profile, kind: Action.Kind) -> some View {
         Button(title) { pending = Action(kind: kind, profile: profile) }
             .buttonStyle(PawSoftButtonStyle(compact: true)).fixedSize()
-            .disabled(busy != nil || refreshing)
+            .disabled(busy != nil || refreshing || checkingUpdate || installingUpdate)
     }
 
     private func statusText(_ profile: PawDshSetup.Profile) -> String {
@@ -183,8 +285,8 @@ struct PawDshGuide: View {
             return profile.isDesktop
                 ? PawL10n.tr("已启用 · 由 DSH Desktop 管理", "Enabled · managed by DSH Desktop")
                 : worker.linksToBundledPlugin(profile)
-                    ? PawL10n.tr("已启用 · 使用爪爪内置插件", "Enabled · using Pawside’s bundled plugin")
-                    : PawL10n.tr("已启用 · 链接位置与当前爪爪不同", "Enabled · linked to a different Pawside location")
+                    ? PawL10n.tr("已启用 · 使用爪爪管理的插件目录", "Enabled · using Pawside’s managed plugin")
+                    : PawL10n.tr("已启用 · 链接位置与爪爪管理的插件目录不同", "Enabled · linked to a different plugin location")
         case .disabled:
             return PawL10n.tr("已安装，未启用", "Installed, not enabled")
         case .broken(.missingDependency):
@@ -213,18 +315,18 @@ struct PawDshGuide: View {
         switch action.kind {
         case .install:
             title = PawL10n.tr("安装到 \(name)？", "Install into \(name)?")
-            message = PawL10n.tr("将运行 dsh plugin --profile \(name) add link:\(path)，把爪爪内置的 pawside-dsh 插件链接进这个 profile。dsh 会以当前用户权限加载插件，其他插件会保留。",
-                                  "This runs dsh plugin --profile \(name) add link:\(path) to link Pawside’s bundled pawside-dsh plugin into this profile. dsh loads it with your user permissions, and other plugins stay unchanged.")
+            message = PawL10n.tr("将运行 dsh plugin --profile \(name) add link:\(path)，把爪爪管理的 pawside-dsh 插件链接进这个 profile。之后可在本页更新插件，其他插件会保留。",
+                                  "This runs dsh plugin --profile \(name) add link:\(path) to link Pawside’s managed pawside-dsh plugin into this profile. You can update it from this page, and other plugins stay unchanged.")
             confirm = PawL10n.tr("安装", "Install")
         case .updateLink:
             title = PawL10n.tr("更新 \(name) 的插件链接？", "Update the plugin link for \(name)?")
-            message = PawL10n.tr("将先移除再从当前爪爪内置目录重新安装 pawside-dsh，让这个 profile 跟随当前爪爪。其他插件会保留。",
-                                  "This removes and reinstalls pawside-dsh from the current copy of Pawside so this profile follows this app. Other plugins stay unchanged.")
+            message = PawL10n.tr("将先移除再从爪爪管理的插件目录重新安装 pawside-dsh，让这个 profile 跟随插件更新。其他插件会保留。",
+                                  "This removes and reinstalls pawside-dsh from Pawside’s managed plugin directory so this profile follows plugin updates. Other plugins stay unchanged.")
             confirm = PawL10n.tr("更新链接", "Update Link")
         case .repair:
             title = PawL10n.tr("修复 \(name)？", "Repair \(name)?")
-            message = PawL10n.tr("将按当前状态补齐缺失的依赖或 bundle 登记；需要重新安装时，会先移除再从爪爪内置目录安装 pawside-dsh。其他插件会保留。",
-                                  "This restores a missing dependency or bundle entry. When a reinstall is needed, it removes and reinstalls pawside-dsh from Pawside’s bundled copy. Other plugins stay unchanged.")
+            message = PawL10n.tr("将按当前状态补齐缺失的依赖或 bundle 登记；需要重新安装时，会先移除再从爪爪管理的插件目录安装 pawside-dsh。其他插件会保留。",
+                                  "This restores a missing dependency or bundle entry. When a reinstall is needed, it removes and reinstalls pawside-dsh from Pawside’s managed plugin directory. Other plugins stay unchanged.")
             confirm = PawL10n.tr("修复", "Repair")
         case .remove:
             title = PawL10n.tr("从 \(name) 移除？", "Remove from \(name)?")
@@ -276,8 +378,8 @@ struct PawDshGuide: View {
             return PawL10n.tr("已把 pawside-dsh 安装到 \(name)。新开一轮 dsh 会话或重启宿主后生效。",
                               "pawside-dsh is installed in \(name). Start a new dsh session or restart the host.")
         case .updateLink:
-            return PawL10n.tr("已把 \(name) 的 pawside-dsh 链接更新到当前爪爪。新开一轮 dsh 会话或重启宿主后生效。",
-                              "The pawside-dsh link in \(name) now uses the current copy of Pawside. Start a new dsh session or restart the host.")
+            return PawL10n.tr("已把 \(name) 的 pawside-dsh 链接更新到爪爪管理的插件目录。新开一轮 dsh 会话或重启宿主后生效。",
+                              "The pawside-dsh link in \(name) now uses Pawside’s managed plugin directory. Start a new dsh session or restart the host.")
         case .remove:
             return PawL10n.tr("已从 \(name) 移除 pawside-dsh。", "pawside-dsh was removed from \(name).")
         }
@@ -323,10 +425,54 @@ struct PawDshGuide: View {
             failed = false
         }
         refreshing = true
-        let worker = self.worker
-        let next = await Task.detached(priority: .utility) { worker.profiles() }.value
-        profiles = next
+        let store = self.store
+        let result = await Task.detached(priority: .utility) {
+            () -> (URL?, String?, [PawDshSetup.Profile], PawDshPluginStore.Failure?) in
+            do {
+                let directory = try store.prepare()
+                return (directory, store.installedVersion(),
+                        PawDshSetup(pluginDir: directory).profiles(), nil)
+            } catch let failure as PawDshPluginStore.Failure {
+                return (nil, nil, PawDshSetup(pluginDir: nil).profiles(), failure)
+            } catch {
+                return (nil, nil, PawDshSetup(pluginDir: nil).profiles(), .missingBundledPlugin)
+            }
+        }.value
+        pluginDir = result.0
+        pluginVersion = result.1
+        profiles = result.2
+        loaded = true
+        if let failure = result.3 {
+            failed = true
+            feedback = updateFailure(failure)
+        } else if let update = availableUpdate, update.version == pluginVersion {
+            availableUpdate = nil
+        }
         refreshing = false
+    }
+
+    private func updateFailure(_ failure: PawDshPluginStore.Failure) -> String {
+        switch failure {
+        case .missingBundledPlugin:
+            return PawL10n.tr("当前爪爪缺少内置的 pawside-dsh 插件，请更新爪爪后重试。",
+                              "This copy of Pawside is missing the bundled pawside-dsh plugin. Update Pawside and try again.")
+        case .invalidManifest, .invalidDownloadURL:
+            return PawL10n.tr("更新源返回的插件信息无效，请稍后重试。",
+                              "The update source returned invalid plugin information. Try again later.")
+        case .incompatible(let compat):
+            return PawL10n.tr("这个插件版本需要更新的爪爪（兼容标记 \(compat)）。请先更新爪爪。",
+                              "This plugin release needs a newer Pawside (compatibility \(compat)). Update Pawside first.")
+        case .network:
+            return PawL10n.tr("连不上更新源，请检查网络后重试。", "Could not reach the update source. Check your connection and try again.")
+        case .responseTooLarge:
+            return PawL10n.tr("更新包超出大小限制。", "The update package exceeds the size limit.")
+        case .checksumMismatch:
+            return PawL10n.tr("更新包校验失败，现有版本已保留。", "The update package failed verification; the installed version was kept.")
+        case .invalidArchive, .invalidPackage:
+            return PawL10n.tr("更新包内容无效，现有版本已保留。", "The update package is invalid; the installed version was kept.")
+        case .installFailed:
+            return PawL10n.tr("写入插件目录失败，现有版本已保留。", "Could not write the plugin directory; the installed version was kept.")
+        }
     }
 
     private func chooseProgram() {
@@ -350,7 +496,7 @@ struct PawDshGuide: View {
         guard let path = pluginDir?.path else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(path, forType: .string)
-        state.showToast(PawL10n.tr("已复制爪爪内置的 dsh 插件目录", "Copied Pawside’s bundled dsh plugin path"))
+        state.showToast(PawL10n.tr("已复制爪爪管理的 dsh 插件目录", "Copied Pawside’s managed dsh plugin path"))
     }
 
     private func note(_ text: String, issue: Bool = false) -> some View {
