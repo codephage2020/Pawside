@@ -17,8 +17,8 @@ RequestExecutionLevel user
 ; Keep existing preferences, uninstall registration and window discovery across upgrades.
 !define PROFILE_ID "PawTrio"
 !define APP_EXE "${APP_EN_NAME}.exe"
-!define APP_VERSION "1.0.0"
-!define APP_VERSION_FULL "1.0.0.0"
+!define APP_VERSION "0.1.0"
+!define APP_VERSION_FULL "0.1.0.0"
 !define APP_PUBLISHER "爪爪"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${PROFILE_ID}"
 !define RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"

@@ -4,7 +4,7 @@ import CryptoKit
 
 // MARK: - Constants & Metadata
 
-let kPawVersion = "1.0.0"
+let kPawVersion = "0.1.0"
 let kPawProtocolVersion = 1
 let modernMCPVersion = "2026-07-28"
 let legacyMCPVersions = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]

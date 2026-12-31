@@ -15,7 +15,7 @@
 
 ## Make a pet from photos on Mac
 
-[Download macOS Preview 1](https://github.com/codephage2020/Pawside/releases/tag/v1.0.0-preview.1) (or [build from source](#build-from-source)) on Apple Silicon (macOS 14+), then open the Pawside window.
+[Download macOS Preview 1](https://github.com/codephage2020/Pawside/releases/tag/v0.1.0-preview.1) (or [build from source](#build-from-source)) on Apple Silicon (macOS 14+), then open the Pawside window.
 
 1. Press **⌘N** or drag 1–4 photos of the same cat or dog into **My Pets**.
 2. Enter a name, confirm species and photo rights, and generate 48 poses using your own image API (APIMart / OpenAI compatible) or a local **Codex / Claude Code** agent. You can preview the first 12 poses before generating the rest.
@@ -29,8 +29,8 @@ API keys stay **in memory by default** unless you explicitly save them to a priv
 
 | Platform | Requirements | Download |
 | --- | --- | --- |
-| macOS Preview 1 | Apple Silicon, macOS 14+ | [DMG](https://github.com/codephage2020/Pawside/releases/download/v1.0.0-preview.1/Pawside-macOS-arm64.dmg) · [Install & Verify](macOS/README.md#local-verification--release-ci) |
-| Windows Preview 1 | Windows 10/11 x64, WebView2 | [Installer](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.1/Pawside-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.1/Pawside-Windows-x64-Portable.zip) · [Install & Verify](windows/README.md#install--verify) |
+| macOS Preview 1 | Apple Silicon, macOS 14+ | [DMG](https://github.com/codephage2020/Pawside/releases/download/v0.1.0-preview.1/Pawside-macOS-arm64.dmg) · [Install & Verify](macOS/README.md#local-verification--release-ci) |
+| Windows Preview 1 | Windows 10/11 x64, WebView2 | [Installer](https://github.com/codephage2020/Pawside/releases/download/windows-v0.1.0-preview.1/Pawside-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/codephage2020/Pawside/releases/download/windows-v0.1.0-preview.1/Pawside-Windows-x64-Portable.zip) · [Install & Verify](windows/README.md#install--verify) |
 
 The macOS preview uses an ad-hoc signature (not yet Apple-notarized), and the Windows preview is unsigned. Check downloads against the matching release's `SHA256SUMS` before opening.
 
