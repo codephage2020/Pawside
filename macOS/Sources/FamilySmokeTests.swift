@@ -28,20 +28,30 @@ extension Family {
             // the metadata path offline, including a display above the main one.
             func pointer(_ id: CGWindowID, _ x: CGFloat, _ y: CGFloat, size: CGFloat = 126,
                          owner: pid_t = 19, layer: Int = 0, shown: Bool = true,
-                         name: String = "") -> PawCodexHotspot? {
+                         name: String = "", sources: Set<pid_t> = [19]) -> PawCodexHotspot? {
                 let rect = CGRect(x: x - 63, y: y - 63, width: size, height: size)
                 return PawCodexHotspot(metadata: [
                     kCGWindowOwnerPID as String: owner, kCGWindowNumber as String: id,
                     kCGWindowLayer as String: layer, kCGWindowAlpha as String: 1.0, kCGWindowName as String: name,
                     kCGWindowIsOnscreen as String: shown, kCGWindowBounds as String: rect.dictionaryRepresentation
-                ], sources: [19])
+                ], sources: sources)
             }
             precondition(pointer(0, 1, 1) == nil && pointer(1, 1, 1, size: 128) == nil)
-            precondition(pointer(1, 1, 1, owner: 2) == nil && pointer(1, 1, 1, layer: 3) == nil)
+            precondition(pointer(1, 1, 1, owner: 2) == nil && pointer(1, 1, 1, layer: 5) == nil)
             precondition(pointer(1, 1, 1, shown: false) == nil)
             precondition(pointer(1, 1, 1, name: "Other") == nil)
             precondition(pointer(1, 1, 1, name: PawCodexHotspot.surfaceName) != nil)
             let a = pointer(1, 0, 0)!, b = pointer(2, 260, 580)!, moved = pointer(2, -360, -12)!
+            let stale = pointer(10, 40, 40)!
+            let floating = pointer(11, 80, 80, layer: Int(CGWindowLevelForKey(.floatingWindow)))!
+            let overlay = pointer(12, 120, 120, layer: Int(CGWindowLevelForKey(.overlayWindow)))!
+            let legacy = pointer(13, 160, 160, owner: 20, sources: [20])!
+            precondition(PawCodexHotspot.selectActive([stale, floating, overlay, legacy]) ==
+                         [floating, overlay, legacy])
+            var current = PawCodexMovement()
+            precondition(current.changes(in: [stale, floating]) == [floating])
+            let lateStale = pointer(14, 200, 200)!
+            precondition(current.changes(in: [floating, lateStale]).isEmpty)
             let displays = [CGRect(x: 0, y: 0, width: 900, height: 640),
                             CGRect(x: -400, y: 640, width: 1100, height: 720)]
             precondition(a.placement(displays: displays)?.below == true)

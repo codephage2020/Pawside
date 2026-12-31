@@ -21,7 +21,8 @@ struct PawCodexHotspot: Sendable, Equatable {
               let id = metadata[kCGWindowNumber as String] as? CGWindowID, id != kCGNullWindowID,
               metadata[kCGWindowIsOnscreen as String] as? Bool == true,
               let layer = metadata[kCGWindowLayer as String] as? Int,
-              layer == 0 || layer == Int(CGWindowLevelForKey(.overlayWindow)),
+              layer == 0 || layer == Int(CGWindowLevelForKey(.floatingWindow)) ||
+                  layer == Int(CGWindowLevelForKey(.overlayWindow)),
               let opacity = metadata[kCGWindowAlpha as String] as? Double, opacity > 0,
               let rectangle = metadata[kCGWindowBounds as String] as? NSDictionary,
               let bounds = CGRect(dictionaryRepresentation: rectangle as CFDictionary),
@@ -32,6 +33,14 @@ struct PawCodexHotspot: Sendable, Equatable {
         self.level = layer
         window = id
         point = CGPoint(x: bounds.midX, y: bounds.midY)
+    }
+
+    /// Long-lived helpers can retain faded cursor windows at normal level.
+    /// Prefer an owner's elevated surfaces and use normal windows only when
+    /// that helper has no floating or overlay cursor.
+    static func selectActive(_ samples: [Self]) -> [Self] {
+        let elevated = Set(samples.filter { $0.level > 0 }.map(\.owner))
+        return samples.filter { $0.level > 0 || !elevated.contains($0.owner) }
     }
 
     /// Old sessions can leave a transparent window at exactly the same
@@ -75,7 +84,6 @@ struct PawCodexHotspot: Sendable, Equatable {
 /// have faded. A change in z-order alone is not a new pointer movement.
 struct PawCodexMovement {
     private var previous = [CGWindowID: PawCodexHotspot]()
-    private var initialized = false
     private var active = Set<CGWindowID>()
     private var visible = Set<CGWindowID>()
 
@@ -89,16 +97,13 @@ struct PawCodexMovement {
                 active.formIntersection(visible)
             }
             for spot in samples { previous[spot.window] = spot }
-            // WindowServer can return several empty snapshots during wake.
-            // Baseline the first real batch, even after those empty reads.
-            if !samples.isEmpty { initialized = true }
         }
         var changed = [PawCodexHotspot]()
         for spot in samples {
             if let old = previous[spot.window], old.owner == spot.owner {
                 let returned = !visible.contains(spot.window) && active.contains(spot.window)
                 guard returned || old.point != spot.point || (old.level == 0 && spot.level > 0) else { continue }
-            } else if !initialized && spot.level == 0 { continue }
+            } else if spot.level == 0 { continue }
             active.insert(spot.window)
             changed.append(spot)
         }
@@ -157,8 +162,9 @@ private actor CodexPointerLocator {
             list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
                                               kCGNullWindowID) as? [[String: Any]]
         }
-        let samples = list?.compactMap { PawCodexHotspot(metadata: $0, sources: pids) } ?? []
-        known = samples.map(\.window)
+        let candidates = list?.compactMap { PawCodexHotspot(metadata: $0, sources: pids) } ?? []
+        known = candidates.map(\.window)
+        let samples = PawCodexHotspot.selectActive(candidates)
         return (samples, pids, refresh, mayObserve, mayListen)
     }
 }
