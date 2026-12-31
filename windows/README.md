@@ -4,7 +4,7 @@
 
 Native **Win32** desktop pet overlay with a **Microsoft Edge WebView2** console and a local **Go** AI bridge for **Windows 10 / 11 x64**. Includes the three built-in companions (Bai, 66, and Fantuan) with 48/60-frame artwork, outfits, GIF/JPG sticker maker, focus timer, high-refresh follow, plugin market, and local AI bridge.
 
-> Photo-to-pet generation is currently available on [macOS](../macOS/README.md#photo-to-pet-48-frames).
+> Photo-to-pet generation is currently available in [macOS Preview 1](https://github.com/codephage2020/Pawside/releases/tag/v1.0.0-preview.1) ([macOS Guide](../macOS/README.md#photo-to-pet-48-frames)).
 
 ## Install & Verify
 

@@ -15,7 +15,7 @@
 
 ## Make a pet from photos on Mac
 
-[Build from source](#build-from-source) on Apple Silicon (macOS 14+) or grab the upcoming unified preview from [Releases](https://github.com/codephage2020/Pawside/releases), then open the Pawside window.
+[Download macOS Preview 1](https://github.com/codephage2020/Pawside/releases/tag/v1.0.0-preview.1) (or [build from source](#build-from-source)) on Apple Silicon (macOS 14+), then open the Pawside window.
 
 1. Press **⌘N** or drag 1–4 photos of the same cat or dog into **My Pets**.
 2. Enter a name, confirm species and photo rights, and generate 48 poses using your own image API (APIMart / OpenAI compatible) or a local **Codex / Claude Code** agent. You can preview the first 12 poses before generating the rest.
@@ -25,12 +25,14 @@ API keys stay **in memory by default** unless you explicitly save them to a priv
 
 ## Try the Built-in Companions
 
-[Play with Bai, 66 and Fantuan in your browser](https://codephage2020.github.io/Pawside/#meadow) with zero installation. Fresh unified desktop previews are being prepared after this optimization pass; build locally anytime:
+[Play with Bai, 66 and Fantuan in your browser](https://codephage2020.github.io/Pawside/#meadow) with zero installation, or install a desktop preview:
 
-| Platform | Requirements | Guides |
+| Platform | Requirements | Download |
 | --- | --- | --- |
-| macOS | Apple Silicon, macOS 14+ | [macOS Guide & Build](macOS/README.md) · [Releases](https://github.com/codephage2020/Pawside/releases) |
-| Windows | Windows 10/11 x64, WebView2 | [Windows Guide & Build](windows/README.md) · [Releases](https://github.com/codephage2020/Pawside/releases) |
+| macOS Preview 1 | Apple Silicon, macOS 14+ | [DMG](https://github.com/codephage2020/Pawside/releases/download/v1.0.0-preview.1/Pawside-macOS-arm64.dmg) · [Install & Verify](macOS/README.md#local-verification--release-ci) |
+| Windows | Windows 10/11 x64, WebView2 | [Windows Guide & Build](windows/README.md#build-from-source) · [Releases](https://github.com/codephage2020/Pawside/releases) |
+
+The macOS preview uses an ad-hoc signature and has not yet been notarized by Apple. Check downloads against the matching release's `SHA256SUMS` before opening.
 
 <details>
 <summary>Preview the Windows console meadow (Day / Night)</summary>

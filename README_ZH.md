@@ -15,7 +15,7 @@
 
 ## 用照片制作桌宠（Mac）
 
-在搭载 Apple 芯片、运行 macOS 14 或以上版本的 Mac 上[从源码构建](macOS/README_ZH.md#从源码构建)（全新统一预览版即将发布于 [Releases](https://github.com/codephage2020/Pawside/releases)），打开爪爪小屋。
+在搭载 Apple 芯片、运行 macOS 14 或以上版本的 Mac 上下载 [Mac 预览版 1](https://github.com/codephage2020/Pawside/releases/tag/v1.0.0-preview.1)（或[从源码构建](macOS/README_ZH.md#从源码构建)），打开爪爪小屋。
 
 1. 按 **⌘N**，选择同一只猫狗的 1–4 张照片，或把照片拖到「毛孩子」。
 2. 填写名字，核对种类和照片使用权。用自己的生图 API 或能画图的助手绘制四组动作，共 48 个姿态；也可先预览第一组 12 个姿态再决定是否继续。
@@ -25,12 +25,14 @@ API 密钥默认仅保留在内存中，也可按需保存在受保护的本机�
 
 ## 体验内置桌宠
 
-[网页互动](https://codephage2020.github.io/Pawside/#meadow)使用小白、66 和饭团作为示例，无需安装即可试玩。全新双端统一预览版准备中，当前可直接从源码构建：
+[网页互动](https://codephage2020.github.io/Pawside/#meadow)使用小白、66 和饭团作为示例，无需安装即可试玩；也可下载桌面预览版：
 
-| 平台 | 系统要求 | 获取方式 |
+| 平台 | 系统要求 | 下载与安装 |
 | --- | --- | --- |
-| macOS | Apple 芯片，macOS 14+ | [构建与签名指南](macOS/README_ZH.md#从源码构建) · [Releases](https://github.com/codephage2020/Pawside/releases) |
+| Mac 预览版 1 | Apple 芯片，macOS 14+ | [DMG](https://github.com/codephage2020/Pawside/releases/download/v1.0.0-preview.1/Pawside-macOS-arm64.dmg) · [安装与校验](macOS/README_ZH.md#安装与使用) |
 | Windows | Windows 10 / 11 x64，WebView2 | [构建与校验指南](windows/README_ZH.md#在-windows-上构建) · [Releases](https://github.com/codephage2020/Pawside/releases) |
+
+Mac 预览版采用临时签名，尚未经过 Apple 公证，请核对同版本 `SHA256SUMS` 后运行。
 
 <details>
 <summary>查看 Windows 控制台中的内置示例</summary>

@@ -1,4 +1,4 @@
-[爪爪首页](../README_ZH.md) · [English](README.md) · [版本记录](https://github.com/codephage2020/Pawside/releases) · [Windows 版](../windows/README_ZH.md)
+[爪爪首页](../README_ZH.md) · [English](README.md) · [下载预览版 1](https://github.com/codephage2020/Pawside/releases/tag/v1.0.0-preview.1) · [Windows 版](../windows/README_ZH.md)
 
 # 爪爪 Mac 版
 

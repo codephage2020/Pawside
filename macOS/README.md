@@ -1,4 +1,4 @@
-[Home](../README.md) · [简体中文](README_ZH.md) · [Windows Guide](../windows/README.md)
+[Home](../README.md) · [简体中文](README_ZH.md) · [Download Preview 1](https://github.com/codephage2020/Pawside/releases/tag/v1.0.0-preview.1) · [Windows Guide](../windows/README.md)
 
 # Pawside for macOS
 
