@@ -30,9 +30,9 @@ API 密钥默认仅保留在内存中，也可按需保存在受保护的本机�
 | 平台 | 系统要求 | 下载与安装 |
 | --- | --- | --- |
 | Mac 预览版 1 | Apple 芯片，macOS 14+ | [DMG](https://github.com/codephage2020/Pawside/releases/download/v1.0.0-preview.1/Pawside-macOS-arm64.dmg) · [安装与校验](macOS/README_ZH.md#安装与使用) |
-| Windows | Windows 10 / 11 x64，WebView2 | [构建与校验指南](windows/README_ZH.md#在-windows-上构建) · [Releases](https://github.com/codephage2020/Pawside/releases) |
+| Windows 预览版 1 | Windows 10 / 11 x64，WebView2 | [安装版](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.1/Pawside-Windows-x64-Setup.exe) · [便携版](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.1/Pawside-Windows-x64-Portable.zip) · [安装与校验](windows/README_ZH.md#安装与校验) |
 
-Mac 预览版采用临时签名，尚未经过 Apple 公证，请核对同版本 `SHA256SUMS` 后运行。
+Mac 预览版采用临时签名、尚未经过 Apple 公证；Windows 预览版尚未签名。请核对同版本 `SHA256SUMS` 后运行。
 
 <details>
 <summary>查看 Windows 控制台中的内置示例</summary>

@@ -2,13 +2,15 @@
 
 # Pawside for Windows
 
+**[Download Installer · 46.6 MB](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.1/Pawside-Windows-x64-Setup.exe)** · [Download Portable · 47.7 MB](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.1/Pawside-Windows-x64-Portable.zip) · [Preview 1 Release Notes](https://github.com/codephage2020/Pawside/releases/tag/windows-v1.0.0-preview.1)
+
 Native **Win32** desktop pet overlay with a **Microsoft Edge WebView2** console and a local **Go** AI bridge for **Windows 10 / 11 x64**. Includes the three built-in companions (Bai, 66, and Fantuan) with 48/60-frame artwork, outfits, GIF/JPG sticker maker, focus timer, high-refresh follow, plugin market, and local AI bridge.
 
 > Photo-to-pet generation is currently available in [macOS Preview 1](https://github.com/codephage2020/Pawside/releases/tag/v1.0.0-preview.1) ([macOS Guide](../macOS/README.md#photo-to-pet-48-frames)).
 
 ## Install & Verify
 
-Preview releases are currently unsigned, so Windows SmartScreen may show an unknown publisher warning. Always verify your download against `SHA256SUMS` from the same release before running:
+Preview releases are currently unsigned, so Windows SmartScreen may show an unknown publisher warning. Always verify your download against [SHA256SUMS](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.1/SHA256SUMS) from the same release before running:
 
 ```powershell
 Get-FileHash .\Pawside-Windows-x64-Setup.exe -Algorithm SHA256

@@ -30,9 +30,9 @@ API keys stay **in memory by default** unless you explicitly save them to a priv
 | Platform | Requirements | Download |
 | --- | --- | --- |
 | macOS Preview 1 | Apple Silicon, macOS 14+ | [DMG](https://github.com/codephage2020/Pawside/releases/download/v1.0.0-preview.1/Pawside-macOS-arm64.dmg) · [Install & Verify](macOS/README.md#local-verification--release-ci) |
-| Windows | Windows 10/11 x64, WebView2 | [Windows Guide & Build](windows/README.md#build-from-source) · [Releases](https://github.com/codephage2020/Pawside/releases) |
+| Windows Preview 1 | Windows 10/11 x64, WebView2 | [Installer](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.1/Pawside-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/codephage2020/Pawside/releases/download/windows-v1.0.0-preview.1/Pawside-Windows-x64-Portable.zip) · [Install & Verify](windows/README.md#install--verify) |
 
-The macOS preview uses an ad-hoc signature and has not yet been notarized by Apple. Check downloads against the matching release's `SHA256SUMS` before opening.
+The macOS preview uses an ad-hoc signature (not yet Apple-notarized), and the Windows preview is unsigned. Check downloads against the matching release's `SHA256SUMS` before opening.
 
 <details>
 <summary>Preview the Windows console meadow (Day / Night)</summary>
